@@ -1,0 +1,22 @@
+{
+  "language": "arabic",
+  "group": "science_advisory",
+  "intents": {
+    "evaluate_farm_operations": {
+      "templates": {
+        "ok": "التقييم العلمي للمزرعة ({date}) — المؤشر {health_score}/100: {headline}",
+        "no_data": "لا توجد بيانات قطيع كافية للتقييم العلمي. أضف أبقارًا أو قراءات حليب أو حصصًا غذائية للبدء."
+      }
+    },
+    "science_advisory": {
+      "templates": {
+        "ok": "{title}\n• المبدأ العلمي: {scientific_principle}\n• التطبيق العملي: {practical_advice}\n• السياق الجزائري: {algeria_context}\nالمرجع: {source_reference}",
+        "no_match": "لم أجد بطاقة علمية مطابقة تمامًا لهذا السؤال. حدد الموضوع (نظام INRA، الحماض الكرشي SARA، الخلايا الجسدية، التجفيف، الإجهاد الحراري THI أو منح ONIL)."
+      }
+    }
+  },
+  "group_labels": {
+    "evaluate_farm_operations": "التقييم العلمي للمزرعة",
+    "science_advisory": "الاستشارة العلمية وتربية الأبقار"
+  }
+}

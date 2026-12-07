@@ -1,0 +1,490 @@
+/* Blocs Lego réutilisables (webui/static/modules/blocks.js).
+ * Doit être chargé après modules/_shared.js et avant modules/species.js.
+ * Aucun nom d'espèce codé en dur : tout est piloté par species_settings et animal_groups.
+ */
+(function () {
+  'use strict';
+  const FMC = globalThis.FarmModuleCommon;
+  if (!FMC) return;
+  const { GT, html, esc, raw, t, fmt, icon, call, spName, HABITAT_LABELS } = FMC;
+
+  function renderCharacteristicsBanner(summary, sp, _ss) {
+    const s = summary || {};
+    const badges = Array.isArray(s.badges) ? s.badges : [];
+    const traits = Array.isArray(s.traits) ? s.traits : [];
+    const notes = String(s.notes || '').trim();
+    if (!badges.length && !traits.length && !notes) return '';
+    const lang = (typeof I18N !== 'undefined' && I18N.lang === 'ar') ? 'ar' : 'fr';
+    const curM = s.current_month ? t('Mois {n}', { n: s.current_month }) : '';
+    return GT.section(t('Caractéristiques & saisonnalité'), html`
+      <div class="toolbar" style="flex-wrap:wrap;gap:8px">
+        <div class="grow" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          ${badges.map(b => html`<span class="pill ${b.active_now ? 'green' : 'dry'}">${lang === 'ar' ? (b.label_ar || b.label_fr) : (b.label_fr || b.label_ar)}${curM ? ` · ${curM}` : ''}</span>`)}
+          ${traits.map(tr => {
+            const lbl = lang === 'ar' ? (tr.label_ar || tr.label_fr) : (tr.label_fr || tr.label_ar);
+            if (!lbl) return '';
+            return html`<span class="pill blue">${lbl}${tr.value ? `: ${tr.value}` : ''}</span>`;
+          })}
+        </div>
+        ${sp && sp.code ? html`<button type="button" class="btn small" data-go="#/species/${sp.code}/settings">${icon('settings')}${t('Paramètres')}</button>` : ''}
+      </div>
+      ${notes ? html`<p class="muted" style="margin:6px 0 0">${notes}</p>` : ''}
+    `);
+  }
+
+  function _buildSectionChips(sp, ss) {
+    if (!sp || !sp.code) return [];
+    const c = sp.code;
+    const isCows = c === 'cows';
+    const isFish = c === 'fish' || sp.habitat_type === 'pond';
+    const lang = I18N.lang === 'ar' ? 'ar' : 'fr';
+    const mods = (ss && ss.modules) || (sp && sp.modules) || {};
+    const menuItems = Array.isArray(sp.menu_items) ? sp.menu_items.filter(it => it && it.kind !== 'legacy') : [];
+
+    if (menuItems.length) {
+      const seen = new Set();
+      return menuItems.map(it => {
+        const key = it.tab === 'dashboard' ? 'overview'
+          : (it.tab === 'food' ? 'nutrition'
+            : (it.tab === 'incomes_consumption' && it.kind === 'base' ? 'production'
+              : (it.module_key || (it.prod_key ? `prod:${it.prod_key}` : (it.section_key ? `custom:${it.section_key}` : it.tab)))));
+        const label = (lang === 'ar' ? (it.label_ar || it.label_fr) : (it.label_fr || it.label_ar)) || t('Section');
+        return [key, it.route, label, it.icon || 'paw'];
+      }).filter(([, route]) => {
+        if (!route || seen.has(route)) return false;
+        seen.add(route);
+        return true;
+      });
+    }
+
+    const chips = [
+      ['overview', `species/${c}/overview`, t('Tableau de bord'), sp.icon || 'paw'],
+      ['list', isCows ? 'herd' : `species/${c}/list`, t('Liste'), 'tag'],
+      ['health', isCows ? 'health' : `species/${c}/health`, t('Santé'), 'health'],
+      ['nutrition', isCows ? 'fodder' : `species/${c}/nutrition`, t('Alimentation'), 'ration'],
+      ['production', `species/${c}/production`, t('Revenus et consommation'), 'finance'],
+    ];
+    if (mods.resting_place) chips.push(['resting_place', `species/${c}/resting_place`, t('Lieux de repos'), 'pens']);
+    if (mods.groups) chips.push(['groups', `species/${c}/groups`, t('Groupes'), 'herd']);
+    if (mods.genealogy) chips.push(['genealogy', isCows ? 'herd/genealogy' : `species/${c}/genealogy`, t('Généalogie'), 'tag']);
+    if (mods.growth) chips.push(['growth', isCows ? 'milk/growth' : `species/${c}/growth`, t('Croissance & GMQ'), 'scale']);
+    if (mods.habitats) chips.push(['habitats', isCows ? 'pens' : `species/${c}/habitats`, isFish ? t('Bassins') : t('Habitats'), isFish ? 'pond' : 'pens']);
+    if (mods.tasks) chips.push(['tasks', isCows ? 'herd/tasks' : `species/${c}/tasks`, t('Tâches'), 'tasks']);
+    if (mods.sheep_program) chips.push(['sheep_program', 'sheep_program', t('Programme agnelage'), 'calendar']);
+    chips.push(['settings', `species/${c}/settings`, t('Paramètres'), 'settings']);
+    return chips;
+  }
+
+  function renderModuleQuickBar(sp, ss, activeKey) {
+    const chips = _buildSectionChips(sp, ss);
+    if (chips.length <= 1) return '';
+    return html`<div class="toolbar sp-quick-bar" role="navigation" aria-label="${spName(sp)}">
+      ${chips.map(([tabKey, route, label, ic]) => html`<button type="button" class="btn small ${activeKey === tabKey ? 'primary' : ''}" data-go="#/${route}">${icon(ic)}${label}</button>`)}
+    </div>`;
+  }
+
+  function renderCowsSectionBar(activeKey) {
+    const cows = ((GT.meta && GT.meta.animal_types) || []).find(s => s && s.code === 'cows');
+    if (!cows) return '';
+    return renderModuleQuickBar(cows, { modules: cows.modules || {} }, activeKey);
+  }
+
+  function _criteriaPills(crit, habitats) {
+    const c = crit || {};
+    const pills = [];
+    if (c.sex) pills.push(`${t('Sexe')}: ${t(c.sex)}`);
+    if (c.breed) pills.push(`${t('Race')}: ${c.breed}`);
+    if (c.lot) pills.push(`${t('Lot')}: ${c.lot}`);
+    if (c.min_age_days != null || c.max_age_days != null) {
+      pills.push(`${t('Âge')}: ${c.min_age_days != null ? c.min_age_days : 0}–${c.max_age_days != null ? c.max_age_days : '∞'} ${t('j')}`);
+    }
+    if (c.min_weight_kg != null || c.max_weight_kg != null) {
+      pills.push(`${t('Poids')}: ${c.min_weight_kg != null ? c.min_weight_kg : 0}–${c.max_weight_kg != null ? c.max_weight_kg : '∞'} kg`);
+    }
+    if (c.pen_id != null && c.pen_id !== '') {
+      const h = (habitats || []).find(x => String(x.id) === String(c.pen_id));
+      pills.push(`${t('Enclos')}: ${h ? h.code : '#' + c.pen_id}`);
+    }
+    if (c.status) pills.push(`${t('Statut')}: ${t(c.status)}`);
+    return pills;
+  }
+
+  function renderGroupsTab(d) {
+    const sp = d.species || {};
+    const ev = d.groupsEval || d.groups_summary || { groups: [], ungrouped_animals: [], legacy_cow_groups: [] };
+    const groups = ev.groups || [];
+    const ungrouped = ev.ungrouped_animals || [];
+    const legacy = ev.legacy_cow_groups || [];
+    const habitats = d.habitats || [];
+    const condCount = groups.filter(g => !g.is_manual).length;
+    const groupedHeads = groups.reduce((s, g) => s + Number(g.headcount || 0), 0);
+
+    return html`
+      <dl class="kpi-strip">
+        <div><dt>${t('Groupes configurés')}</dt><dd>${fmt.int(groups.length)}</dd></div>
+        <div><dt>${t('Groupes conditionnels')}</dt><dd>${fmt.int(condCount)}</dd></div>
+        <div><dt>${t('Effectif classé')}</dt><dd>${fmt.int(groupedHeads)}</dd></div>
+        <div><dt>${t('Non classés')}</dt><dd>${fmt.int(ungrouped.length)}</dd></div>
+      </dl>
+      ${GT.section(t('Partitionnement & groupes de l’espèce'), html`
+        <div class="toolbar">
+          <span class="muted grow">${t('Créez des groupes manuels ou conditionnels (par sexe, race, âge, poids, enclos ou lot).')}</span>
+          <button type="button" class="btn small" data-eval-groups>${icon('refresh')}${t('Réévaluer les règles')}</button>
+          <button type="button" class="btn primary" data-add-group>${icon('plus')}${t('Nouveau groupe')}</button>
+        </div>
+        ${groups.length ? html`<div class="table-wrap"><table class="t">
+          <thead><tr><th>${t('Nom du groupe')}</th><th>${t('Mode')}</th><th>${t('Critères / Description')}</th><th class="n">${t('Sujets')}</th><th class="n">${t('Effectif')}</th><th>${t('Membres')}</th><th></th></tr></thead>
+          <tbody>
+            ${groups.map(g => {
+              const crits = _criteriaPills(g.criteria, habitats);
+              const members = g.members || [];
+              return html`<tr class="static">
+                <td><b>${g.name}</b>${g.description ? html`<div class="muted" style="font-size:12px">${g.description}</div>` : ''}</td>
+                <td><span class="pill ${g.is_manual ? 'dry' : 'green'}">${t(g.is_manual ? 'Manuel' : 'Conditionnel')}</span></td>
+                <td>${crits.length ? html`<div style="display:flex;flex-wrap:wrap;gap:4px">${crits.map(p => html`<span class="pill blue">${p}</span>`)}</div>` : html`<span class="muted">${t('Affectation manuelle')}</span>`}</td>
+                <td class="n">${fmt.int(g.members_count || 0)}</td>
+                <td class="n"><b>${fmt.int(g.headcount || 0)}</b></td>
+                <td>${members.length ? html`<div style="display:flex;flex-wrap:wrap;gap:4px">${members.slice(0, 5).map(m => html`<span class="pill">${m.tag_or_batch}</span>`)}${members.length > 5 ? html`<span class="muted">+${members.length - 5}</span>` : ''}</div>` : html`<span class="muted">—</span>`}</td>
+                <td class="n"><div class="row-actions">
+                  <button type="button" class="btn small" data-edit-group="${g.id}">${t('Modifier')}</button>
+                  <button type="button" class="btn small ghost" data-del-group="${g.id}">${t('Supprimer')}</button>
+                </div></td>
+              </tr>`;
+            })}
+          </tbody>
+        </table></div>` : GT.empty(t('Aucun groupe enregistré'), t('Ajoutez un groupe manuel ou conditionnel pour segmenter ce troupeau.'))}
+      `)}
+      ${ungrouped.length ? GT.section(t('Sujets actifs sans groupe ({n})', { n: ungrouped.length }), html`
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          ${ungrouped.slice(0, 24).map(a => html`<span class="pill dry">${a.tag_or_batch}${a.avg_weight_kg != null ? ` (${fmt.num(a.avg_weight_kg, 1)} kg)` : ''}</span>`)}
+          ${ungrouped.length > 24 ? html`<span class="muted">+${ungrouped.length - 24}</span>` : ''}
+        </div>
+      `) : ''}
+      ${sp.code === 'cows' && legacy.length ? GT.section(t('Groupes physiologiques bovins (hérités)'), html`
+        <div class="toolbar">
+          <span class="muted grow">${t('{n} groupe(s) bovins gérés dans Parcs & Enclos.', { n: legacy.length })}</span>
+          <button type="button" class="btn small" data-go="#/pens">${t('Ouvrir Parcs')}</button>
+        </div>
+      `) : ''}
+    `;
+  }
+
+  function openGroupModal(d, existing) {
+    const sp = d.species || {};
+    const cur = existing ? Object.assign({}, existing, existing.criteria || {}, {
+      is_manual: existing.is_manual ? '1' : '0',
+    }) : { is_manual: '0', status: 'active' };
+    const penChoices = [{ value: '', label: t('Tous les enclos') }].concat(
+      (d.habitats || []).map(h => ({ value: String(h.id), label: `${h.code}${h.name ? ' — ' + h.name : ''}` }))
+    );
+    const isCond = v => String(v.is_manual) !== '1';
+    GT.form({
+      title: existing ? t('Modifier le groupe') : t('Nouveau groupe'),
+      wide: true,
+      values: cur,
+      fields: [
+        { name: 'name', label: t('Nom du groupe'), required: true, placeholder: t('Ex : Sevrés < 90j') },
+        { name: 'description', label: t('Description') },
+        { name: 'is_manual', type: 'choice', label: t('Mode d’affectation'), choices: [
+          { value: '0', label: t('Conditionnel (critères automatiques)') },
+          { value: '1', label: t('Manuel (choix sur la fiche animal)') },
+        ] },
+        { name: 'sex', type: 'choice', label: t('Sexe'), show: isCond, choices: [
+          { value: '', label: t('Tous') },
+          { value: 'Femelle', label: t('Femelle') },
+          { value: 'Mâle', label: t('Mâle') },
+          { value: 'Mixte', label: t('Mixte') },
+        ] },
+        { name: 'breed', label: t('Race / Souche (contient)'), show: isCond },
+        { name: 'lot', label: t('Lot'), show: isCond },
+        { name: 'min_age_days', type: 'number', step: '1', label: t('Âge minimum (jours)'), show: isCond },
+        { name: 'max_age_days', type: 'number', step: '1', label: t('Âge maximum (jours)'), show: isCond },
+        { name: 'min_weight_kg', type: 'number', step: '0.1', label: t('Poids minimum (kg)'), show: isCond },
+        { name: 'max_weight_kg', type: 'number', step: '0.1', label: t('Poids maximum (kg)'), show: isCond },
+        { name: 'pen_id', type: 'choice', label: t('Enclos / Habitat'), show: isCond, choices: penChoices },
+        { name: 'status', type: 'choice', label: t('Statut'), show: isCond, choices: [
+          { value: 'active', label: t('Actif') },
+          { value: 'sold', label: t('Vendu') },
+          { value: 'deceased', label: t('Décédé') },
+        ] },
+      ],
+      onSubmit: async (v) => {
+        const manual = String(v.is_manual) === '1';
+        const criteria = manual ? {} : {
+          sex: v.sex || undefined,
+          breed: v.breed || undefined,
+          lot: v.lot || undefined,
+          min_age_days: v.min_age_days,
+          max_age_days: v.max_age_days,
+          min_weight_kg: v.min_weight_kg,
+          max_weight_kg: v.max_weight_kg,
+          pen_id: v.pen_id,
+          status: v.status || undefined,
+        };
+        const saved = await call('save_animal_group', sp.code, {
+          id: existing ? existing.id : undefined,
+          name: v.name,
+          description: v.description,
+          is_manual: manual,
+          criteria,
+        });
+        if (!saved.is_manual) {
+          await call('evaluate_animal_groups', sp.code, true);
+        }
+        return saved;
+      },
+      done: t('Groupe enregistré.'),
+    });
+  }
+
+  function renderRestingPlaceTab(d) {
+    const sp = d.species || {};
+    const isFish = sp.code === 'fish' || sp.habitat_type === 'pond';
+    const habitats = d.habitats || [];
+    const animals = (d.animals || []).filter(a => a.status === 'active');
+    const byPen = {};
+    animals.forEach(a => {
+      const k = a.pen_id == null ? 'none' : String(a.pen_id);
+      (byPen[k] = byPen[k] || []).push(a);
+    });
+    const placedHeads = animals.filter(a => a.pen_id != null).reduce((s, a) => s + Number(a.count || 1), 0);
+    const unassignedHeads = (byPen.none || []).reduce((s, a) => s + Number(a.count || 1), 0);
+    const totalCap = habitats.reduce((s, h) => s + Number(h.capacity || 0), 0);
+
+    return html`
+      <dl class="kpi-strip">
+        <div><dt>${isFish ? t('Bassins') : t('Lieux de repos / Enclos')}</dt><dd>${fmt.int(habitats.length)}</dd></div>
+        <div><dt>${t('Capacité totale')}</dt><dd>${fmt.int(totalCap)}</dd></div>
+        <div><dt>${t('Sujets placés')}</dt><dd>${fmt.int(placedHeads)}</dd></div>
+        <div><dt>${t('Non assignés')}</dt><dd>${fmt.int(unassignedHeads)}</dd></div>
+      </dl>
+      <div class="toolbar">
+        <span class="muted grow">${t('Vue bâtiment et couchage : répartition des sujets/lots dans les espaces disponibles.')}</span>
+        ${sp.code === 'cows' ? html`<button type="button" class="btn small" data-go="#/pens">${t('Ouvrir Parcs')}</button>` : html`<button type="button" class="btn small" data-go="#/species/${sp.code}/habitats">${icon('pens')}${isFish ? t('Bassins') : t('Habitats')}</button>`}
+        <button type="button" class="btn small" data-add-animal>${icon('plus')}${t('Sujet / Lot')}</button>
+        <button type="button" class="btn primary" data-add-habitat>${icon('plus')}${isFish ? t('Nouveau bassin') : t('Nouvel enclos')}</button>
+      </div>
+      ${habitats.length ? html`<div class="shed-grid">
+        ${habitats.map(h => {
+          const occList = byPen[String(h.id)] || [];
+          const SHED_LIMIT = 8;
+          const title = `${h.code}${h.name ? ' — ' + h.name : ''}`;
+          return html`<article class="shed-bay">
+            <div class="shed-roof" aria-hidden="true">
+              <svg class="shed-roof-svg" viewBox="0 0 400 20" preserveAspectRatio="none">
+                <polygon class="shed-gable" points="0,20 200,2 400,20"></polygon>
+                <polyline class="shed-eaves" points="0,20 200,2 400,20"></polyline>
+              </svg>
+            </div>
+            <div class="shed-head">
+              <h3 title="${title}">${title}</h3>
+              <span class="shed-count">${fmt.int(h.occupied || 0)}${h.capacity ? ` / ${fmt.int(h.capacity)}` : ''}</span>
+            </div>
+            ${GT.renderHabitatShape ? GT.renderHabitatShape(h.shape || 'rectangle', h.habitat_type || 'pen', h) : ''}
+            <div class="shed-yard">
+              ${occList.length
+                ? html`<div class="tag-row tight shed-tags">${occList.slice(0, SHED_LIMIT).map(a => a.is_legacy_cattle && a.legacy_kind && a.legacy_id
+                  ? html`<button type="button" class="tag sm p-open" data-go="#/animal/${a.legacy_kind}/${a.legacy_id}">${a.tag_or_batch}</button>`
+                  : html`<button type="button" class="tag sm p-open" data-edit-animal="${a.id}">${a.tag_or_batch}${Number(a.count || 1) > 1 ? ` ×${a.count}` : ''}</button>`)}</div>`
+                : html`<p class="shed-empty">${t('Espace vide.')}</p>`}
+            </div>
+            <div class="shed-gate">
+              <span class="shed-period">${t(HABITAT_LABELS[h.habitat_type] || h.habitat_type || 'Enclos')}</span>
+              <button type="button" class="btn small" data-edit-habitat="${h.id}">${t('Modifier')}</button>
+              ${occList.length > SHED_LIMIT ? html`<button type="button" class="btn small shed-all-btn" data-more-resting="${h.id}">${t('Voir tout ({n})', { n: occList.length })}</button>` : ''}
+            </div>
+          </article>`;
+        })}
+      </div>` : GT.empty(isFish ? t('Aucun bassin enregistré') : t('Aucun enclos enregistré'), t('Créez un enclos ou un abri pour répartir les sujets.'))}
+      ${(byPen.none || []).length ? GT.section(t('Sujets / lots sans emplacement ({n})', { n: byPen.none.length }), html`
+        <div class="tag-row">
+          ${byPen.none.map(a => a.is_legacy_cattle && a.legacy_kind && a.legacy_id
+            ? html`<button type="button" class="tag sm p-open" data-go="#/animal/${a.legacy_kind}/${a.legacy_id}">${a.tag_or_batch}</button>`
+            : html`<button type="button" class="tag sm p-open" data-edit-animal="${a.id}">${a.tag_or_batch}${Number(a.count || 1) > 1 ? ` ×${a.count}` : ''}</button>`)}
+        </div>
+      `) : ''}
+    `;
+  }
+
+  function renderGenealogyTab(d) {
+    const gen = d.genealogy || {};
+    const animals = gen.animals || [];
+    const sel = gen.selected || null;
+    const ped = gen.pedigree || null;
+    const inb = gen.inbreeding || { detected: false, shared_ancestors: [] };
+    const off = gen.offspring || [];
+
+    const renderNode = (node) => {
+      if (!node) return '';
+      return html`<ul class="pedigree"><li>
+        <span class="ped-card">
+          <b>${node.tag_or_batch || ('#' + node.id)}</b>
+          ${node.name ? html` · ${node.name}` : ''}
+          ${node.birth_or_stock_date ? html` <span class="muted">(${fmt.date(node.birth_or_stock_date)})</span>` : ''}
+        </span>
+        ${(node.dam || node.sire) ? html`<ul>
+          ${node.dam ? html`<li class="rel"><span>${t('Mère')}</span>${renderNode(node.dam)}</li>` : ''}
+          ${node.sire ? html`<li class="rel"><span>${t('Père')}</span>${renderNode(node.sire)}</li>` : ''}
+        </ul>` : ''}
+      </li></ul>`;
+    };
+
+    return html`
+      ${inb.detected ? html`<div class="alert-band" role="alert">${icon('warn')}<div>
+        <b>${t('Consanguinité détectée')}</b>
+        <div>${t('Ancêtre(s) commun(s) dans les lignées paternelle et maternelle :')} ${(inb.shared_ancestors || []).map(x => x.tag_or_batch).join(', ')}</div>
+      </div></div>` : ''}
+      <div class="toolbar">
+        <label for="sp-gen-select"><b>${t('Sujet')}</b></label>
+        <select class="field-in" id="sp-gen-select" data-gen-animal-select>
+          ${animals.length ? animals.map(a => html`<option value="${a.id}" ${sel && a.id === sel.id ? raw('selected') : ''}>${a.tag_or_batch}${a.name ? ' — ' + a.name : ''}</option>`) : html`<option value="">${t('Aucun sujet')}</option>`}
+        </select>
+        <button type="button" class="btn small" data-add-animal>${icon('plus')}${t('Sujet / Lot')}</button>
+      </div>
+      ${GT.section(t('Arbre généalogique (3 générations)'), ped && ped.animal ? renderNode({
+        ...ped.animal,
+        dam: ped.dam,
+        sire: ped.sire,
+      }) : GT.empty(t('Aucune généalogie disponible'), t('Renseignez les parents (père/mère) sur la fiche des sujets.')))}
+      ${GT.section(t('Descendance directe ({n})', { n: off.length }), off.length ? html`<div class="table-wrap"><table class="t">
+        <thead><tr><th>${t('Boucle / Lot')}</th><th>${t('Nom')}</th><th>${t('Sexe')}</th><th>${t('Race')}</th><th>${t('Naissance / Entrée')}</th></tr></thead>
+        <tbody>${off.map(c => html`<tr class="static">
+          <td><b>${c.tag_or_batch}</b></td>
+          <td>${c.name || '—'}</td>
+          <td>${c.sex ? t(c.sex) : '—'}</td>
+          <td>${c.breed || '—'}</td>
+          <td>${c.birth_or_stock_date ? fmt.date(c.birth_or_stock_date) : '—'}</td>
+        </tr>`)}</tbody>
+      </table></div>` : html`<p class="muted">${t('Aucune descendance enregistrée pour ce sujet.')}</p>`)}
+    `;
+  }
+
+  function renderGrowthTab(d) {
+    const gr = d.growthSummary || {};
+    const rows = gr.animals || [];
+    const weights = gr.weights || [];
+    const sum = gr.summary || {};
+
+    return html`
+      <dl class="kpi-strip">
+        <div><dt>${t('Sujets pesés')}</dt><dd>${fmt.int(sum.weighed_count || 0)}</dd></div>
+        <div><dt>${t('GMQ 0–30 j moyen')}</dt><dd>${sum.avg_gmq_0_30_g != null ? fmt.num(sum.avg_gmq_0_30_g, 1) : '—'}<small>${t('g/j')}</small></dd></div>
+        <div><dt>${t('GMQ 30–90 j moyen')}</dt><dd>${sum.avg_gmq_30_90_g != null ? fmt.num(sum.avg_gmq_30_90_g, 1) : '—'}<small>${t('g/j')}</small></dd></div>
+        <div><dt>${t('Pesées enregistrées')}</dt><dd>${fmt.int(sum.weights_logged || 0)}</dd></div>
+      </dl>
+      ${GT.section(t('Croissance & GMQ par sujet'), html`
+        <div class="toolbar">
+          <span class="muted grow">${t('Suivi du gain moyen quotidien (GMQ) et des pesées périodiques.')}</span>
+          <button type="button" class="btn primary" data-add-weight>${icon('plus')}${t('Nouvelle pesée')}</button>
+        </div>
+        <div class="table-wrap"><table class="t">
+          <thead><tr><th>${t('Boucle / Lot')}</th><th class="n">${t('Naissance (kg)')}</th><th class="n">${t('30 j (kg)')}</th><th class="n">${t('90 j (kg)')}</th><th class="n">${t('Dernier poids (kg)')}</th><th class="n">${t('GMQ 0–30 (g/j)')}</th><th class="n">${t('GMQ 30–90 (g/j)')}</th></tr></thead>
+          <tbody>${rows.length ? rows.map(r => html`<tr class="static">
+            <td><b>${r.tag_or_batch}</b>${r.name ? html` <span class="muted">${r.name}</span>` : ''}</td>
+            <td class="n">${r.bw_kg != null ? fmt.num(r.bw_kg, 2) : '—'}</td>
+            <td class="n">${r.w30_kg != null ? fmt.num(r.w30_kg, 2) : '—'}</td>
+            <td class="n">${r.w90_kg != null ? fmt.num(r.w90_kg, 2) : '—'}</td>
+            <td class="n"><b>${r.avg_weight_kg != null ? fmt.num(r.avg_weight_kg, 2) : '—'}</b></td>
+            <td class="n">${r.gmq_0_30_g != null ? fmt.num(r.gmq_0_30_g, 1) : '—'}</td>
+            <td class="n">${r.gmq_30_90_g != null ? fmt.num(r.gmq_30_90_g, 1) : '—'}</td>
+          </tr>`) : html`<tr class="static"><td colspan="7">${GT.empty(t('Aucun sujet enregistré'), '')}</td></tr>`}</tbody>
+        </table></div>
+      `)}
+      ${GT.section(t('Historique des pesées'), html`
+        <div class="table-wrap"><table class="t">
+          <thead><tr><th>${t('Date')}</th><th>${t('Sujet / Lot')}</th><th class="n">${t('Poids (kg)')}</th><th>${t('Notes')}</th></tr></thead>
+          <tbody>${weights.length ? weights.map(w => html`<tr class="static">
+            <td>${fmt.date(w.day)}</td>
+            <td><b>${w.tag_or_batch}</b></td>
+            <td class="n">${fmt.num(w.weight, 2)}</td>
+            <td>${w.notes || '—'}</td>
+          </tr>`) : html`<tr class="static"><td colspan="4">${GT.empty(t('Aucune pesée enregistrée'), t('Enregistrez une première pesée avec le bouton ci-dessus.'))}</td></tr>`}</tbody>
+        </table></div>
+      `)}
+    `;
+  }
+
+  function openWeightModal(d) {
+    const sp = d.species || {};
+    const animals = (d.animals || []).filter(a => a.status !== 'sold' && a.status !== 'deceased');
+    if (!animals.length) {
+      GT.alert(t('Aucun sujet'), t('Ajoutez d’abord un sujet ou un lot actif avant d’enregistrer une pesée.'), 'info');
+      return;
+    }
+    GT.form({
+      title: t('Nouvelle pesée'),
+      values: { day: GT.today(), animal_id: animals[0].id, weight: '' },
+      fields: [
+        { name: 'animal_id', type: 'choice', label: t('Sujet / Lot'), required: true, choices: animals.map(a => ({ value: a.id, label: `${a.tag_or_batch}${a.name ? ' — ' + a.name : ''}` })) },
+        { name: 'day', type: 'date', label: t('Date de pesée'), required: true },
+        { name: 'weight', type: 'number', step: '0.1', label: t('Poids (kg)'), required: true },
+        { name: 'notes', label: t('Notes') },
+      ],
+      onSubmit: v => call('save_species_weight', sp.code, v),
+      done: t('Pesée enregistrée.'),
+    });
+  }
+
+  function computeProductionPreviewHtml(values, calcMethods) {
+    const pb = globalThis.PreloadBackend;
+    let method = String((values && values.calculation_method) || 'manual');
+    let computedVal = null;
+    let rev = 0;
+    if (pb && typeof pb.computeProductionCalculation === 'function') {
+      const calc = pb.computeProductionCalculation(values);
+      if (!calc || !calc.valid) return '';
+      method = calc.method;
+      computedVal = calc.computedValue;
+      rev = calc.revenue;
+    } else {
+      const qty = parseFloat(values.quantity);
+      if (Number.isNaN(qty) || qty <= 0) return '';
+      const uw = values.unit_weight !== '' && values.unit_weight != null ? parseFloat(values.unit_weight) : null;
+      const hc = values.head_count !== '' && values.head_count != null ? parseInt(values.head_count, 10) : null;
+      const up = values.unit_price !== '' && values.unit_price != null ? parseFloat(values.unit_price) : 0;
+      const expRev = values.revenue_amount !== '' && values.revenue_amount != null ? parseFloat(values.revenue_amount) : null;
+      const disp = String(values.disposition || 'sold');
+      let effective = qty;
+      if (method === 'per_head' || method === 'per_animal') {
+        const heads = (hc && hc > 0) ? hc : 1;
+        effective = Math.round(qty * heads * 1000) / 1000;
+        if (uw != null && !Number.isNaN(uw) && uw !== 0) computedVal = Math.round(effective * uw * 1000) / 1000;
+        else if (hc && hc > 0) computedVal = effective;
+      } else if (method === 'fixed') {
+        effective = 1;
+        computedVal = Math.round(((uw != null && !Number.isNaN(uw) && uw !== 0) ? uw : qty) * 1000) / 1000;
+      } else if (uw != null && !Number.isNaN(uw) && uw !== 0) {
+        computedVal = Math.round(qty * uw * 1000) / 1000;
+      }
+      if (expRev != null && !Number.isNaN(expRev)) {
+        rev = Math.round(expRev * 100) / 100;
+      } else if (disp === 'sold' && !Number.isNaN(up) && up > 0) {
+        let billable = qty;
+        if ((method === 'per_head' || method === 'per_animal') && (hc || (uw != null && uw !== 0))) {
+          billable = computedVal != null ? computedVal : effective;
+        } else if (method === 'fixed') {
+          billable = computedVal != null ? computedVal : qty;
+        } else if (uw != null && !Number.isNaN(uw) && uw !== 0) {
+          billable = computedVal;
+        }
+        rev = Math.round(billable * up * 100) / 100;
+      }
+    }
+    const mInfo = (calcMethods || []).find(m => m.key === method);
+    const mLbl = mInfo ? t(mInfo.label_fr) : method;
+    return html`<b>${t('Aperçu calcul')}</b> · ${t('Méthode')} : <b>${mLbl}</b>${computedVal != null ? html` · ${t('Volume calculé')} : <b>${fmt.num(computedVal, 3)} kg/u</b>` : ''} · ${t('Recette estimée')} : <b>${fmt.int(rev)} ${t('DA')}</b>`;
+  }
+
+  globalThis.FarmLegoBlocks = {
+    renderCharacteristicsBanner,
+    renderModuleQuickBar,
+    renderCowsSectionBar,
+    renderGroupsTab,
+    openGroupModal,
+    renderRestingPlaceTab,
+    renderGenealogyTab,
+    renderGrowthTab,
+    openWeightModal,
+    computeProductionPreviewHtml,
+  };
+})();

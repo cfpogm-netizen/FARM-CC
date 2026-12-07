@@ -1,0 +1,21 @@
+{
+  "language": "arabic",
+  "group": "cow_health_report",
+  "intents": {
+    "farm_report": {
+      "templates": {
+        "ok": "تقرير المزرعة ({today}):\n• القطيع: {cows} بقرة، {heifers} عجلة، {calves} عجل\n• الحوامل: {pregnant_cows} | الجافات: {dry_cows} | ولادات قريبة: {calving_alerts}\n• الصحة / حليب قيد الانتظار: {sick_or_withdrawal}\n• تنبيهات انخفاض الإنتاج (< {low_threshold} ل/يوم): {low_yield_count} ({low_yield_list})\n• المتابعة: {open_tasks} مهمة مفتوحة، {total_alerts} تنبيه قطيع"
+      }
+    },
+    "cow_health_report": {
+      "templates": {
+        "ok": "تقرير صحة القطيع ({today}): الحالة {status} — {sick_count} حيوانًا معنيًا من أصل {total_cows} ({sick_pct}٪). {sick_lines}{vaccine_note}",
+        "no_data": "لا توجد بيانات صحية متاحة لهذا التقرير. سجّل أحداث الصحة (مرض، علاج، تطعيم) في صفحة الصحة."
+      }
+    }
+  },
+  "group_labels": {
+    "farm_report": "تقرير المزرعة",
+    "cow_health_report": "cow_health_report"
+  }
+}

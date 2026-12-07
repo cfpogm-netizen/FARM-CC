@@ -1,0 +1,50 @@
+{
+  "language": "french",
+  "category": "farm_economics",
+  "cards": [
+    {
+      "card_id": "ec_iofc_margin",
+      "topic_id": "iofc_and_feed_share",
+      "category": "farm_economics",
+      "title": "Marge sur coût alimentaire (IOFC) et part de l'alimentation (45–55 %)",
+      "keywords": ["iofc", "marge", "coût alimentaire", "rentabilité", "coût par litre", "bénéfice"],
+      "scientific_principle": "L'indicateur clé de pilotage laitier est l'IOFC (Income Over Feed Cost = recettes lait moins coût de la ration). Dans une ferme laitière équilibrée, les achats/coûts alimentaires représentent 45 à 55 % du chiffre d'affaires lait ; au-dessus de 60 %, l'exploitation devient vulnérable aux aléas vétérinaires et de trésorerie.",
+      "practical_advice": "Calculez l'IOFC par vache et par jour au moins chaque semaine : un suivi combiné du coût alimentaire/L et des litres livrés évite d'acheter des concentrés coûteux sur des vaches en fin de lactation qui ne répondent plus en lait.",
+      "algeria_context": "Avec un prix du lait cru autour de 50 DA/L (base laiterie + prime production), maîtriser le coût alimentaire entre 22 et 28 DA/L dégage une marge saine pour couvrir la main-d'œuvre, l'amortissement et les frais vétérinaires.",
+      "source_reference": "FAO Dairy Economics / ITElv Rentabilité Laitière"
+    },
+    {
+      "card_id": "ec_forage_autonomy",
+      "topic_id": "homegrown_forage_cost_reduction",
+      "category": "farm_economics",
+      "title": "Autonomie fourragère et réduction de la facture concentrés",
+      "keywords": ["autonomie fourragère", "stock fourrage", "foin", "ensilage", "achat aliment", "coût ration"],
+      "scientific_principle": "L'unité fourragère (UFL) produite à la ferme sous forme d'ensilage de maïs, luzerne ou sorgho/vesce-avoine récoltés au bon stade coûte 2 à 3 fois moins cher que l'UFL achetée en concentrés industriels ou en foin acheté au plus haut en hiver.",
+      "practical_advice": "Utilisez la prévision de stock à 30 et 90 jours pour planifier vos achats groupés en saison de récolte et comparez chaque aliment sur son prix par UFL et par kg de PDI plutôt qu'au seul prix du sac.",
+      "algeria_context": "La volatilité des prix de l'orge, du maïs et du tourteau importés rend l'autonomie en fourrages grossiers et ensilage décisive pour stabiliser le coût de revient du litre de lait en Algérie.",
+      "source_reference": "ITElv / MADR Développement Fourrager"
+    },
+    {
+      "card_id": "ec_repro_culling_cost",
+      "topic_id": "cost_of_open_days_and_culling",
+      "category": "farm_economics",
+      "title": "Coût caché des jours ouverts et réforme raisonnée",
+      "keywords": ["coût jours ouverts", "réforme", "rentabilité vache", "vache improductive", "renouvellement"],
+      "scientific_principle": "Maintenir des vaches vides au-delà de 120 jours ouverts ou des vaches chroniquement mammiteuses réduit la production moyenne annuelle du troupeau et consomme des fourrages sans revenu laitier correspondant. Le taux de renouvellement sain est d'environ 20–25 % par an grâce aux génisses élevées sur place.",
+      "practical_advice": "Classez vos vaches selon leur marge brute (production × prix - coût ration) et leurs événements sanitaires/IA dans les rapports comparatifs avant de décider d'une réforme ou d'une 4e insémination.",
+      "algeria_context": "L'abattage des femelles reproductrices fertiles étant encadré et protégé par la réglementation algérienne (MADR), préserver la fertilité et prévenir les réformes subies pour mammite ou infertilité est doublement rentable.",
+      "source_reference": "FAO Herd Replacement / MADR Protection du Cheptel"
+    },
+    {
+      "card_id": "ec_working_capital_dairy_payments",
+      "topic_id": "cashflow_dairy_center_tracking",
+      "category": "farm_economics",
+      "title": "Suivi des encaissements laiterie, crédits BADR et assurance CRMA",
+      "keywords": ["paiement laiterie", "badr", "crma", "crédit rfig", "trésorerie", "assurance cheptel"],
+      "scientific_principle": "Le décalage entre les dépenses quotidiennes d'aliments et le paiement mensuel/bimensuel de la laiterie ou des primes nécessite une comptabilité de trésorerie rigoureuse par poste (alimentation, vétérinaire, énergie, main-d'œuvre).",
+      "practical_advice": "Enregistrez chaque livraison et chaque règlement dans Paiements laiterie afin de repérer immédiatement les écarts de litres, les retenues qualité ou les retards de paiement.",
+      "algeria_context": "La BADR propose des crédits bonifiés (type RFIG pour le fonds de roulement aliments/intrants ou Ettahadi pour l'investissement) et la CRMA couvre les risques de mortalité du cheptel : un registre de troupeau à jour facilite l'accès à ces dispositifs.",
+      "source_reference": "BADR / CRMA / MADR Algérie"
+    }
+  ]
+}

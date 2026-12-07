@@ -1,0 +1,50 @@
+{
+  "language": "english",
+  "category": "milk_quality",
+  "cards": [
+    {
+      "card_id": "mq_scc_mastitis",
+      "topic_id": "scc_and_mastitis",
+      "category": "milk_quality",
+      "title": "Somatic Cell Count (SCC) & Subclinical Mastitis Control",
+      "keywords": ["scc", "somatic cells", "mastitis", "milk quality"],
+      "scientific_principle": "Healthy milk maintains SCC < 200,000 cells/mL; 200,000–400,000 indicates subclinical mastitis (5–10% yield loss), and > 400,000 causes dairy penalties.",
+      "practical_advice": "Run CMT checks when SCC > 200,000/mL, milk healthy cows before infected cows, and strictly enforce antibiotic withdrawal periods.",
+      "algeria_context": "Tripartite ONIL/MADR raw milk premiums (12–14 DA/L) depend on zero antibiotic residues and clean bacteriological counts.",
+      "source_reference": "FAO / IDF / ONIL Algeria"
+    },
+    {
+      "card_id": "mq_milking_hygiene",
+      "topic_id": "milking_routine_and_cooling",
+      "category": "milk_quality",
+      "title": "Milking Hygiene & Rapid Cooling to 4 °C",
+      "keywords": ["milking", "hygiene", "cooling", "bulk tank"],
+      "scientific_principle": "Bacteria double every 20–30 minutes above 15 °C. Clean teat prep, timely cluster attachment, post-dip, and cooling to 4 °C under 2 hours keep total flora < 100,000 CFU/mL.",
+      "practical_advice": "Sanitize milking lines alternating alkaline and acid washes and verify tank temperature at 3–4 °C prior to collection.",
+      "algeria_context": "Consistent cold-chain storage prevents sour-milk rejections during Algerian summer heat.",
+      "source_reference": "FAO Dairy Hygiene / ITElv"
+    },
+    {
+      "card_id": "mq_tb_tp_solids",
+      "topic_id": "fat_protein_interpretation",
+      "category": "milk_quality",
+      "title": "Milk Fat (TB) & Protein (TP) Diagnostics",
+      "keywords": ["milk fat", "protein", "fat inversion", "sara"],
+      "scientific_principle": "Target fat/protein ratio is 1.1–1.3 (fat 36–42 g/L, protein 31–35 g/L). Fat depression (< 34 g/L or fat < protein) signals SARA from excess starch and low effective fiber.",
+      "practical_advice": "Track dairy lab solids; if fat/protein < 1.05, lower rapidly fermentable grain and increase long hay to >= 17% crude fiber DM.",
+      "algeria_context": "Maintaining balanced fat and protein supports dairy processing yields on Montbéliarde and Fleckvieh herds.",
+      "source_reference": "INRAE / CNRD"
+    },
+    {
+      "card_id": "mq_withdrawal_safety",
+      "topic_id": "antibiotic_withdrawal_compliance",
+      "category": "milk_quality",
+      "title": "Medication Withdrawal Compliance & Food Safety",
+      "keywords": ["withdrawal", "antibiotic", "residues", "discard milk"],
+      "scientific_principle": "Antibiotic and antiparasitic treatments require strict milk withdrawal (3–7+ days) to avoid residues that ruin dairy fermentation and endanger consumers.",
+      "practical_advice": "Log every treatment withdrawal end date in Health, tag treated cows visibly, and milk them separately until +24 h past clearance.",
+      "algeria_context": "A single contaminated can ruins an entire collector tanker and risks losing MADR/ONIL collection incentives.",
+      "source_reference": "Codex Alimentarius / FAO / MADR"
+    }
+  ]
+}

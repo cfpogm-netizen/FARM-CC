@@ -1,0 +1,50 @@
+{
+  "language": "french",
+  "category": "algeria_dairy_system",
+  "cards": [
+    {
+      "card_id": "dz_onil_subsidies",
+      "topic_id": "onil_madr_milk_primes",
+      "category": "algeria_dairy_system",
+      "title": "Système ONIL / MADR : prix de référence (~50 DA/L) et primes laitières",
+      "keywords": ["onil", "madr", "prime lait", "subvention", "convention tripartite", "collecteur", "50 da", "14 da"],
+      "scientific_principle": "La filière lait algérienne repose sur un mécanisme public d'incitation piloté par le MADR et l'ONIL via des conventions tripartites (DSA / éleveur / laiterie ou centre de collecte). L'éleveur perçoit un prix de base payé par la laiterie (~36 DA/L ou selon taux/qualité) complété par une prime publique à la production de 12 à 14 DA/L (portant la référence totale autour de 50 DA/L), tandis que le collecteur perçoit 5 DA/L et la laiterie une prime d'incorporation.",
+      "practical_advice": "Assurez-vous que vos cartes sanitaires, agréments d'étable et bons de livraison de lait cru sont archivés régulièrement pour déclencher les versements de primes trimestrielles sans retard administratif.",
+      "algeria_context": "Le lait pasteurisé conditionné en sachet reste plafonné à 25 DA/L au consommateur via l'ONIL, ce qui rend la collecte du lait cru local et la perception complète de la prime de 14 DA/L essentielles à l'équilibre de l'étable.",
+      "source_reference": "ONIL / MADR Dispositif Tripartite Lait Cru"
+    },
+    {
+      "card_id": "dz_breed_selection",
+      "topic_id": "algerian_dairy_breeds",
+      "category": "algeria_dairy_system",
+      "title": "Choix des races en Algérie (Prim'Holstein, Montbéliarde, Fleckvieh, Brune de l'Atlas)",
+      "keywords": ["race", "prim holstein", "montbéliarde", "fleckvieh", "brune des alpes", "brune de l'atlas", "algérie"],
+      "scientific_principle": "L'adéquation race–système fourrager–climat détermine la longévité productive : la Prim'Holstein valorise un affouragement intensif et stable (littoral/périmètres irrigués), la Montbéliarde et la Fleckvieh offrent un meilleur compromis lait-viande-fertilité sur les Hauts Plateaux, la Brune des Alpes tolère la chaleur et les sols difficiles, et la Brune de l'Atlas demeure la référence de rusticité extrême.",
+      "practical_advice": "Adaptez vos objectifs de lactation et vos plans de rationnement dans l'application à la race dominante du troupeau au lieu d'imposer un objectif de 35 L à un troupeau semi-extensif ou en stress estival.",
+      "algeria_context": "Les programmes ITElv et le croisement raisonné visent à combiner productivité laitière, robustesse des onglons et résistance au THI élevé selon la wilaya (Nord littoral vs Hauts Plateaux vs Sud).",
+      "source_reference": "ITElv / INRAA / MADR Ressources Génétiques"
+    },
+    {
+      "card_id": "dz_mandatory_vaccines",
+      "topic_id": "algeria_sanitary_prophylaxis",
+      "category": "algeria_dairy_system",
+      "title": "Prophylaxie sanitaire obligatoire en Algérie (Fièvre aphteuse, DNC, Brucellose)",
+      "keywords": ["vaccin", "vaccination", "fièvre aphteuse", "dnc", "dermatose nodulaire", "brucellose", "prophylaxie", "algérie"],
+      "scientific_principle": "La protection sanitaire du cheptel bovin laitier algérien s'appuie sur les campagnes gratuites et obligatoires encadrées par les Services Vétérinaires (DSA/MADR) : vaccination contre la fièvre aphteuse, la dermatose nodulaire contagieuse bovine (DNC/LSD), la rage, l'entérotoxémie, ainsi que le dépistage sérologique de la brucellose et de la tuberculose.",
+      "practical_advice": "Planifiez chaque campagne dans Santé -> Campagnes sanitaires, isolez 21 jours tout nouvel animal acheté et vérifiez les attestations vétérinaires officielles avant introduction dans le troupeau.",
+      "algeria_context": "Un certificat de vaccination et de dépistage brucellose à jour conditionne les mouvements d'animaux entre wilayas, le bénéfice des primes ONIL et l'indemnisation éventuelle.",
+      "source_reference": "MADR Direction des Services Vétérinaires / ITElv"
+    },
+    {
+      "card_id": "dz_water_biosecurity",
+      "topic_id": "herd_biosecurity_and_extension",
+      "category": "algeria_dairy_system",
+      "title": "Appui technique ITElv, biosécurité de l'étable et stockage fourrager",
+      "keywords": ["itelv", "biosécurité", "étable", "ensilage", "conservation", "quarantaine", "hygiène"],
+      "scientific_principle": "La biosécurité interne (pédiluve à l'entrée, séparation des animaux malades, NURSRIE dédiée aux veaux, gestion des fumiers) et externe (quarantaine, maîtrise des vecteurs piqueurs pour la DNC) réduisent drastiquement les dépenses vétérinaires et les mortalités.",
+      "practical_advice": "Respectez la fermeture hermétique des silos d'ensilage (tassage > 700 kg/m³, bâche étanche) pour éviter les moisissures et la listériose, et appuyez-vous sur les fiches techniques de l'ITElv pour calibrer vos récoltes.",
+      "algeria_context": "L'ITElv et les subdivisions agricoles de daïra accompagnent gratuitement les éleveurs pour le rationnement, l'insémination artificielle et l'amélioration de la qualité du lait cru.",
+      "source_reference": "ITElv / FAO Biosecurity in Dairy Farms"
+    }
+  ]
+}

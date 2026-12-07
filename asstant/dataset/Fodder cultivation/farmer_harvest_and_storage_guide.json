@@ -1,0 +1,70 @@
+{
+  "dataset": "farmer_harvest_and_storage_guide",
+  "version": "1.0",
+  "sections": {
+    "sowing_and_establishment": {
+      "seedbed_rule": "Small seeds (alfalfa, berseem clover, ryegrass) need a firm, finely leveled seedbed and shallow 1-1.5 cm placement; cereals and maize need 3-5 cm depth in moist soil.",
+      "fertilization_basics": "Legumes (alfalfa, vetch, berseem) fix their own nitrogen once nodulated but require adequate phosphorus (P) and potassium (K) at establishment; grasses and silage maize respond strongly to split nitrogen applications.",
+      "weed_and_irrigation_control": "Early pre-emergence moisture ensures uniform germination; avoid over-irrigating heavy clay soils which suffocates alfalfa roots (Phytophthora root rot)."
+    },
+    "forage_calendar_strategy": {
+      "objective": "Bridge seasonal feed gaps (especially July-October dry season) by combining winter rainfed crops with summer irrigated crops.",
+      "winter_block_oct_to_may": ["Vetch-Oats (hay/silage)", "Barley & Oats", "Berseem Clover + Ryegrass", "Triticale"],
+      "summer_block_apr_to_oct": ["Perennial Alfalfa (cuts 2-6)", "Silage Corn (main energy bank)", "Forage Sorghum (drought/heat backup)"]
+    },
+    "harvest_timing_rules": [
+      {
+        "rule": "Cutting Height >= 7-10 cm",
+        "why": "Cutting too close to the ground pulls soil/ash and Clostridium spores into silage/hay (causing bad fermentation) and slows alfalfa/sorghum regrowth."
+      },
+      {
+        "rule": "Harvest by Plant Stage, Not Calendar Alone",
+        "why": "Each 1-week delay past optimal bloom/milk stage drops digestibility & UFL energy rapidly while fiber lignification increases."
+      },
+      {
+        "rule": "Morning Cut After Dew Dries (for Hay) vs Wilted Midday (for Silage)",
+        "why": "Sunlight boosts plant sugar concentration, accelerating drying for hay and lactic fermentation for silage."
+      }
+    ],
+    "conservation_methods": [
+      {
+        "method": "Silage (Ensilage — Bunker or Wrapped Bales)",
+        "target_dm_pct": "30-35% (squeeze test: ball holds shape briefly with no free water dripping out)",
+        "steps": [
+          "Chop cleanly (10-15 mm for maize silage; 20-30 mm for grasses) and crack maize kernels.",
+          "Fill bunker rapidly and compact continuously with a heavy tractor in thin 15 cm layers to push out all oxygen.",
+          "Seal immediately with oxygen-barrier + UV plastic sheets weighed down seamlessly with tires/sandbags along edges.",
+          "Wait 21-30 days for anaerobic lactic fermentation (pH drops to 3.8-4.2) before feeding.",
+          "Feed out >= 15-20 cm across a smooth vertical face every day to stop aerobic heating/mold."
+        ],
+        "typical_storage_loss_pct": "8-12% (well-managed) vs 25-35% (poor compaction/air leaks)"
+      },
+      {
+        "method": "Haymaking (Foin sec)",
+        "target_dm_pct": "84-88% DM (<= 14-16% moisture before baling)",
+        "steps": [
+          "Mow with conditioner/crimper if possible to dry thick stems at the same pace as leaves.",
+          "Turn/ted gently at higher moisture (early morning dew for legumes) so alfalfa leaves do not shatter and drop in the field.",
+          "Bale only when stems snap crisply and show no cool dampness at the center.",
+          "Stack off the ground on pallets/stones under waterproof ventilated cover."
+        ],
+        "typical_storage_loss_pct": "5-10% in storage (plus 10-20% field leaf loss if mishandled)"
+      },
+      {
+        "method": "Wrapped Haylage (Enrubannage)",
+        "target_dm_pct": "45-55% DM (24-48h field wilt)",
+        "steps": [
+          "Make dense, uniform cylindrical/square bales free of sharp stems piercing plastic.",
+          "Wrap with 6 layers of UV-stabilized stretch film (50% overlap) within 2 hours of baling.",
+          "Store on clean flat ground away from rodents/birds and tape any film punctures immediately."
+        ],
+        "typical_storage_loss_pct": "5-8%"
+      }
+    ],
+    "spoilage_and_safety_checks": [
+      "White/green/black mold, hot spots (> 40°C), or tobacco/vinegar-rotten butyric smell -> DO NOT feed to lactating/pregnant cows (mycotoxin & listeriosis abortion risk).",
+      "Nitrate buildup risk after severe drought followed by sudden rain/heavy nitrogen fertilization in oats, barley, or sorghum.",
+      "Prussic acid (HCN) risk in young (< 50-60 cm), wilted, or frosted sorghum—cut/wilt or ensile for 3 weeks before feeding."
+    ]
+  }
+}

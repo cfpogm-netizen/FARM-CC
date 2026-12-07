@@ -1,0 +1,468 @@
+{
+  "version": "3.0",
+  "active_languages": [
+    "french",
+    "arabic"
+  ],
+  "disabled_languages": [
+    "english"
+  ],
+  "language_codes": {
+    "french": "fr",
+    "arabic": "ar",
+    "english": "en"
+  },
+  "confidence": {
+    "execute_min": 0.6,
+    "suggest_min": 0.25,
+    "did_you_mean_min": 0.42,
+    "max_suggestions": 2,
+    "tiers": {
+      "execute": ">= 0.60",
+      "did_you_mean": "0.42 - 0.59 (with lexical overlap)",
+      "fallback": "< 0.42, zero-overlap, or OOD"
+    }
+  },
+  "short_query_rules": {
+    "short_query_max_tokens": 1,
+    "short_query_conf_cap": 0.57,
+    "short_catalog_exec_floor": 0.75,
+    "ood_prob_threshold": 0.45,
+    "proto_cos_gate": 0.44,
+    "ood_fallback_conf_cap": 0.19,
+    "norm_blend_weight": 0.55
+  },
+  "ui_templates": {
+    "did_you_mean": {
+      "single": {
+        "en": "Did you mean: \"{q1}\"?",
+        "fr": "Vouliez-vous dire : « {q1} » ?",
+        "ar": "هل تقصد: « {q1} »؟"
+      },
+      "multiple": {
+        "en": "Did you mean one of these?\n• \"{q1}\"\n• \"{q2}\"",
+        "fr": "Vouliez-vous dire l’une de ces questions ?\n• « {q1} »\n• « {q2} »",
+        "ar": "هل تقصد أحد هذه الأسئلة؟\n• « {q1} »\n• « {q2} »"
+      }
+    },
+    "fallback": {
+      "en": "Sorry, I didn't get your question or I don't have this information.",
+      "fr": "Désolé, je n'ai pas compris votre question ou je ne dispose pas de cette information.",
+      "ar": "عذرًا، لم أفهم سؤالك أو لا تتوفر لدي هذه المعلومة."
+    },
+    "disabled": {
+      "en": "The Farm Assistant is currently disabled in Settings. Enable it in Settings to use it.",
+      "fr": "L’assistant de ferme est actuellement désactivé dans les Paramètres. Activez-le pour l’utiliser.",
+      "ar": "مساعد المزرعة معطّل حاليًا في الإعدادات. قم بتفعيله من صفحة الإعدادات لاستخدامه."
+    },
+    "suggested_commands": {
+      "en": [
+        "Best feed mix for group {group}",
+        "Nutrient needs for group {group}",
+        "Feed stock forecast 30 days",
+        "Reproduction KPIs this year",
+        "Growth performance",
+        "Cost and margin this month",
+        "Milk graph last 14 days",
+        "Printable weekly report"
+      ],
+      "fr": [
+        "Évalue ma ferme",
+        "Meilleure ration pour le groupe {group}",
+        "Besoins nutritionnels du groupe {group}",
+        "Prévision du stock d’aliments sur 30 jours",
+        "Indicateurs de reproduction cette année",
+        "Performances de croissance",
+        "Coûts et marge ce mois",
+        "Graphique du lait sur 14 jours",
+        "Rapport hebdomadaire à imprimer"
+      ],
+      "ar": [
+        "قيّم مزرعتي",
+        "أفضل خلطة علفية للمجموعة {group}",
+        "الاحتياجات الغذائية للمجموعة {group}",
+        "توقع مخزون الأعلاف لمدة 30 يومًا",
+        "مؤشرات التكاثر هذه السنة",
+        "أداء النمو",
+        "التكاليف والهامش هذا الشهر",
+        "مخطط الحليب آخر 14 يومًا",
+        "تقرير أسبوعي للطباعة"
+      ]
+    }
+  },
+  "app_profile": {
+    "app_name": {
+      "en": "Gestion de Troupeau Laitier v2.0",
+      "fr": "Gestion de Troupeau Laitier v2.0",
+      "ar": "تسيير قطيع الأبقار الحلوب v2.0"
+    },
+    "developer": "Imad SAADAOUI",
+    "year": "2026",
+    "version": "2.0",
+    "storage": "SQLite (Data/troupeau.db)",
+    "languages": "FR · AR (RTL) · EN",
+    "summary": {
+      "en": "Developed offline-first with Python, SQLite, INRA ration optimization, and a multilingual web UI.",
+      "fr": "Développée hors ligne avec Python, SQLite, optimisation INRA des rations et interface web multilingue.",
+      "ar": "تطبيق محلي دون اتصال مطوّر بلغة Python و SQLite مع تحسين الحصص الغذائية وواجهة متعددة اللغات."
+    }
+  },
+  "synonyms": {
+    "programmed": "developer",
+    "created": "developer",
+    "built": "developer",
+    "author": "developer",
+    "programmer": "developer",
+    "developpeur": "developer",
+    "programme": "developer",
+    "createur": "developer",
+    "auteur": "developer",
+    "مبرمج": "مطور",
+    "برمج": "مطور",
+    "صنع": "مطور",
+    "انشا": "مطور",
+    "فحص": "تشخيص",
+    "ادرار": "حليب",
+    "الادرار": "الحليب",
+    "التغذيه": "اعلاف",
+    "تغذيه": "اعلاف",
+    "ccs": "cellules somatiques",
+    "acidose": "sara",
+    "marge": "iofc",
+    "سخانه": "حمى",
+    "سخونه": "حمى",
+    "حراره": "حمى",
+    "ماياكلش": "فقدان الشهية",
+    "ما تاكلش": "فقدان الشهية",
+    "كحه": "سعال",
+    "يكح": "سعال",
+    "يعرج": "عرج",
+    "تخمه": "انتفاخ",
+    "داندو": "ديك رومي",
+    "حوت": "سمك",
+    "ناقه": "جمل",
+    "نعجه": "خروف",
+    "enflure": "gonflement",
+    "meteorisation": "ballonnement",
+    "tousse": "toux",
+    "boite": "boiterie",
+    "antibiotique": "traitement",
+    "antibiotic": "treatment",
+    "limping": "lameness",
+    "coughing": "cough",
+    "checkup": "diagnosis",
+    "quarantine": "isolation"
+  },
+  "nav_targets": {
+    "dashboard": {
+      "hash": "#/dashboard",
+      "labels": {
+        "en": "Dashboard",
+        "fr": "Tableau de bord",
+        "ar": "لوحة القيادة"
+      },
+      "keywords": [
+        "dashboard",
+        "home",
+        "tableau de bord",
+        "accueil",
+        "لوحة القيادة",
+        "الرئيسية"
+      ]
+    },
+    "herd": {
+      "hash": "#/herd",
+      "labels": {
+        "en": "Herd",
+        "fr": "Troupeau",
+        "ar": "القطيع"
+      },
+      "keywords": [
+        "herd",
+        "cows list",
+        "troupeau",
+        "liste vaches",
+        "القطيع",
+        "قائمة الأبقار"
+      ]
+    },
+    "milk": {
+      "hash": "#/milk",
+      "labels": {
+        "en": "Milk",
+        "fr": "Lait",
+        "ar": "الحليب"
+      },
+      "keywords": [
+        "milk page",
+        "milking page",
+        "page lait",
+        "onglet lait",
+        "صفحة الحليب",
+        "الحليب"
+      ]
+    },
+    "repro": {
+      "hash": "#/repro",
+      "labels": {
+        "en": "Reproduction",
+        "fr": "Reproduction",
+        "ar": "التكاثر"
+      },
+      "keywords": [
+        "reproduction",
+        "repro",
+        "calving page",
+        "التكاثر",
+        "الولادات"
+      ]
+    },
+    "health": {
+      "hash": "#/health",
+      "labels": {
+        "en": "Health",
+        "fr": "Santé",
+        "ar": "الصحة"
+      },
+      "keywords": [
+        "health",
+        "sanitaire",
+        "sante",
+        "santé",
+        "الصحة"
+      ]
+    },
+    "alerts": {
+      "hash": "#/alerts",
+      "labels": {
+        "en": "Alerts & Tasks",
+        "fr": "Alertes",
+        "ar": "التنبيهات"
+      },
+      "keywords": [
+        "alerts page",
+        "tasks page",
+        "page alertes",
+        "aller alertes",
+        "صفحة التنبيهات",
+        "المهام"
+      ]
+    },
+    "fodder": {
+      "hash": "#/fodder",
+      "labels": {
+        "en": "Fodder Stock",
+        "fr": "Stock des fourrages",
+        "ar": "مخزون الأعلاف"
+      },
+      "keywords": [
+        "fodder",
+        "forage",
+        "fourrages",
+        "stock fourrages",
+        "مخزون الأعلاف",
+        "الأعلاف"
+      ]
+    },
+    "ration": {
+      "hash": "#/ration",
+      "labels": {
+        "en": "Rations",
+        "fr": "Rationnement",
+        "ar": "الحصص الغذائية"
+      },
+      "keywords": [
+        "ration",
+        "rationnement",
+        "الحصص",
+        "الحصص الغذائية"
+      ]
+    },
+    "reports": {
+      "hash": "#/reports",
+      "labels": {
+        "en": "Reports",
+        "fr": "Rapports",
+        "ar": "التقارير"
+      },
+      "keywords": [
+        "reports page",
+        "page rapports",
+        "صفحة التقارير",
+        "التقارير"
+      ]
+    },
+    "settings": {
+      "hash": "#/settings",
+      "labels": {
+        "en": "Settings",
+        "fr": "Paramètres",
+        "ar": "الإعدادات"
+      },
+      "keywords": [
+        "settings",
+        "preferences",
+        "parametres",
+        "paramètres",
+        "الإعدادات"
+      ]
+    },
+    "qr": {
+      "kind": "qr",
+      "labels": {
+        "en": "QR Scanner",
+        "fr": "Scanner QR",
+        "ar": "ماسح QR"
+      },
+      "keywords": [
+        "scan qr",
+        "qr scanner",
+        "qr code",
+        "scanner qr",
+        "boucle qr",
+        "مسح qr",
+        "ماسح qr",
+        "ماسح رمز qr",
+        "رمز qr",
+        "قارئ qr"
+      ]
+    },
+    "developer": {
+      "hash": "#/developer",
+      "labels": {
+        "en": "Developer Studio",
+        "fr": "Mode Développeur",
+        "ar": "وضع المطوّر"
+      },
+      "keywords": [
+        "developer",
+        "studio",
+        "mode développeur",
+        "studio connaissances",
+        "وضع المطور"
+      ]
+    }
+  },
+  "setting_aliases": {
+    "temp_alert_threshold": {
+      "type": "float",
+      "min": 35.0,
+      "max": 45.0,
+      "labels": {
+        "en": "Temperature alert threshold (°C)",
+        "fr": "Seuil d’alerte température (°C)",
+        "ar": "عتبة تنبيه الحرارة (°م)"
+      },
+      "keywords": [
+        "temperature",
+        "temp",
+        "fever",
+        "température",
+        "fièvre",
+        "حرارة",
+        "الحرارة",
+        "سخونة"
+      ]
+    },
+    "milking_reminder": {
+      "type": "bool",
+      "labels": {
+        "en": "Milking schedule reminders",
+        "fr": "Rappels horaires de traite",
+        "ar": "تذكيرات مواعيد الحلب"
+      },
+      "keywords": [
+        "milking reminder",
+        "milking schedule",
+        "milking",
+        "rappel traite",
+        "horaire traite",
+        "traite",
+        "تذكير الحلب",
+        "مواعيد الحلب",
+        "الحلب"
+      ]
+    },
+    "milk_price": {
+      "type": "float",
+      "min": 0.0,
+      "max": 5000.0,
+      "labels": {
+        "en": "Milk selling price (DA/L)",
+        "fr": "Prix de vente du lait (DA/L)",
+        "ar": "سعر بيع الحليب (دج/ل)"
+      },
+      "keywords": [
+        "milk price",
+        "prix du lait",
+        "prix lait",
+        "سعر الحليب"
+      ]
+    },
+    "dry_alert_days": {
+      "type": "int",
+      "min": 1,
+      "max": 120,
+      "labels": {
+        "en": "Dry-off alert lead days",
+        "fr": "Alerte tarissement (jours)",
+        "ar": "تنبيه التجفيف (أيام)"
+      },
+      "keywords": [
+        "dry alert",
+        "dry off",
+        "tarissement",
+        "التجفيف"
+      ]
+    },
+    "ia_alert_days": {
+      "type": "int",
+      "min": 10,
+      "max": 200,
+      "labels": {
+        "en": "Insemination alert days",
+        "fr": "Alerte insémination (jours)",
+        "ar": "تنبيه التلقيح (أيام)"
+      },
+      "keywords": [
+        "insemination alert",
+        "ia alert",
+        "alerte ia",
+        "insémination",
+        "التلقيح"
+      ]
+    },
+    "notif_sound": {
+      "type": "bool",
+      "labels": {
+        "en": "Alert sound effects",
+        "fr": "Effet sonore des alertes",
+        "ar": "الصوت عند التنبيهات"
+      },
+      "keywords": [
+        "sound",
+        "audio",
+        "sonore",
+        "son",
+        "صوت",
+        "الصوت"
+      ]
+    },
+    "notif_popup": {
+      "type": "bool",
+      "labels": {
+        "en": "Popup notification banner",
+        "fr": "Bandeau de notification",
+        "ar": "شريط التنبيهات"
+      },
+      "keywords": [
+        "popup",
+        "banner",
+        "bandeau",
+        "notification",
+        "تنبيهات",
+        "الإشعارات"
+      ]
+    }
+  }
+}

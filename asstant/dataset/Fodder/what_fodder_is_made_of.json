@@ -1,0 +1,71 @@
+{
+  "dataset": "what_fodder_is_made_of",
+  "version": "1.0",
+  "summary": "Core biological and chemical fractions that make up livestock fodder and concentrates (INRA-aligned).",
+  "dry_matter_principle": {
+    "definition": "Every feed is split into Water (moisture) and Dry Matter (DM / Matière Sèche MS).",
+    "why_it_matters": "All nutrients (energy, protein, fiber, minerals) live inside Dry Matter only. Feeding 30 kg of corn silage at 33% DM supplies ~9.9 kg of true feed (DM) and 20.1 L of water.",
+    "formula": "kg_DM = kg_as_fed * (DM_pct / 100)"
+  },
+  "fractions": [
+    {
+      "id": "water_moisture",
+      "name": "Water / Moisture",
+      "name_fr": "Eau / Humidité",
+      "name_ar": "الماء / الرطوبة",
+      "typical_range_pct": {
+        "green_forage": "75-85",
+        "corn_silage": "64-72",
+        "haylage_enrubannage": "45-55",
+        "dry_hay_and_straw": "10-15",
+        "dry_concentrates": "10-14"
+      },
+      "role": "Affects conservation stability, spoilage risk, and fresh-weight intake calculations."
+    },
+    {
+      "id": "energy_carbohydrates_fats",
+      "name": "Energy Fraction (Starch, Sugars, Fermentable Fiber, Fats)",
+      "name_fr": "Énergie (Amidon, Sucres, Fibres digestibles, Lipides)",
+      "name_ar": "الطاقة (النشا، السكريات، الألياف القابلة للتخمر، الدهون)",
+      "unit": "UFL (Unité Fourragère Lait) / kcal NEL",
+      "reference": "1 UFL = net lactation energy of 1 kg standard barley (~1,760 kcal NEL / kg DM)",
+      "role": "Fuels body maintenance, milk synthesis, growth, fetus development, and rumen microbes."
+    },
+    {
+      "id": "protein_nitrogen",
+      "name": "Protein & Nitrogen (Crude Protein / MAT, PDIN, PDIE)",
+      "name_fr": "Protéines / Matières Azotées (MAT, PDIN, PDIE)",
+      "name_ar": "البروتين والآزوت (البروتين الخام، PDIN، PDIE)",
+      "unit": "g / kg DM",
+      "sub_fractions": {
+        "PDIN": "True digestible protein permitted in the intestine by available rumen-degradable nitrogen.",
+        "PDIE": "True digestible protein permitted in the intestine by available fermentable energy."
+      },
+      "role": "Builds milk protein, muscle tissue, enzymes, antibodies, and rumen microbial biomass."
+    },
+    {
+      "id": "structural_fiber",
+      "name": "Structural Fiber (Cellulose, Hemicellulose, Lignin — CB / NDF / ADF)",
+      "name_fr": "Fibres structurales (Cellulose Brute CB, NDF, ADF, Lignine)",
+      "name_ar": "الألياف البنيوية (السليلوز الخام، NDF، ADF)",
+      "unit": "% DM",
+      "dairy_minimum": ">= 17% Crude Fiber (or >= 28-32% NDF with effective long fiber) in total ration DM",
+      "role": "Stimulates chewing, saliva buffering, and rumen motility; prevents subacute ruminal acidosis (SARA)."
+    },
+    {
+      "id": "minerals_ash",
+      "name": "Minerals & Ash (Ca, P, Mg, Na, K, Trace Minerals)",
+      "name_fr": "Minéraux (Calcium, Phosphore, Magnésium, Sodium, Oligo-éléments)",
+      "name_ar": "الأملاح المعدنية (الكالسيوم، الفوسفور، المغنيسيوم، الصوديوم)",
+      "unit": "g / kg DM",
+      "key_ratio": "Target dietary Ca:P ratio between 1.5:1 and 2.0:1 for lactating cows; lower Ca pre-calving prevents milk fever."
+    },
+    {
+      "id": "vitamins_and_additives",
+      "name": "Vitamins (A, D3, E) & Functional Additives",
+      "name_fr": "Vitamines (A, D3, E) & Additifs (Bicarbonate, Capteurs)",
+      "name_ar": "الفيتامينات (A، D3، E) والإضافات الوظيفية",
+      "role": "Support immunity, fertility, bone mineralization, rumen pH stability, and protection against silage/grain mycotoxins."
+    }
+  ]
+}

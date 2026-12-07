@@ -1,0 +1,50 @@
+{
+  "language": "english",
+  "category": "cattle_management",
+  "cards": [
+    {
+      "card_id": "cm_lactation_curve",
+      "topic_id": "lactation_curve_benchmarks",
+      "category": "cattle_management",
+      "title": "Lactation Curve & Peak Yield Monitoring (45–60 d)",
+      "keywords": ["lactation curve", "peak milk", "yield drop", "fresh cow"],
+      "scientific_principle": "Peak lactation occurs at 45–60 DIM and shapes the entire 305-day lactation curve. An acute drop >15% over 3 days vs the 7-day rolling average flags acute mastitis, SARA, ketosis, or heat stress.",
+      "practical_advice": "Record daily yields through 60 DIM, compare against 7-day baselines, and inspect appetite, temperature, and udder immediately upon any >15% drop.",
+      "algeria_context": "Semi-intensive Prim'Holstein herds typically yield 16–24 L/day (25–38 L intensive) and Montbéliarde 14–22 L/day; protect fresh cows ahead of summer heat.",
+      "source_reference": "INRA 2018 / FAO Dairy Guidelines"
+    },
+    {
+      "card_id": "cm_repro_cycles",
+      "topic_id": "repro_open_days_vwp",
+      "category": "cattle_management",
+      "title": "Voluntary Waiting Period (VWP), Open Days & Calving Interval",
+      "keywords": ["reproduction", "vwp", "open days", "calving interval", "ai"],
+      "scientific_principle": "Standard VWP is 45–60 days post-calving for uterine involution, targeting a 365–400 day calving interval. Open days beyond 100–120 days sharply reduce profitability.",
+      "practical_advice": "Check heats twice daily from day 25, start AI at 45–60 DIM, run pregnancy checks 28–35 days post-AI, and monitor 21-day heat returns.",
+      "algeria_context": "Each extra open day past 100 days costs roughly 250–400 DA/day in lost milk and maintenance feed; summer THI > 72 cuts conception rates by 20–50%.",
+      "source_reference": "INRAE / ITElv Algeria"
+    },
+    {
+      "card_id": "cm_dry_off_protocol",
+      "topic_id": "dry_period_60_days",
+      "category": "cattle_management",
+      "title": "Mandatory -60 Day Dry-Off & Close-Up Transition (VL 14%)",
+      "keywords": ["dry off", "dry cow", "60 days", "vl14", "milk fever"],
+      "scientific_principle": "A 60-day dry period regenerates mammary epithelium and enables colostrum synthesis; short dry periods cut next-lactation output by 15–25%. Balanced Ca/P in the last 21 days prevents milk fever.",
+      "practical_advice": "Dry off 60 days pre-calving and assign cows to the dry-off group receiving VL 14% concentrate and a dedicated dry-cow mineral mix.",
+      "algeria_context": "Avoid straw-only dry rations; integrating VL 14% prevents post-calving metabolic disorders and improves calf vigor.",
+      "source_reference": "INRA / FAO Animal Production"
+    },
+    {
+      "card_id": "cm_colostrum_nursery",
+      "topic_id": "colostrum_calf_nursery",
+      "category": "cattle_management",
+      "title": "Colostrum, NURSRIE Pen (0–90 d) & Calf Weaning",
+      "keywords": ["calf", "colostrum", "nursrie", "weaning", "adg"],
+      "scientific_principle": "Newborn calves lack maternal antibodies; IgG gut absorption closes rapidly after 6–12 h. Feed >= 4 L quality colostrum within 2–6 hours of birth.",
+      "practical_advice": "House calves aged 0–90 days in the draft-free NURSRIE pen, weigh monthly (target ADG >= 700 g/day), and introduce starter feed + clean water from day 4.",
+      "algeria_context": "Early colostrum management and clean NURSRIE housing cut neonatal diarrhea losses in half and protect replacement heifer supply.",
+      "source_reference": "FAO Calf Rearing / ITElv"
+    }
+  ]
+}

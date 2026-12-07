@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تقدير احتياجات القطيع من الأعلاف</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f4ec;--sf:#fff;--tx:#1d281d;--mu:#667263;--ac:#2f6b3a;--ac2:#e5f0e2;--bd:#d9dccf;--wr:#a8501a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121712;--sf:#1b231b;--tx:#e6ece3;--mu:#98a595;--ac:#7cc486;--ac2:#243324;--bd:#2f3b2f;--wr:#e59a62}}
+:root[data-theme="dark"]{--bg:#121712;--sf:#1b231b;--tx:#e6ece3;--mu:#98a595;--ac:#7cc486;--ac2:#243324;--bd:#2f3b2f;--wr:#e59a62}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Cairo,Tahoma,Arial,sans-serif;line-height:1.6}
+.w{max-width:1100px;margin:0 auto;padding:14px}
+h1{font-size:1.35rem;margin:6px 0 2px}h2{font-size:1.05rem;margin:18px 0 8px}p.s{color:var(--mu);margin:0 0 10px;font-size:.88rem}
+nav{display:flex;gap:6px;margin:10px 0}nav button{flex:1;padding:9px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:10px;font:inherit;cursor:pointer}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:12px}
+label{display:flex;flex-direction:column;font-size:.8rem;color:var(--mu);gap:3px}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);min-width:0}
+input[type=number]{width:90px}.bar input[type=date]{width:150px}
+.b{padding:7px 12px;border:1px solid var(--ac);background:var(--ac2);color:var(--ac);border-radius:8px;font:inherit;cursor:pointer}
+.b.d{border-color:var(--wr);color:var(--wr);background:transparent}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.c{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:10px 12px}.c small{color:var(--mu);display:block;font-size:.78rem}.c b{font-size:1.2rem;color:var(--ac)}
+.sc{overflow-x:auto;background:var(--sf);border:1px solid var(--bd);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.86rem}th,td{padding:6px 9px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+th{background:var(--ac2);color:var(--ac);position:sticky;top:0}td input{width:100%;min-width:70px}td input[type=number]{width:70px}
+tr.t td{font-weight:700;background:var(--ac2)}
+details{margin-top:14px;color:var(--mu);font-size:.85rem}
+</style></head><body><div class="w">
+<h1>🐄 تقدير احتياجات القطيع من الأعلاف</h1>
+<p class="s">يحسب الكميات والتكاليف لأي مدة، حسب مرحلة كل حيوان (أيام الحلب أو العمر) انطلاقاً من تواريخ الولادة.</p>
+<nav><button id="t0" onclick="tab(0)">التوقعات</button><button id="t1" onclick="tab(1)">القطيع</button><button id="t2" onclick="tab(2)">الحصص والأسعار</button></nav>
+
+<section id="s0">
+<div class="bar">
+<label>تاريخ البداية<input type="date" id="st" onchange="S.cfg.start=this.value;calc()"></label>
+<label>المدة (بالأيام)<input type="number" id="dy" min="1" max="1095" oninput="S.cfg.days=+this.value;calc()"></label>
+<div style="display:flex;gap:5px"><button class="b" onclick="D1(30)">شهر</button><button class="b" onclick="D1(90)">3 أشهر</button><button class="b" onclick="D1(180)">6 أشهر</button><button class="b" onclick="D1(365)">سنة</button></div>
+<label>نسبة المواليد المحتفَظ بها %<input type="number" id="kp" min="0" max="100" oninput="S.cfg.keep=+this.value;calc()"></label>
+</div>
+<div id="out"></div>
+<details><summary>ملاحظات وافتراضات</summary><ul>
+<li>الحصص الافتراضية مأخوذة من ملف Estimation Besoin (كغ/رأس/يوم) ويمكن تعديلها كلياً في تبويب «الحصص والأسعار»، مع زر لاعتماد الحصة الفعلية الموزعة في 19/11/2026.</li>
+<li>الأبقار الحلوب: مرحلة 1 حتى اليوم 140، مرحلة 2 حتى 305، وبعدها تُحتسب جافة. تُحتسب الجافة حتى تاريخ الولادة المتوقعة ثم تبدأ مرحلة الحلب.</li>
+<li>تاريخ ميلاد العجول والعجلات مستنتج من رقم الحيوان (شهر/سنة) مع افتراض يوم 15، فعدّله إلى التاريخ الدقيق لنتائج أدق.</li>
+<li>الولادة المتوقعة للأبقار الجافة وُضعت افتراضياً 19/12/2026 (بعد شهر من 19/11) فعدّلها لكل بقرة.</li>
+<li>كل ولادة متوقعة داخل المدة تضيف مولوداً جديداً يُغذّى حسب مراحل العجول.</li></ul></details>
+</section>
+
+<section id="s1" hidden>
+<div class="bar"><button class="b" onclick="addH('L')">＋ بقرة</button><button class="b" onclick="addH('Y')">＋ عجل / عجلة</button><button class="b d" onclick="if(confirm('استعادة بيانات الملفات الأصلية؟')){S=init();save();all()}">استعادة البيانات الأصلية</button><span id="hc" class="s"></span></div>
+<p class="s">«التاريخ» = آخر ولادة للبقرة، أو تاريخ ميلاد العجل. «الولادة المتوقعة» اختيارية (للجافة أو الحوامل).</p>
+<div class="sc"><table><thead><tr><th>الرقم</th><th>الفئة</th><th>السلالة</th><th>التاريخ</th><th>الولادة المتوقعة</th><th>حليب (ل)</th><th></th></tr></thead><tbody id="hb"></tbody></table></div>
+</section>
+
+<section id="s2" hidden>
+<div class="bar"><button class="b" onclick="pre(0)">حصص ملف Excel</button><button class="b" onclick="pre(1)">الحصة الفعلية (19/11/2026)</button><span class="s">كغ لكل رأس في اليوم (الحليب باللتر)</span></div>
+<div class="sc" style="margin-top:10px"><table id="rt"></table></div>
+</section>
+</div>
+<script>
+const $=s=>document.querySelector(s),T0=s=>new Date(s+'T00:00:00Z').getTime(),DAY=864e5,iso=t=>new Date(t).toISOString().slice(0,10),
+fmt=x=>Math.round(x).toLocaleString('en-US'),esc=s=>String(s==null?'':s).replace(/"/g,'&quot;');
+const FE=[['em','سيلاج الذرة','كغ','بولة',1350,16],['pa','التبن','كغ','بالة',18.4,25],['lf','الفصة الجافة','كغ','بالة',54.8,45],['le','الفصة الملفوفة','كغ','',0,45],['sb','نخالة القمح','كغ','قنطار',100,23],['c18','مركّز VL 18%','كغ','قنطار',100,60],['c16','مركّز VL 16%','كغ','قنطار',100,60],['c14','مركّز VL 14%','كغ','قنطار',100,60],['ml','الدبس','كغ','',0,16],['lt','الحليب','ل','',0,65],['my','مثبّت السموم الفطرية','كغ','',0,2000],['cmv','مكمّل CMV','كغ','',0,220]];
+const ST=[['c1','حلوب: ذروة الإنتاج (1–140 يوم)',0,140],['c2','حلوب: 141–305 يوم',141,305],['c0','جافة (تجفيف)',0,0],['y1','عجول 0–40 يوم',0,40],['y2','عجول 40–90 يوم',40,90],['y3','3–6 أشهر',90,180],['y4','6–9 أشهر',180,270],['y5','9–14 شهراً',270,420],['y6','14–17 شهراً',420,510],['y7','17 شهراً فأكثر',510,1e5]];
+const R0={c1:{em:15,lf:9,sb:3,c18:9,my:.015,cmv:.09},c2:{pa:2,em:18,lf:7,sb:2,c18:7,my:.015,cmv:.09},c0:{pa:10,em:6,c14:3},y1:{lt:6},y2:{lt:6,pa:1,lf:.5,c18:2,ml:.1},y3:{em:3.5,lf:2,c18:2.7},y4:{em:6,lf:3.5,c16:3},y5:{em:10,lf:3,c16:3},y6:{pa:2,em:10},y7:{pa:3,em:12}};
+const RA={c1:{em:17,c18:9,my:.015,cmv:.09},c2:{em:17,c18:9,my:.015,cmv:.09},c0:{c14:5,em:10,pa:10},y1:{lt:4},y2:{lt:4,pa:1,lf:.5,c18:2,ml:.1},y3:{c18:3,pa:1,lf:1},y5:{c16:3,pa:4,lf:3},y6:{c16:3,pa:4,lf:3},y7:{c16:3,pa:4,lf:3}};
+const cl=o=>JSON.parse(JSON.stringify(o));
+const CW=[['8994','T','FLV','2025-09-15'],['0977','T','FLV','2025-09-25'],['1113','L','FLV','2026-09-02',24],['9414','L','FLV','2026-10-07',28],['7934','L','FLV','2026-09-20',19],['8716','L','FLV','2026-09-13',21],['8151','L','Swiss Brown','2026-08-20',14],['8671','L','Swiss Brown','2026-11-06',32],['0033','L','FLV','2026-09-09',24],['5858','L','FLV','2026-09-01',33],['1045','L','FLV','2025-10-19',19],['1657','L','Swiss Brown','2026-11-07',23],['1340','L','FLV','2026-10-14',15],['8650','L','FLV','2026-10-01',28],['0913','L','FLV','2026-10-31',24],['3683','L','Swiss Brown','2026-10-19',30],['7097','L','Swiss Brown','2026-10-07',32],['2307','T','FLV','2025-11-15'],['7111','T','FLV','2025-11-15'],['0959','T','FLV','2025-11-16'],['4625','L','FLV','2026-11-16'],['2077','L','FLV','2026-11-09',20],['7200','L','Swiss Brown','2025-12-06',5],['5688','T','FLV','2025-12-10'],['2912','T','FLV','2025-12-07'],['3953','L','Swiss Brown','2025-12-25',22],['3952','L','Swiss Brown','2026-01-24',26],['0939','L','Swiss Brown','2026-01-25',22],['9150','L','Swiss Brown','2026-02-15',15],['1601','L','Swiss Brown','2026-06-20',18],['1604','L','Swiss Brown','2026-07-09',20],['9866','L','Swiss Brown','2026-07-15',30],['7532','L','Swiss Brown','2026-07-20',23],['4722','L','Swiss Brown','2026-07-25',19],['3607','L','Swiss Brown','2026-08-23',21]];
+const YG=['02.09.25','03.09.25','04.10.25','06.10.25','08.10.25','13.10.25','16.11.25','20.11.25','22.11.25','23.12.25','25.12.25','26.12.25','27.01.26','28.01.26','29.02.26','30.06.26','31.07.26','32.07.26','33.07.26','34.08.26'];
+for(let n=35;n<50;n++)YG.push(n+'.'+(n<40?'09':n<45?'10':'11')+'.26');
+function init(){const h=CW.map(r=>({id:r[0],t:r[1],b:r[2],d:r[3],n:r[1]=='T'?'2026-12-19':'',m:r[4]||''}));
+YG.forEach(s=>{const p=s.split('.');h.push({id:s,t:'Y',b:'',d:'20'+p[2]+'-'+p[1]+'-15'})});
+const p={},k={};FE.forEach(f=>{p[f[0]]=f[5];k[f[0]]=f[4]});
+return{herd:h,R:cl(R0),p,k,cfg:{start:iso(Date.now()),days:90,keep:100}}}
+let S;try{S=JSON.parse(localStorage.getItem('herdfeed1'))}catch(e){}if(!S)S=init();
+const save=()=>{try{localStorage.setItem('herdfeed1',JSON.stringify(S))}catch(e){}};
+function stg(a,t){if(a.t=='Y'){const g=(t-T0(a.d))/DAY;if(g<0)return null;return ST.find(s=>s[0][0]=='y'&&g>=s[2]&&g<s[3])[0]}
+let m=null;if(a.n&&t>=T0(a.n))m=(t-T0(a.n))/DAY;else if(a.t=='L')m=(t-T0(a.d))/DAY;
+return m==null||m>305?'c0':m<=140?'c1':'c2'}
+function calc(save_){save();const c=S.cfg,t0=T0(c.start||iso(Date.now())),N=Math.max(1,c.days||1),A=[...S.herd];
+S.herd.forEach(a=>{if(a.t!='Y'&&a.n)A.push({t:'Y',d:a.n,f:(c.keep||0)/100})});
+const T={},G={L:{},T:{},Y:{}},M={},C0={},C1={};
+for(let i=0;i<N;i++){const t=t0+i*DAY,m=iso(t).slice(0,7);
+for(const a of A){const k=stg(a,t);if(!k)continue;const g=k[0]=='y'?'Y':k=='c0'?'T':'L',f=a.f==null?1:a.f,r=S.R[k]||{};
+if(i==0&&a.f==null)C0[k]=(C0[k]||0)+1;if(i==N-1)C1[k]=(C1[k]||0)+f;
+for(const e in r){const q=r[e]*f;T[e]=(T[e]||0)+q;G[g][e]=(G[g][e]||0)+q;(M[m]=M[m]||{})[e]=(M[m][e]||0)+q}}}
+const U=FE.filter(f=>T[f[0]]>0),cost=(e,q)=>q*(S.p[e]||0);let tot=0;U.forEach(f=>tot+=cost(f[0],T[f[0]]));
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0),card=(a,b)=>`<div class="c"><small>${a}</small><b>${b}</b></div>`;
+let h=`<div class="cards">${card('التكلفة الإجمالية',fmt(tot)+' دج')}${card('متوسط التكلفة اليومية',fmt(tot/N)+' دج')}${card('عدد الرؤوس عند البداية',fmt(sum(C0)))}${card('عدد الرؤوس عند النهاية',fmt(sum(C1)))}</div>
+<p class="s">الفترة: ${c.start} إلى ${iso(t0+(N-1)*DAY)} (${N} يوماً)</p><h2>الكميات والتكاليف</h2><div class="sc"><table><thead><tr><th>العلف</th><th>الكمية</th><th>عدد الوحدات</th><th>السعر (دج/وحدة)</th><th>التكلفة (دج)</th><th>حلوب</th><th>جافة</th><th>صغار</th></tr></thead><tbody>`;
+U.forEach(f=>{const e=f[0],q=T[e],k=S.k[e];h+=`<tr><td>${f[1]}</td><td>${fmt(q)} ${f[2]}</td><td>${k>0?fmt(Math.ceil(q/k))+' '+f[3]:'—'}</td><td>${S.p[e]}</td><td>${fmt(cost(e,q))}</td><td>${fmt(G.L[e]||0)}</td><td>${fmt(G.T[e]||0)}</td><td>${fmt(G.Y[e]||0)}</td></tr>`});
+h+=`<tr class="t"><td>المجموع</td><td></td><td></td><td></td><td>${fmt(tot)}</td><td colspan="3"></td></tr></tbody></table></div><h2>التوزيع الشهري (كغ / ل)</h2><div class="sc"><table><thead><tr><th>الشهر</th>${U.map(f=>`<th>${f[1]}</th>`).join('')}<th>التكلفة (دج)</th></tr></thead><tbody>`;
+Object.keys(M).sort().forEach(m=>{let c2=0;U.forEach(f=>c2+=cost(f[0],M[m][f[0]]||0));h+=`<tr><td>${m}</td>${U.map(f=>`<td>${fmt(M[m][f[0]]||0)}</td>`).join('')}<td>${fmt(c2)}</td></tr>`});
+h+=`</tbody></table></div><h2>توزيع القطيع على المراحل</h2><div class="sc"><table><thead><tr><th>المرحلة</th><th>عند البداية</th><th>عند النهاية</th></tr></thead><tbody>${ST.map(s=>`<tr><td>${s[1]}</td><td>${C0[s[0]]||0}</td><td>${fmt(C1[s[0]]||0)}</td></tr>`).join('')}</tbody></table></div>`;
+$('#out').innerHTML=h}
+function renderH(){const o=[['L','حلوب'],['T','جافة'],['Y','عجل/عجلة']],H=S.herd;
+$('#hb').innerHTML=H.map((a,i)=>`<tr><td><input value="${esc(a.id)}" oninput="U(${i},'id',this.value)"></td><td><select onchange="U(${i},'t',this.value);renderH()">${o.map(x=>`<option value="${x[0]}" ${a.t==x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></td><td><input value="${esc(a.b)}" oninput="U(${i},'b',this.value)"></td><td><input type="date" value="${a.d||''}" onchange="U(${i},'d',this.value)"></td><td><input type="date" value="${a.n||''}" ${a.t=='Y'?'disabled':''} onchange="U(${i},'n',this.value)"></td><td><input type="number" value="${esc(a.m)}" ${a.t=='Y'?'disabled':''} oninput="U(${i},'m',this.value)"></td><td><button class="b d" onclick="X(${i})">✕</button></td></tr>`).join('');
+const n=t=>H.filter(a=>a.t==t).length;$('#hc').textContent=`حلوب: ${n('L')} · جافة: ${n('T')} · صغار: ${n('Y')}`}
+const U=(i,k,v)=>{S.herd[i][k]=v;save()},X=i=>{S.herd.splice(i,1);save();renderH()};
+function addH(t){S.herd.unshift({id:'',t,b:'',d:iso(Date.now()),n:'',m:''});save();renderH()}
+function renderR(){let h=`<thead><tr><th>المرحلة</th>${FE.map(f=>`<th>${f[1]}</th>`).join('')}</tr></thead><tbody>`;
+ST.forEach(s=>{h+=`<tr><td>${s[1]}</td>${FE.map(f=>`<td><input type="number" step="any" value="${S.R[s[0]][f[0]]||''}" oninput="SR('${s[0]}','${f[0]}',this.value)"></td>`).join('')}</tr>`});
+h+=`<tr class="t"><td>السعر (دج لكل كغ / لتر)</td>${FE.map(f=>`<td><input type="number" step="any" value="${S.p[f[0]]}" oninput="S.p['${f[0]}']=+this.value;save()"></td>`).join('')}</tr><tr class="t"><td>وزن الوحدة (كغ) — 0 دون وحدة</td>${FE.map(f=>`<td><input type="number" step="any" value="${S.k[f[0]]}" oninput="S.k['${f[0]}']=+this.value;save()"></td>`).join('')}</tr></tbody>`;$('#rt').innerHTML=h}
+function SR(s,e,v){S.R[s][e]=+v||0;save()}
+function pre(a){const r=cl(R0);if(a)for(const k in RA)r[k]=cl(RA[k]);S.R=r;save();renderR()}
+function D1(n){S.cfg.days=n;$('#dy').value=n;calc()}
+function tab(n){[0,1,2].forEach(i=>{$('#s'+i).hidden=i!=n;$('#t'+i).className=i==n?'on':''});if(n==0)calc();if(n==1)renderH();if(n==2)renderR()}
+function all(){$('#st').value=S.cfg.start;$('#dy').value=S.cfg.days;$('#kp').value=S.cfg.keep;tab(0)}
+all();
+</script></body></html>

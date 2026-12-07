@@ -1,0 +1,39 @@
+{
+  "language": "english",
+  "group": "settings_nav",
+  "intents": {
+    "printable_report": {
+      "templates": {
+        "ok": "Printable {period_label} report ready ({start_date} to {end_date}): {total_milk} L milk produced, {cows} cows, {events_count} events. Click Print Report below to open print preview."
+      }
+    },
+    "navigate_app": {
+      "templates": {
+        "ok": "Ready to open {target_label}. Click the button below if it did not switch automatically.",
+        "unknown": "Which section would you like to open? Choose a shortcut below."
+      }
+    },
+    "update_setting": {
+      "templates": {
+        "confirm_prompt": "Confirm setting change: set \"{setting_label}\" from {old_value} to {new_value}?",
+        "applied": "Setting updated: \"{setting_label}\" is now {new_value}.",
+        "cancelled": "Setting update cancelled. \"{setting_label}\" remains {old_value}.",
+        "missing_param": "Please specify both the setting name and the new value (for example: \"set temperature alert threshold to 39.5\" or \"enable milking reminder\").",
+        "invalid_value": "Invalid value {value} for \"{setting_label}\" (allowed range: {min_val} to {max_val})."
+      }
+    },
+    "cow_lookup": {
+      "templates": {
+        "ok": "Cow {number} ({race}): phase {phase_label}, lactation #{lactation_no}, days since calving: {days_since_calving}, alerts: {alerts_text}.",
+        "not_found": "No cow found matching tag {cow_id}.",
+        "missing_id": "Please provide a cow ear tag number (e.g. \"cow 104\")."
+      }
+    }
+  },
+  "group_labels": {
+    "printable_report": "Printable Reports",
+    "navigate_app": "App Navigation",
+    "update_setting": "Settings Updates",
+    "cow_lookup": "Cow Lookup"
+  }
+}

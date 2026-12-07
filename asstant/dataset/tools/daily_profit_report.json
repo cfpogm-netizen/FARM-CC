@@ -1,0 +1,47 @@
+{
+  "group": "daily_profit_report",
+  "intents": [
+    {
+      "intent_id": "cost_margin",
+      "group": "daily_profit_report",
+      "type": "action",
+      "action_id": "calc_cost_margin",
+      "nav_target": "#/reports",
+      "required_params": [],
+      "group_label": {
+        "en": "Cost & Margin",
+        "fr": "Coûts et marge",
+        "ar": "التكاليف والهامش"
+      }
+    },
+    {
+      "intent_id": "calculate_profit",
+      "group": "daily_profit_report",
+      "type": "action",
+      "action_id": "calculate_profit",
+      "nav_target": "#/reports",
+      "required_params": [],
+      "thresholds": {},
+      "group_label": "calculate_profit"
+    },
+    {
+      "intent_id": "daily_profit_report",
+      "group": "daily_profit_report",
+      "type": "report",
+      "action_id": "daily_profit_report",
+      "nav_target": "#/reports",
+      "required_params": [],
+      "thresholds": {
+        "margin_pct": {
+          "good_min": 20.0,
+          "warning_min": 0.0
+        },
+        "low_feed_alert": {
+          "feed_share_pct_min": 60.0
+        }
+      },
+      "report_template": "daily_profit_report",
+      "group_label": "daily_profit_report"
+    }
+  ]
+}

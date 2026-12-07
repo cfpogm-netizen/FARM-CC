@@ -1,0 +1,50 @@
+{
+  "language": "french",
+  "category": "milk_quality",
+  "cards": [
+    {
+      "card_id": "mq_scc_mastitis",
+      "topic_id": "scc_and_mastitis",
+      "category": "milk_quality",
+      "title": "Cellules somatiques (CCS), mammite subclinique et pertes de rendement",
+      "keywords": ["cellules somatiques", "ccs", "mammite", "lait", "qualité lait", "pénalité"],
+      "scientific_principle": "Un lait sain présente un taux de cellules somatiques (CCS) < 200 000 cellules/mL. Entre 200 000 et 400 000 cellules/mL, une mammite subclinique est présente et entraîne déjà 5 à 10 % de perte de production ; au-dessus de 400 000 cellules/mL, la qualité bactériologique et technologique est critique et déclenche des pénalités laiterie.",
+      "practical_advice": "Réalisez un CMT (test au plateau) sur les vaches dont le CCS dépasse 200 000/mL ou lors d'une chute brutale de lait, traitez les vaches saines en premier et les infectées en dernier, et isolez impérativement le lait durant tout le délai d'attente après antibiothérapie.",
+      "algeria_context": "Sous les conventions tripartites ONIL/MADR, la prime de qualité hygiénique et sanitaire (incluse dans les 12–14 DA/L d'incitation à l'éleveur) exige un lait indemne de résidus d'antibiotiques et à faible charge cellulaire et microbienne.",
+      "source_reference": "FAO Milk Hygiene / FIL-IDF / ONIL Algérie"
+    },
+    {
+      "card_id": "mq_milking_hygiene",
+      "topic_id": "milking_routine_and_cooling",
+      "category": "milk_quality",
+      "title": "Hygiène de traite, pré/post-trempage et refroidissement à 4 °C",
+      "keywords": ["traite", "hygiène", "tank à lait", "refroidissement", "lavage", "bactéries"],
+      "scientific_principle": "La contamination bactérienne double toutes les 20–30 minutes si le lait reste au-dessus de 15 °C. Un protocole complet (premiers jets observés, lavage/essuyage individuel des trayons, pose rapide des faisceaux dans les 60 s suivant l'ocytocine, post-trempage iodé ou chlorhexidine et refroidissement rapide à 4 °C en < 2 h) limite la flore totale (< 100 000 UFC/mL).",
+      "practical_advice": "Nettoyez et désinfectez la machine à traire (eau tiède, détergent alcalin puis acide en alternance) et le tank immédiatement après chaque collecte. Vérifiez la température du tank (3–4 °C) avant le passage du collecteur.",
+      "algeria_context": "Les laiteries et centres de collecte agréés refusent les bidons acides ou chauds, surtout en été. Maintenir une chaîne du froid stable garantit le paiement intégral des primes de collecte et de production.",
+      "source_reference": "FAO Dairy Hygiene / ITElv Qualité du Lait"
+    },
+    {
+      "card_id": "mq_tb_tp_solids",
+      "topic_id": "fat_protein_interpretation",
+      "category": "milk_quality",
+      "title": "Interprétation des taux TB (matière grasse) et TP (protéine)",
+      "keywords": ["taux butyreux", "tb", "taux protéique", "tp", "matière grasse", "protéine lait", "inversion"],
+      "scientific_principle": "Chez la vache laitière, un TB sain se situe autour de 36–42 g/L et le TP autour de 31–35 g/L, avec un ratio TB/TP compris entre 1,1 et 1,3. Un TB qui chute brutalement (< 32–34 g/L) avec inversion TB < TP traduit un manque de fibres effectives et une acidose subclinique (SARA) ; un TP trop bas signale un déficit énergétique (UFL).",
+      "practical_advice": "Suivez les résultats d'analyses laiterie (TB, TP, urée, CCS) dans les relevés individuels ou collectifs. Si TB/TP < 1,05, réduisez l'amidon rapide (orge/maïs broyé fin) et augmentez le foin long ou la cellulose brute (>= 17 % MS).",
+      "algeria_context": "La valorisation laitière et fromagère (notamment pour les races Montbéliarde et Fleckvieh répandues sur les Hauts Plateaux) dépend directement du maintien du TB et du TP sans acidose estivale.",
+      "source_reference": "INRAE / CNRD / Guide Contrôle Laitier"
+    },
+    {
+      "card_id": "mq_withdrawal_safety",
+      "topic_id": "antibiotic_withdrawal_compliance",
+      "category": "milk_quality",
+      "title": "Délais d'attente médicaments et sécurité alimentaire",
+      "keywords": ["délai d'attente", "antibiotique", "résidus", "lait à écarter", "sécurité sanitaire"],
+      "scientific_principle": "Tout traitement intramammaire, injectable ou antiparasitaire comporte un délai légal d'attente lait (souvent 3 à 7 jours ou plus) durant lequel les résidus pharmacologiques inhibent les ferments laitiers et présentent un risque de santé publique (antibiorésistance, réactions allergiques).",
+      "practical_advice": "Enregistrez systématiquement la date de fin de délai d'attente sur la fiche Santé dès qu'un traitement est administré, marquez physiquement la vache (bracelet/ruban) et traire son lait séparément jusqu'à J+1 après l'échéance.",
+      "algeria_context": "Un seul bidon contenant des résidus d'antibiotiques contamine toute la citerne du collecteur et expose l'éleveur au rejet complet de la livraison et à la suspension des primes MADR/ONIL.",
+      "source_reference": "Codex Alimentarius / FAO / Services Vétérinaires MADR"
+    }
+  ]
+}

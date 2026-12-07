@@ -1,0 +1,130 @@
+{
+  "dataset": "animal_nutritional_needs",
+  "version": "1.0",
+  "dairy_cow_reference": {
+    "baseline_body_weight_kg": 600,
+    "maintenance_per_day": {
+      "ufl": 5.2,
+      "pdin_g": 375,
+      "pdie_g": 375,
+      "ca_g": 40,
+      "p_g": 30,
+      "mg_g": 10,
+      "scaling_note": "Energy & PDI maintenance scale with metabolic weight (BW / 600)^0.75; minerals scale linearly with BW / 600."
+    },
+    "milk_production_per_liter": {
+      "ufl": 0.44,
+      "pdin_g": 48,
+      "pdie_g": 48,
+      "ca_g": 3.5,
+      "p_g": 1.7,
+      "mg_g": 0.20,
+      "fat_protein_reference": "Standard 4.0% fat / 3.2% protein milk"
+    },
+    "late_gestation_bonus_max": {
+      "ufl": 1.5,
+      "pdin_g": 75,
+      "pdie_g": 60,
+      "ca_g": 8.0,
+      "p_g": 5.0,
+      "mg_g": 2.0,
+      "note": "Applied primarily during the last 60-90 days of pregnancy."
+    }
+  },
+  "dairy_cow_phases": [
+    {
+      "phase": "early_lactation",
+      "label": "Peak Lactation (0-140 days)",
+      "label_fr": "Pic de lactation (0-140 j)",
+      "label_ar": "ذروة الإدرار (0-140 يوم)",
+      "typical_milk_l_day": 28,
+      "dmi_target_pct_bw": "3.2-4.0%",
+      "dmi_kg_day": "19-24",
+      "ufl_need_day": "~17.5",
+      "pdi_need_g_day": "~1,720",
+      "target_pdin_ufl_ratio": "115-145",
+      "concentrate_max_pct_dm": 50,
+      "hay_target_pct_dm": "14-18%",
+      "water_l_day": "90-140",
+      "critical_focus": "Prevent negative energy balance (ketosis) and SARA acidosis; feed concentrates in 2-3 meals + 150-200 g sodium bicarbonate."
+    },
+    {
+      "phase": "mid_late_lactation",
+      "label": "Declining Lactation (141-305 days)",
+      "label_fr": "Lactation décroissante (141-305 j)",
+      "label_ar": "إدرار متناقص (141-305 يوم)",
+      "typical_milk_l_day": 18,
+      "dmi_target_pct_bw": "2.8-3.2%",
+      "dmi_kg_day": "16-19",
+      "ufl_need_day": "~13.5",
+      "pdi_need_g_day": "~1,250",
+      "water_l_day": "70-100",
+      "critical_focus": "Shift toward high-quality forage and rebuild body condition score (BCS 3.0-3.25) without over-fattening."
+    },
+    {
+      "phase": "dry_period",
+      "label": "Dry Cows (60 days pre-calving)",
+      "label_fr": "Vaches taries (60 j avant vêlage)",
+      "label_ar": "أبقار جافة (60 يوم قبل الولادة)",
+      "typical_milk_l_day": 0,
+      "dmi_target_pct_bw": "1.8-2.2%",
+      "dmi_kg_day": "11-13",
+      "ufl_need_day": "~6.7",
+      "pdi_need_g_day": "~450",
+      "water_l_day": "45-65",
+      "critical_focus": "High fiber (straw + silage/hay) to maintain rumen volume; restrict high-calcium alfalfa/minerals in the last 3 weeks to prevent milk fever (hypocalcemia)."
+    }
+  ],
+  "calves_and_heifers": [
+    {
+      "band": "0-3_months",
+      "label": "Calves 0-3 months",
+      "weight_range_kg": "40-105",
+      "target_adg_g_day": 750,
+      "key_needs": "4-6 L/day colostrum in first 12h, then 6 L/day milk/replacer + free-choice calf starter (18% CP) + clean chopped hay and water from day 4."
+    },
+    {
+      "band": "3-6_months",
+      "label": "Weaned Calves 3-6 months",
+      "weight_range_kg": "105-180",
+      "target_adg_g_day": 800,
+      "key_needs": "Rumen transitioning phase: 1.5-2.5 kg/day concentrate (16-18% CP) + quality alfalfa hay + corn silage + CMV Veaux."
+    },
+    {
+      "band": "6-14_months",
+      "label": "Growing Heifers 6-14 months",
+      "weight_range_kg": "180-360",
+      "target_adg_g_day": 850,
+      "key_needs": "2.8 UFL & 45 g PDIN per kg gain above maintenance; forage-based ration (corn silage + alfalfa hay + moderate concentrate) to reach breeding weight (~360-390 kg) at 14-15 months."
+    },
+    {
+      "band": "14-20_months",
+      "label": "Breeding & Pregnant Heifers 14-20+ months",
+      "weight_range_kg": "360-520",
+      "target_adg_g_day": 800,
+      "key_needs": "Maintain steady lean frame growth (forage + straw balance + mineral supplement); avoid excessive fat before first calving at 24 months."
+    }
+  ],
+  "other_farm_species_summary": [
+    {
+      "species": "sheep",
+      "label": "Sheep (Ewes & Growing Lambs)",
+      "dmi_pct_bw": "2.5-3.5%",
+      "water_l_day": "4-10",
+      "notes": "Require copper-safe mineral blocks (copper toxicity risk vs cattle); increase energy by +25-40% during flushing, late twin gestation, and early lactation."
+    },
+    {
+      "species": "chicken",
+      "label": "Poultry (Broilers & Layers)",
+      "energy_basis": "2,750-3,100 kcal ME / kg",
+      "protein_cp_pct": "16-22% (starter 21-22%, grower 18-19%, layer 16-17% + 3.5-4.0% Ca)",
+      "notes": "Monogastric: cannot digest coarse fibrous roughages; require ground grains, soybean meal, amino acids, limestone/Ca for eggshells, and clean water."
+    },
+    {
+      "species": "camels",
+      "label": "Camels",
+      "dmi_pct_bw": "1.8-2.5%",
+      "notes": "Highly efficient browsers/ruminants that utilize fibrous dry forages, straw, saltbushes, and moderate barley/bran supplementation when lactating or working."
+    }
+  ]
+}

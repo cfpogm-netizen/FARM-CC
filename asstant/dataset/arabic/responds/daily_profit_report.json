@@ -1,0 +1,29 @@
+{
+  "language": "arabic",
+  "group": "daily_profit_report",
+  "intents": {
+    "cost_margin": {
+      "templates": {
+        "ok": "التكاليف والهامش ({days} يومًا):\n• التكلفة الإجمالية: {total_cost} دج\n• تكلفة الأعلاف: {feed_cost} دج ({feed_share}%)\n• التكلفة لكل لتر: {per_litre} دج/ل\n• التكلفة لكل بقرة/يوم: {per_cow_day} دج\n• المداخيل: {revenue} دج\n• الهامش الإجمالي: {margin} دج",
+        "no_data": "لا توجد بيانات تكاليف أو حليب متاحة لهذه الفترة."
+      }
+    },
+    "calculate_profit": {
+      "templates": {
+        "ok": "الربح ({timeframe_label}): مداخيل {revenue} دج − مصاريف {total_cost} دج = {profit} دج صافي. الهامش: {margin_pct}٪.",
+        "no_data": "لا توجد بيانات مداخيل أو مصاريف لـ {timeframe_label}."
+      }
+    },
+    "daily_profit_report": {
+      "templates": {
+        "ok": "التقرير المالي ({timeframe_label}): الهامش {status} — مداخيل {revenue} دج، مصاريف {total_cost} دج، صافي الربح {profit} دج ({margin_pct}٪). {alerts_note}",
+        "no_data": "لا توجد بيانات مالية لـ {timeframe_label}: سجّل مبيعات الحليب والمصاريف."
+      }
+    }
+  },
+  "group_labels": {
+    "cost_margin": "التكاليف والهامش",
+    "calculate_profit": "calculate_profit",
+    "daily_profit_report": "daily_profit_report"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "language": "arabic",
+  "group": "diagnosis",
+  "intents": {
+    "disease_diagnosis": {
+      "templates": {
+        "results": "تشخيص محتمل — {species} ({count} فرض): \n{lines}\n\nعلاج استرشادي ({top1}): {treat1}{cow_note}\n\n⚠️ {disclaimer}",
+        "no_match": "لا يوجد مرض في المرجع يطابق هذه الأعراض لـ {species}. صف أكثر (حمّى، شهية، تنفس، حليب، حركة) أو استشر الطبيب البيطري.",
+        "engine_unavailable": "محرك التشخيص الصحي غير متاح على هذا الجهاز. تحقق من وجود مجلد asstant/dataset/health_system أو استشر الطبيب البيطري."
+      }
+    },
+    "confirm_diagnosis": {
+      "templates": {
+        "confirmed": "التشخيص مؤكد: {disease}{cow_note}. سُجلت الحالة (رقم {case}) ويتكيف النموذج مع مزرعتك.{notif}",
+        "no_match": "لم أعرف مرضا معروفا في رسالتك. اذكر الاسم الدقيق (مثلا « التهاب الضرع »، « الحمى القلاعية ») أو أعد التشخيص.",
+        "engine_unavailable": "محرك التشخيص الصحي غير متاح على هذا الجهاز. تحقق من وجود مجلد asstant/dataset/health_system أو استشر الطبيب البيطري."
+      }
+    },
+    "health_analysis": {
+      "templates": {
+        "ok": "{report_text}",
+        "engine_unavailable": "محرك التحليل الصحي غير متاح حاليًا. يرجى فحص المؤشرات الحيوية واستشارة الطبيب البيطري."
+      }
+    }
+  },
+  "group_labels": {
+    "disease_diagnosis": "تشخيص المرض",
+    "confirm_diagnosis": "تأكيد التشخيص",
+    "health_analysis": "تقرير صحة الحيوان"
+  }
+}

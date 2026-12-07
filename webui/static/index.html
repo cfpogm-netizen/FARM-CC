@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Animals farm</title>
+<meta name="description" content="Application de gestion agricole multi-espèces et cultures : animaux, enclos et bassins, cultures, entrepôt, finances et rapports (FR / AR RTL).">
+<meta property="og:title" content="Animals farm">
+<meta property="og:description" content="Application de gestion agricole multi-espèces et cultures : animaux, enclos et bassins, cultures, entrepôt, finances et rapports (FR / AR RTL).">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="vendor/sweetalert2.css">
+<link rel="stylesheet" href="app.css">
+<script>try { var th = localStorage.getItem('gt_theme'); if (th === 'dark' || th === 'light') document.documentElement.setAttribute('data-theme', th); } catch (e) {}</script>
+</head>
+<body>
+<div id="app">
+  <header id="titlebar" role="banner"></header>
+  <aside id="nav" aria-label="Navigation"></aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toasts" aria-live="polite"></div>
+<script>if (location.protocol === "file:") document.write('<script src="qrc:///qtwebchannel/qwebchannel.js"><\/script>');</script>
+<script src="vendor/sweetalert2.all.js"></script>
+<script src="vendor/milk-trends.js"></script>
+<script src="vendor/qr-tools.js"></script>
+<script src="vendor/pdf-export.js"></script>
+<script src="bridge.js"></script>
+<script src="i18n.js"></script>
+<script src="charts.js"></script>
+<script src="../../preload/backend/helpers.js"></script>
+<script src="../../preload/frontend/blocks.js"></script>
+<!-- Application (extrait de app.js) : ordre = ordre de définition d'origine ;
+     app/core.js crée globalThis.AppCommon (AC), les autres fichiers s'appuient dessus. -->
+<script src="app/core.js"></script>
+<script src="app/icons.js"></script>
+<script src="app/dialogs.js"></script>
+<script src="app/forms.js"></script>
+<script src="app/printing.js"></script>
+<script src="app/tables.js"></script>
+<script src="app/router.js"></script>
+<script src="app/addons.js"></script>
+<script src="app/nav.js"></script>
+<script src="app/badges.js"></script>
+<script src="app/events.js"></script>
+<script src="app/assistant.js"></script>
+<script src="app/ai_chat.js"></script>
+<script src="app/heartbeat.js"></script>
+<script src="app/theme.js"></script>
+<script src="app/startup.js"></script>
+<script src="pages/_shared.js"></script>
+<script src="pages/dashboard.js"></script>
+<script src="pages/herd.js"></script>
+<script src="pages/animal.js"></script>
+<script src="pages/alerts.js"></script>
+<script src="pages/milk.js"></script>
+<script src="pages/finance_tasks.js"></script>
+<script src="pages/settings.js"></script>
+<script src="pages/fodder_ration.js"></script>
+<script src="pages/fodder.js"></script>
+<script src="pages/forage.js"></script>
+<script src="pages/reports_misc.js"></script>
+<script src="pages/data.js"></script>
+<script src="pages/developer.js"></script>
+<script src="pages/office.js"></script>
+<script src="pages/addons.js"></script>
+<script src="modules/_shared.js"></script>
+<script src="modules/blocks.js"></script>
+<script src="modules/species.js"></script>
+<script src="modules/sheep_program.js"></script>
+<script src="modules/crop.js"></script>
+<script src="modules/warehouse.js"></script>
+<script src="modules/personnel.js"></script>
+</body>
+</html>

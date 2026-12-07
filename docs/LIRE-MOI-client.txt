@@ -1,0 +1,93 @@
+GESTION DE TROUPEAU LAITIER — dossier d'installation
+=====================================================
+
+Copiez CE DOSSIER ENTIER sur la machine cliente (par exemple dans
+C:\GestionTroupeau). Aucune installation, aucun Python, aucun Qt à installer.
+
+    GestionTroupeau.exe    L'application (double-clic)
+    _internal\             Tout le moteur : Qt 6, QtWebEngine (Chromium),
+                           Python 3.12+, runtime Visual C++. NE PAS MODIFIER.
+    runtime\               Facultatif : fichiers à ajouter (voir plus bas).
+    Data\                  Créé au premier lancement : base de données,
+                           sauvegardes, photos.
+    verifier_client.bat    Test de bon fonctionnement de cette copie.
+    LIRE-MOI.txt           Ce fichier.
+
+
+PREMIER LANCEMENT
+-----------------
+Double-cliquez sur GestionTroupeau.exe. Windows peut afficher
+« Windows a protégé votre PC » (éditeur non signé) : cliquez sur
+« Informations complémentaires » puis « Exécuter quand même ».
+Placez le dossier dans un emplacement accessible en écriture
+(par exemple C:\GestionTroupeau). Évitez C:\Program Files : l'application
+doit pouvoir créer Data\ à côté d'elle.
+
+
+SI QUELQUE CHOSE MANQUE
+-----------------------
+L'application cherche d'abord dans _internal\ (livré), puis dans les dossiers
+facultatifs suivants, situés à côté de GestionTroupeau.exe :
+
+    runtime\        -> déposez-y une DLL ou un module Python à ajouter
+    .venv\          -> un environnement virtuel Python complet (facultatif)
+    venv\           -> idem
+
+Exemples :
+    runtime\ma_dll.dll
+    runtime\Lib\site-packages\mon_module\mon_module.py
+
+Ces dossiers COMPLETENT l'application : ils ne peuvent pas remplacer les
+fichiers livrés, donc ils ne risquent pas de la casser. Pour désactiver cette
+recherche :  set GT_NO_PORTABLE=1
+
+VERIFIER CE QUI EST UTILISE
+---------------------------
+    GestionTroupeau.exe --portable-check
+        ecrit portable_report.txt (a cote de l'exe) : dossiers examines,
+        entrees ajoutees a sys.path, etat de QtWebEngine.
+
+    GestionTroupeau.exe --portable-check mon_module autre_module
+        teste en plus l'import de ces modules et affiche le fichier
+        reellement charge (utile pour verifier un ajout dans runtime\).
+
+    GestionTroupeau.exe --webui-probe
+        teste le moteur WebView (code de sortie 0 = OK).
+
+Le journal de demarrage indique aussi les compléments chargés :
+    %USERPROFILE%\.gestion_troupeau\logs\frontend.log
+
+
+EN CAS DE PROBLEME
+------------------
+1. Double-cliquez sur verifier_client.bat : il contrôle les fichiers du moteur
+   WebView et lance un test réel.
+2. Antivirus : s'il supprime un fichier, restaurez-le et ajoutez une exception
+   pour ce dossier (le message « cannot import name QtWebEngineWidgets »
+   vient presque toujours de là).
+3. Journal détaillé : %USERPROFILE%\.gestion_troupeau\logs\frontend.log
+4. Pilotes graphiques anciens / machine virtuelle : testez
+
+       set QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu
+       GestionTroupeau.exe
+
+   puis signalez-le si le mode par défaut échoue.
+
+
+REMETTRE LA BASE A ZERO (mode demo)
+-----------------------------------
+clear_data.bat   (dans ce dossier, a cote de GestionTroupeau.exe)
+
+   - Efface toutes les donnees (animaux, evenements, lait, couts, reglages).
+   - Ne supprime PAS Data\backups (sauvegardes conservees).
+   - Au prochain lancement, une base vide est recreee automatiquement.
+
+   Fermez d'abord GestionTroupeau.exe, puis double-cliquez sur clear_data.bat
+   et confirmez avec O.
+
+
+MISE A JOUR
+-----------
+Remplacez le dossier _internal\ et GestionTroupeau.exe par ceux de la nouvelle
+version. Conservez votre dossier Data\ : il contient vos données
+(base troupeau.db et sauvegardes).

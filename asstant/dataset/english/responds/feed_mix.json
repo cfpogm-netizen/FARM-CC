@@ -1,0 +1,40 @@
+{
+  "language": "english",
+  "group": "feed_mix",
+  "intents": {
+    "feed_cost": {
+      "templates": {
+        "ok": "Estimated feed cost for {cow_count} cows over {days} day(s): {period_cost} DA total ({daily_cost} DA/day, {per_cow_daily} DA/cow/day). Current feed inventory value: {stock_value} DA.",
+        "no_feeds": "No priced feeds were found in the database, so feed cost cannot be calculated yet."
+      }
+    },
+    "best_feed_mix": {
+      "templates": {
+        "ok": "Optimal feed mix for {group} (target {milk_target} L/cow/day):\n{mix_lines}\n\nTotal dry matter: {total_ms} kg/cow/day · Cost: {cost} DA/cow/day ({cost_per_litre} DA/L).\nLimiting nutrient: {limiting}. {status_note}",
+        "infeasible": "Could not calculate an optimal mix for {group}.\n{reason}\n{mix_lines}",
+        "no_group": "No cow group is defined yet. Create a group in the Ration page first.",
+        "group_not_found": "Group “{group_id}” was not found. Available groups: {groups}."
+      }
+    },
+    "group_nutrition_needs": {
+      "templates": {
+        "ok": "Nutritional needs for {group} ({weight} kg, {milk_target} L/day):\n{needs_lines}\n\nCurrent ration coverage:\n{coverage_lines}\nMilk allowed by the current ration: {milk_limit} L/cow/day (limiting: {limiting}). {ration_note}",
+        "no_group": "No cow group is defined yet. Create a group in the Ration page first.",
+        "group_not_found": "Group “{group_id}” was not found. Available groups: {groups}."
+      }
+    },
+    "feed_stock_forecast": {
+      "templates": {
+        "ok": "Feed stock forecast for {horizon} days ({start} → {end}):\n{stock_lines}\n\nEstimated purchase cost for shortages: {buy_cost} DA · Feeds at risk: {deficit_count}.",
+        "all_ok": "Feed stock covers the next {horizon} days ({start} → {end}). No feed is projected to run out. Estimated stock cost: {buy_cost} DA.",
+        "no_data": "No feed stock data is available yet. Add feeds in Fodder Stock first."
+      }
+    }
+  },
+  "group_labels": {
+    "feed_cost": "Feed Cost",
+    "best_feed_mix": "Optimal Feed Mix",
+    "group_nutrition_needs": "Group Nutrition Needs",
+    "feed_stock_forecast": "Feed Stock Forecast"
+  }
+}

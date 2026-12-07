@@ -1,0 +1,31 @@
+{
+  "language": "french",
+  "group": "diagnosis",
+  "intents": {
+    "disease_diagnosis": {
+      "templates": {
+        "results": "Diagnostic probable — {species} ({count} hypothèse(s)) :\n{lines}\n\nTraitement indicatif ({top1}) : {treat1}{cow_note}\n\n⚠️ {disclaimer}",
+        "no_match": "Aucune maladie du référentiel ne correspond à ces symptômes pour {species}. Décrivez davantage (fièvre, appétit, respiration, lait, mobilité) ou consultez le vétérinaire.",
+        "engine_unavailable": "Le moteur de diagnostic sanitaire n'est pas disponible sur cet appareil. Vérifiez que le dossier asstant/dataset/health_system est présent, ou consultez le vétérinaire."
+      }
+    },
+    "confirm_diagnosis": {
+      "templates": {
+        "confirmed": "Diagnostic confirmé : {disease}{cow_note}. Le cas est enregistré (n° {case}) et le modèle s'adapte à votre exploitation.{notif}",
+        "no_match": "Je n'ai pas reconnu de maladie connue dans votre message. Dites le nom exact (ex. « mammite », « fièvre aphteuse ») ou refaites le diagnostic.",
+        "engine_unavailable": "Le moteur de diagnostic sanitaire n'est pas disponible sur cet appareil. Vérifiez que le dossier asstant/dataset/health_system est présent, ou consultez le vétérinaire."
+      }
+    },
+    "health_analysis": {
+      "templates": {
+        "ok": "{report_text}",
+        "engine_unavailable": "Le moteur sanitaire hors ligne n'est pas disponible. Vérifiez les constantes vitales et consultez un vétérinaire."
+      }
+    }
+  },
+  "group_labels": {
+    "disease_diagnosis": "Diagnostic de maladie",
+    "confirm_diagnosis": "Confirmation de diagnostic",
+    "health_analysis": "Rapport sanitaire animal"
+  }
+}

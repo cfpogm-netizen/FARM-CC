@@ -1,0 +1,31 @@
+{
+  "language": "english",
+  "group": "diagnosis",
+  "intents": {
+    "disease_diagnosis": {
+      "templates": {
+        "results": "Probable diagnosis — {species} ({count} option(s)):\n{lines}\n\nIndicative care ({top1}): {treat1}{cow_note}\n\n⚠️ {disclaimer}",
+        "no_match": "No reference condition matches those symptoms for {species}. Add more details (fever, appetite, breathing, milk, mobility) or consult a veterinarian.",
+        "engine_unavailable": "The offline health engine is unavailable on this device. Please verify asstant/dataset/health_system or consult a licensed veterinarian."
+      }
+    },
+    "confirm_diagnosis": {
+      "templates": {
+        "confirmed": "Diagnosis confirmed: {disease}{cow_note}. Case logged (#{case}) and the assistant updated its records.{notif}",
+        "no_match": "Could not recognize a known disease in your message. State the condition name (e.g. mastitis, foot and mouth) or re-run the analysis.",
+        "engine_unavailable": "The offline health engine is unavailable on this device. Please consult a licensed veterinarian."
+      }
+    },
+    "health_analysis": {
+      "templates": {
+        "ok": "{report_text}",
+        "engine_unavailable": "The offline health engine is unavailable. Please inspect vital signs manually and consult a licensed veterinarian."
+      }
+    }
+  },
+  "group_labels": {
+    "disease_diagnosis": "Disease Diagnosis",
+    "confirm_diagnosis": "Diagnosis Confirmation",
+    "health_analysis": "Animal Health Report"
+  }
+}

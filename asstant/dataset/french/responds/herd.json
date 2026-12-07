@@ -1,0 +1,50 @@
+{
+  "language": "french",
+  "group": "herd",
+  "intents": {
+    "urgent_alerts": {
+      "templates": {
+        "ok": "Actions urgentes ({today}) :\n• Vêlages : {calving_count} | Tarissement : {dry_count} | IA/DG : {repro_count}\n• Délais d’attente lait actifs : {withdrawals_count}\n• Tâches de suivi dues : {tasks_count}",
+        "clear": "Tout est à jour aujourd’hui ({today}) : aucune alerte urgente, ni délai d’attente actif, ni tâche due."
+      }
+    },
+    "repro_kpis": {
+      "templates": {
+        "ok": "Indicateurs de reproduction ({period}) :\n• Taux de conception au premier service : {first_rate} %\n• Taux de conception global : {overall_rate} %\n• IA par conception : {ai_per_conception}\n• Taux de gestation du troupeau : {pregnancy_rate} %\n• Vêlages enregistrés : {calvings}\n• Intervalle moyen entre vêlages : {calving_interval} jours\n• Vêlage au premier IA : {first_ai_delay} jours",
+        "no_data": "Aucun événement de reproduction n’est enregistré pour cette période."
+      }
+    },
+    "growth_performance": {
+      "templates": {
+        "ok": "Performances de croissance :\n{growth_lines}\n\n{below_count} animal(aux) sous l’objectif.",
+        "no_data": "Aucune pesée avec au moins deux mesures n’est disponible."
+      }
+    },
+    "herd_summary": {
+      "templates": {
+        "ok": "Résumé du troupeau ({date}) :\n• Vaches : {cows}\n• Génisses : {heifers}\n• Veaux : {calves} ({female} femelles, {male} mâles)\n• Gestantes : {pregnant}\n• Taries : {dry}\n• Alertes vêlage : {calving_alerts}\n• Jours moyens depuis le vêlage : {avg_days}",
+        "no_data": "Aucune donnée de troupeau n’est disponible."
+      }
+    },
+    "list_herd_table": {
+      "templates": {
+        "ok": "Tableau des vaches prêt ({cows_count}).",
+        "no_data": "Aucune vache enregistrée."
+      }
+    },
+    "list_events": {
+      "templates": {
+        "ok": "{events_count} événement(s) trouvé(s).",
+        "no_data": "Aucun événement enregistré."
+      }
+    }
+  },
+  "group_labels": {
+    "urgent_alerts": "Alertes urgentes",
+    "repro_kpis": "Indicateurs de reproduction",
+    "growth_performance": "Performances de croissance",
+    "herd_summary": "Résumé du troupeau",
+    "list_herd_table": "Tableau des vaches",
+    "list_events": "Journal des événements"
+  }
+}

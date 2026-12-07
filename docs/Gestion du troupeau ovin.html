@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestion du troupeau ovin</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f6f4ee;--c:#fff;--t:#1f2a1f;--m:#6b7566;--g:#2f6b3a;--g2:#dcebd9;--r:#b3402f;--o:#c98a1b;--b:#d9d6c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#171c16;--c:#222a21;--t:#e8ece5;--m:#9aa595;--g:#6fbf7d;--g2:#2c3b2b;--r:#e0715f;--o:#e0b04a;--b:#37422f}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.6 Tahoma,"Segoe UI",Arial,sans-serif}
+h1{font-size:19px;margin:0;padding:12px 14px;background:var(--g);color:#fff}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px;background:var(--c);border-bottom:1px solid var(--b)}
+nav button{white-space:nowrap;border:1px solid var(--b);background:var(--bg);color:var(--t);padding:6px 11px;border-radius:16px;cursor:pointer;font:inherit}
+nav button.on{background:var(--g);color:#fff;border-color:var(--g)}
+main{padding:10px;max-width:980px;margin:auto}
+.card{background:var(--c);border:1px solid var(--b);border-radius:10px;padding:10px;margin-bottom:10px}
+h2{font-size:16px;margin:0 0 8px;color:var(--g)}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--b);padding:4px 6px;text-align:left;white-space:nowrap}th{background:var(--g2)}
+input,select{font:inherit;padding:4px;border:1px solid var(--b);border-radius:6px;background:var(--bg);color:var(--t);max-width:100%}
+input[type=number]{width:74px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.row label{display:flex;flex-direction:column;font-size:12px;color:var(--m)}
+.btn{background:var(--g);color:#fff;border:0;padding:6px 14px;border-radius:8px;cursor:pointer;font:inherit}
+.ok{color:var(--g)}.bad{color:var(--r)}.warn{color:var(--o)}.m{color:var(--m);font-size:12px}
+.bar{height:14px;border-radius:7px;background:var(--g);min-width:2px}.bar.b{background:var(--o)}
+.tree{display:flex;gap:6px;align-items:stretch;min-height:320px;overflow-x:auto}
+.tree div.col{display:flex;flex-direction:column;justify-content:space-around;gap:4px;min-width:96px}
+.tree span{border:1px solid var(--b);border-radius:8px;padding:4px 6px;text-align:center;font-size:12px;background:var(--bg)}
+.tree .M{border-color:#3b6fb3}.tree .F{border-color:#c0508a}
+*{box-sizing:border-box}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}.k{background:var(--bg);border:1px solid var(--b);border-radius:10px;padding:8px;text-align:center}.k b{display:block;font-size:22px;color:var(--g)}.k b.bad{color:var(--r)}.k b.warn{color:var(--o)}.k small{color:var(--m);font-size:12px}
+@media print{nav,h1,.np{display:none}}
+</style></head><body>
+<h1>🐑 Gestion du troupeau ovin</h1>
+<nav id="nav"></nav><main id="v"></main>
+<script>
+const $=s=>document.querySelector(s),LOTS={dry:'Brebis taries',nurs:'Brebis allaitantes',flush:'Brebis à lutter (flushing)',ram:'Béliers',lamb:'Agneaux',elamb:'Agnelles'};
+const NEED={dry:[1.4,.7,70],nurs:[2.4,1.5,170],flush:[1.8,1.1,100],ram:[2,1,100],lamb:[1.1,.9,90],elamb:[1.2,.8,80]};
+const FEED={straw:{n:'Paille',u:.45,p:40,ms:.9},alf:{n:'Foin de luzerne',u:.62,p:105,ms:.88},bar:{n:'Orge',u:1,p:100,ms:.87},fab:{n:'Féverole',u:1.15,p:190,ms:.87}};
+const FK=Object.keys(FEED),LK=Object.keys(LOTS);
+const u=undefined;const A=(id,sex,birth,sire,dam,lot,bw,w30,w90,milk)=>({id,sex,birth,sire,dam,lot,bw,w30,w90,milk});
+const DEF={tab:0,done:{},
+animals:[A('R0','M','2019-02-01','','','ram'),A('E0','F','2019-03-01','','','dry'),A('R1','M','2023-02-10','R0','E0','ram'),A('E1','F','2023-03-05','R0','E0','dry',u,u,u,1.4),A('E2','F','2023-03-20','','','nurs',u,u,u,1.1),A('E3','F','2022-02-15','','','nurs',u,u,u,1.6),
+A('L1','M','2026-09-02','R1','E1','lamb',4.3,12.1,31.5),A('L2','F','2026-09-02','R1','E1','elamb',3.9,11.0,27.9,1.2),A('L3','M','2026-09-20','R1','E2','lamb',4.0,10.4,26.2),A('L4','F','2026-10-01','R1','E3','elamb',3.8,11.6,30.1,1.7)],
+heads:{dry:60,nurs:40,flush:30,ram:4,lamb:50,elamb:20},
+ration:{dry:[.6,.6,.2,0],nurs:[.3,1,.8,.3],flush:[.4,.7,.6,.1],ram:[.6,.8,.5,0],lamb:[.15,.3,.6,.1],elamb:[.3,.5,.4,.05]},
+stock:{straw:5000,alf:3000,bar:4000,fab:800},
+mat:{start:'2027-01-15',size:40,exp:100,lam:88,born:132,wean:120,inter:250},
+past:[{n:'Pâturage d’hiver (orge en vert)',ha:20,y:2500,u:60},{n:'Luzerne irriguée',ha:5,y:9000,u:70}]};
+let S;try{S=JSON.parse(localStorage.getItem('sheepAppFr')||'null')}catch(e){}S=S||DEF;
+const save=()=>{try{localStorage.setItem('sheepAppFr',JSON.stringify(S))}catch(e){}};
+const D=s=>new Date(s),add=(d,n)=>new Date(+D(d)+n*864e5),f=d=>new Date(d).toISOString().slice(0,10),n1=(x,k=1)=>isNaN(x)||x==null?'—':(+x).toFixed(k);
+const byId=id=>S.animals.find(a=>a.id==id);
+const gmq=(a,k)=>k?(a.w30&&a.w90?(a.w90-a.w30)/60*1e3:NaN):(a.bw&&a.w30?(a.w30-a.bw)/30*1e3:NaN);
+const mean=a=>{a=a.filter(x=>!isNaN(x)&&x!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN};
+const TABS=['Tableau de bord','Troupeau','Alimentation','Lutte','Sélection','Stocks et pâturages','Programme sanitaire','Généalogie','Fiche animal'];
+function nav(){$('#nav').innerHTML=TABS.map((t,i)=>`<button class="${S.tab==i?'on':''}" onclick="S.tab=${i};save();R()">${t}</button>`).join('')}
+function R(){nav();$('#v').innerHTML=[vDash,vHerd,vFeed,vMat,vSel,vStock,vHealth,vTree,vCard][S.tab]();if(S.tab==2)setTimeout(0)}
+const set=(o,k,v)=>{o[k]=isNaN(v)||v===''?v:+v;save();R()};
+/* 1 herd */
+function vHerd(){const E=byId(S.edit)||{},inp=(k,l,t='text',w='')=>`<label>${l}<input id="n_${k}" type="${t}" value="${esc(E[k]??'')}" ${w}></label>`;
+return `<div class="card"><h2>Enregistrer un animal</h2><div class="row">${inp('id','N°')}<label>Sexe<select id="n_sex"><option value="M" ${E.sex=='M'?'selected':''}>Mâle</option><option value="F" ${E.sex=='F'?'selected':''}>Femelle</option></select></label>${inp('birth','Naissance','date')}${inp('sire','Père')}${inp('dam','Mère')}<label>Lot<select id="n_lot">${LK.map(k=>`<option value="${k}" ${E.lot==k?'selected':''}>${LOTS[k]}</option>`).join('')}</select></label>${inp('bw','Poids naissance kg','number')}${inp('w30','Poids 30 j','number')}${inp('w90','Poids 90 j','number')}${inp('milk','Lait de la mère/sa production kg/j','number')}${inp('race','Race')}${inp('color','Couleur')}<label>Statut<select id="n_status">${['Vivant','Vendu','Mort','Abattu'].map(s=>`<option ${E.status==s?'selected':''}>${s}</option>`).join('')}</select></label>${inp('notes','Remarques')}<button class="btn" onclick="addA()">${S.edit?'Enregistrer la modification':'Ajouter'}</button>${S.edit?'<button onclick="S.edit=null;R()">Annuler</button>':''}<button class="btn np" onclick="exportX()">Exporter Excel</button></div></div>
+<div class="card sc"><h2>Registre (${S.animals.length})</h2><table><tr><th>N°</th><th>Sexe</th><th>Naiss.</th><th>Père</th><th>Mère</th><th>Lot</th><th>GMQ 0-30 g/j</th><th>GMQ 30-90 g/j</th><th>Lait</th><th></th></tr>${S.animals.map(a=>`<tr><td>${a.id}</td><td>${a.sex=='M'?'Mâle':'Femelle'}</td><td>${a.birth||''}</td><td>${a.sire||'—'}</td><td>${a.dam||'—'}</td><td>${LOTS[a.lot]}</td><td>${n1(gmq(a,0),0)}</td><td>${n1(gmq(a,1),0)}</td><td>${a.milk??'—'}</td><td><button title="Modifier" onclick="S.edit='${a.id}';R();scrollTo(0,0)">✎</button> <button title="Fiche" onclick="S.cid='${a.id}';S.tab=8;save();R()">🪪</button> <button onclick="S.animals=S.animals.filter(x=>x.id!='${a.id}');save();R()">✕</button></td></tr>`).join('')}</table></div>`}
+function addA(){const g=k=>$('#n_'+k).value.trim(),id=g('id');const old=byId(S.edit);if(!id||(byId(id)&&byId(id)!==old))return alert('Numéro vide ou en double');const nu=k=>g(k)===''?undefined:+g(k);const o={id,sex:g('sex'),birth:g('birth'),sire:g('sire'),dam:g('dam'),lot:g('lot'),bw:nu('bw'),w30:nu('w30'),w90:nu('w90'),milk:nu('milk'),race:g('race'),color:g('color'),status:g('status'),notes:g('notes')};if(old){S.animals.forEach(x=>{if(x.sire==old.id)x.sire=id;if(x.dam==old.id)x.dam=id});Object.assign(old,o);S.edit=null}else S.animals.push(o);save();R()}
+/* 2 feed */
+const rat=l=>{const r=S.ration[l];let ms=0,u=0,p=0;r.forEach((q,i)=>{const F=FEED[FK[i]];ms+=q;u+=q*F.u;p+=q*F.p});return{ms,u,p}};
+function vFeed(){return `<div class="card sc"><h2>Rations par lot (kg de matière sèche/tête/jour)</h2><table><tr><th>Lot</th><th>Nb de têtes</th>${FK.map(k=>`<th>${FEED[k].n}</th>`).join('')}<th>MS</th><th>UFL</th><th>PDI g</th><th>Évaluation</th></tr>${LK.map(l=>{const r=rat(l),N=NEED[l],ok=r.u>=N[1]*.97&&r.p>=N[2]*.95;return `<tr><td>${LOTS[l]}</td><td><input type="number" value="${S.heads[l]}" onchange="set(S.heads,'${l}',this.value)"></td>${S.ration[l].map((q,i)=>`<td><input type="number" step=".05" value="${q}" onchange="S.ration['${l}'][${i}]=+this.value;save();R()"></td>`).join('')}<td>${n1(r.ms,2)}/${N[0]}</td><td class="${r.u>=N[1]*.97?'ok':'bad'}">${n1(r.u,2)}/${N[1]}</td><td class="${r.p>=N[2]*.95?'ok':'bad'}">${n1(r.p,0)}/${N[2]}</td><td class="${ok?'ok':'bad'}">${ok?'couverte':'déficit'}</td></tr>`}).join('')}</table><p class="m">Besoins de référence approximatifs (brebis ~65 kg) selon l’INRA ; à ajuster selon la race, le poids et la prolificité. Valeurs des aliments : ${FK.map(k=>`${FEED[k].n} ${FEED[k].u} UFL/${FEED[k].p} PDI`).join(' · ')} par kg MS.</p></div>`}
+const dailyAsFed=(heads)=>{const t={};FK.forEach((k,i)=>t[k]=0);LK.forEach(l=>S.ration[l].forEach((q,i)=>t[FK[i]]+=q*(heads[l]||0)/FEED[FK[i]].ms));return t};
+/* 3 mating */
+const cycles=()=>{const o=[];for(let i=0;i<3;i++)for(let k=0;k<3;k++){const m=add(S.mat.start,i*81+k*243);o.push({lot:'ABC'[i],k:k+1,flush:add(m,-21),mat:m,lam:add(m,152),wean:add(m,212),rest:add(m,243)})}return o.sort((a,b)=>a.lam-b.lam)};
+function vMat(){const m=S.mat,fert=m.exp?m.lam/m.exp*100:NaN,pro=m.lam?m.born/m.lam*100:NaN,via=m.born?m.wean/m.born*100:NaN,prod=fert*pro*via/1e4*(365/m.inter);
+const K=[['Fertilité %',fert,90],['Prolificité (nés/brebis ayant mis bas) %',pro,150],['Viabilité des agneaux jusqu’au sevrage %',via,92],['Productivité : agneaux sevrés/brebis/an',prod,1.5],['Intervalle entre agnelages (jours) – plus bas = mieux',m.inter,243]];
+return `<div class="card"><h2>Programmation de la lutte : 3 agnelages en 2 ans</h2><div class="row"><label>Début de lutte du lot A<input type="date" value="${m.start}" onchange="S.mat.start=this.value;save();R()"></label><p class="m">3 lots (A, B, C) décalés de 81 jours ; chaque cycle dure 8 mois (243 j) : lutte 35 j, gestation ~147, sevrage 60 j après l’agnelage, flushing 21 j avant la lutte.</p></div><div class="sc"><table><tr><th>Lot</th><th>Cycle</th><th>Début flushing</th><th>Lutte</th><th>Agnelage</th><th>Sevrage</th><th>Lutte suivante</th></tr>${cycles().map(c=>`<tr><td>${c.lot}</td><td>${c.k}</td><td>${f(c.flush)}</td><td>${f(c.mat)}</td><td>${f(c.lam)}</td><td>${f(c.wean)}</td><td>${f(c.rest)}</td></tr>`).join('')}</table></div></div>
+<div class="card"><h2>Indicateurs techniques réalisés</h2><div class="row">${[['exp','Brebis mises en lutte'],['lam','Brebis ayant mis bas'],['born','Nés'],['wean','Sevrés'],['inter','Intervalle agnelages (j)']].map(([k,l])=>`<label>${l}<input type="number" value="${m[k]}" onchange="set(S.mat,'${k}',this.value)"></label>`).join('')}</div>
+${K.map(([l,v,b])=>{const mx=Math.max(v,b)||1;return `<p style="margin:8px 0 2px">${l}</p><div class="row" style="gap:6px;flex-wrap:nowrap"><div style="width:${v/mx*60}%"><div class="bar"></div></div><b>${n1(v,l.includes('Productivité')?2:0)}</b></div><div class="row" style="gap:6px;flex-wrap:nowrap"><div style="width:${b/mx*60}%"><div class="bar b"></div></div><span class="m">Référence mondiale ${b}</span></div>`}).join('')}<p class="m">Vert = réalisé, orange = référence (système intensif ~ 3 agnelages/2 ans). Valeurs de référence modifiables dans le code selon la race.</p></div>`}
+/* 4 selection */
+function vSel(){const L=S.animals.filter(a=>!isNaN(gmq(a,1))),mu=mean(L.map(a=>gmq(a,1))),sd=Math.sqrt(mean(L.map(a=>(gmq(a,1)-mu)**2)))||1;
+const dm=a=>{const d=byId(a.dam);return d&&d.milk!=null?d.milk:NaN},mm=mean(L.map(dm)),ms=Math.sqrt(mean(L.map(a=>(dm(a)-mm)**2)))||1;
+const idx=a=>.6*(gmq(a,1)-mu)/sd+(isNaN(dm(a))?0:.4*(dm(a)-mm)/ms);
+const par=[...new Set(S.animals.flatMap(a=>[a.sire,a.dam]).filter(Boolean))].map(id=>{const kids=S.animals.filter(a=>a.sire==id||a.dam==id),p=byId(id)||{id,sex:'?'};return{id,sex:p.sex,n:kids.length,g:mean(kids.map(k=>gmq(k,1))),dau:mean(kids.filter(k=>k.sex=='F').map(k=>k.milk)),own:p.milk}}).sort((a,b)=>(b.g||0)-(a.g||0));
+return `<div class="card sc"><h2>Classement des candidats à la sélection (indice = 60% GMQ 30-90 + 40 % lait de la mère)</h2><table><tr><th>#</th><th>N°</th><th>Sexe</th><th>Père</th><th>Mère</th><th>GMQ 30-90</th><th>Lait de la mère</th><th>Indice</th></tr>${[...L].sort((a,b)=>idx(b)-idx(a)).map((a,i)=>`<tr><td>${i+1}</td><td>${a.id}</td><td>${a.sex=='M'?'Mâle':'Femelle'}</td><td>${a.sire||'—'}</td><td>${a.dam||'—'}</td><td>${n1(gmq(a,1),0)}</td><td>${n1(dm(a))}</td><td class="${idx(a)>0?'ok':'bad'}">${n1(idx(a),2)}</td></tr>`).join('')}</table></div>
+<div class="card sc"><h2>Évaluation des pères et mères selon la descendance</h2><table><tr><th>N°</th><th>Sexe</th><th>Nb de descendants</th><th>GMQ moyen descendance g/j</th><th>Lait moyen des filles</th><th>Son lait</th></tr>${par.map(p=>`<tr><td>${p.id}</td><td>${p.sex=='M'?'Mâle':p.sex=='F'?'Femelle':'?'}</td><td>${p.n}</td><td>${n1(p.g,0)}</td><td>${n1(p.dau)}</td><td>${p.own??'—'}</td></tr>`).join('')}</table><p class="m">Plus la descendance est nombreuse, plus l’évaluation est précise ; saisissez les poids à 30 et 90 jours et le lait des mères (kg/j) dans l’onglet Troupeau.</p></div>`}
+/* 5 stock */
+function projection(){const m=S.mat,cy=cycles(),ew=m.size,yld=m.exp?m.lam/m.exp*(m.lam?m.born/m.lam:0)*(m.born?m.wean/m.born:0):0,out=[],st={...S.stock},base={...S.heads,lamb:0};
+for(let i=0;i<6;i++){const d=new Date(new Date().getFullYear(),new Date().getMonth()+i,15);const lam=cy.filter(c=>c.lam<=d&&d<=add(c.lam,120)).reduce((s,c)=>s+ew*yld,0);const dly=dailyAsFed({...base,lamb:Math.round(lam+S.heads.lamb*(i?0:1))});const row={d,lam:Math.round(lam)};FK.forEach(k=>{st[k]-=dly[k]*30;row[k]=st[k]});out.push(row)}return out}
+function vStock(){const dl=dailyAsFed(S.heads),P=projection(),need=L=>FK.reduce((s,k,i)=>s+dl[k]*FEED[k].ms,0);
+const totMS=FK.reduce((s,k)=>s+dl[k]*FEED[k].ms,0);
+return `<div class="card sc"><h2>Stock d’aliments (kg brut)</h2><table><tr><th>Aliment</th><th>Stock</th><th>Consommation journalière</th><th>Jours de couverture</th></tr>${FK.map(k=>`<tr><td>${FEED[k].n}</td><td><input type="number" value="${S.stock[k]}" onchange="set(S.stock,'${k}',this.value)"></td><td>${n1(dl[k],0)}</td><td class="${S.stock[k]/dl[k]<60?'bad':'ok'}">${n1(S.stock[k]/dl[k],0)}</td></tr>`).join('')}</table></div>
+<div class="card sc"><h2>Prévision des stocks sur 6 mois selon les mouvements attendus du troupeau (calendrier de lutte et taux réalisés)</h2><table><tr><th>Mois</th><th>Agneaux attendus</th>${FK.map(k=>`<th>Solde ${FEED[k].n}</th>`).join('')}</tr>${P.map(r=>`<tr><td>${f(r.d).slice(0,7)}</td><td>${r.lam}</td>${FK.map(k=>`<td class="${r[k]<0?'bad':''}">${n1(r[k],0)}</td>`).join('')}</tr>`).join('')}</table><p class="m">Rouge = rupture de stock : acheter ou produire avant.</p></div>
+<div class="card sc"><h2>Pâturages et cultures fourragères : taux de couverture (365 jours)</h2><table><tr><th>Parcelle</th><th>Surface (ha)</th><th>Prod. MS kg/ha</th><th>Utilisation %</th><th>MS utilisée (t)</th></tr>${S.past.map((p,i)=>`<tr><td><input value="${p.n}" onchange="S.past[${i}].n=this.value;save()"></td>${['ha','y','u'].map(k=>`<td><input type="number" value="${p[k]}" onchange="S.past[${i}].${k}=+this.value;save();R()"></td>`).join('')}<td>${n1(p.ha*p.y*p.u/1e5,1)}</td></tr>`).join('')}</table><button class="btn" onclick="S.past.push({n:'Parcelle',ha:1,y:3000,u:60});save();R()">+ Parcelle</button>
+${(()=>{const sup=S.past.reduce((s,p)=>s+p.ha*p.y*p.u/100,0),dem=totMS*365,c=dem?sup/dem*100:0;return `<p>Besoin annuel ${n1(dem/1e3,1)} t MS · Production utilisée ${n1(sup/1e3,1)} t · <b class="${c>=100?'ok':'bad'}">Couverture ${n1(c,0)}%</b></p><div class="bar ${c<100?'b':''}" style="width:${Math.min(c,100)}%"></div>`})()}</div>`}
+/* 6 health */
+const PRO={lamb:[[0,'Colostrum dans les 6 h + désinfection du cordon'],[30,'Vaccin entérotoxémie (dose 1)'],[60,'Rappel entérotoxémie + sevrage + antiparasitaire'],[90,'Vaccin clavelée et peste des petits ruminants (PPR)']]};
+function tasks(){const t=[];S.animals.filter(a=>a.lot=='lamb'||a.lot=='elamb').forEach(a=>{if(a.birth)PRO.lamb.forEach(([d,x])=>t.push({k:a.id+d,d:add(a.birth,d),x:`${x} — ${a.id}`}))});
+cycles().forEach(c=>{[[-21,'Antiparasitaire, vitamines et minéraux'],[-0,'Début de lutte : introduire les béliers (1 pour 25 brebis) après examen'],[152-28,'Rappel entérotoxémie (1 mois avant l’agnelage)'],[152-14,'Parage des onglons et contrôle de la mamelle'],[212,'Sevrage, tarissement, contrôle des dents et de la mamelle']].forEach(([o,x])=>t.push({k:c.lot+c.k+o,d:add(c.mat,o),x:`lot ${c.lot} (cycle ${c.k}): ${x}`}))});
+return t.sort((a,b)=>a.d-b.d)}
+function vHealth(){const now=new Date(),T=tasks().filter(x=>x.d>=add(now,-30)&&x.d<=add(now,60));
+return `<div class="card"><h2>Alertes (30 derniers jours – 60 jours à venir)</h2><div class="sc"><table><tr><th>Fait</th><th>Échéance</th><th>Reste</th><th>Opération</th></tr>${T.map(x=>{const dd=Math.ceil((x.d-now)/864e5),dn=S.done[x.k];return `<tr><td><input type="checkbox" ${dn?'checked':''} onchange="S.done['${x.k}']=this.checked;save();R()"></td><td>${f(x.d)}</td><td class="${dn?'':dd<0?'bad':dd<=7?'warn':''}">${dn?'Fait':dd<0?'En retard '+-dd+' j':dd+' j'}</td><td>${x.x}</td></tr>`}).join('')||'<tr><td colspan=4>Aucune échéance</td></tr>'}</table></div><p class="m">Programme type, à adapter avec le vétérinaire, selon les campagnes nationales de vaccination et les maladies de la région.</p></div>`}
+/* 7 tree */
+function anc(id,g=0,s=new Set()){const a=byId(id);if(!a||g>6)return s;[a.sire,a.dam].forEach(p=>{if(p){s.add(p);anc(p,g+1,s)}});return s}
+function vTree(){const id=S.sel||S.animals[0]?.id,a=byId(id);let cols=[[id]];for(let g=1;g<=3;g++)cols.push(cols[g-1].flatMap(x=>{const p=byId(x);return [p?.sire||'',p?.dam||'']}));
+const box=(x,g,i)=>{const p=byId(x);return `<span class="${p?p.sex:''}">${x||'?'}${p?.birth?`<br><small>${p.birth.slice(0,4)}</small>`:''}</span>`};
+const inb=a&&a.sire&&a.dam?[...anc(a.sire).add(a.sire)].filter(x=>anc(a.dam).add(a.dam).has(x)):[];
+return `<div class="card"><h2>Arbre généalogique (3 générations)</h2><label>Animal <select onchange="S.sel=this.value;save();R()">${S.animals.map(x=>`<option ${x.id==id?'selected':''}>${x.id}</option>`).join('')}</select></label>${inb.length?`<p class="bad">⚠ Ancêtres communs entre père et mère (consanguinité) : ${inb.join(', ')}</p>`:''}<div class="tree">${cols.map((c,g)=>`<div class="col">${c.map((x,i)=>box(x,g,i)).join('')}</div>`).join('')}</div><p class="m">Bleu = mâle, rose = femelle. L’arbre se construit à partir des champs père et mère ; saisissez d’abord les ancêtres.</p></div>`}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function dl(name,data){try{const d=await claude.use('downloads');if(!d)return alert('Téléchargement indisponible ici');await d.save({filename:name,data})}catch(e){}}
+function exportX(){if(!window.XLSX)return alert('Bibliothèque Excel non chargée');const W=XLSX.utils,wb=W.book_new(),sh=(n,r)=>W.book_append_sheet(wb,W.json_to_sheet(r),n);
+sh('Troupeau',S.animals.map(a=>({'N°':a.id,'Sexe':a.sex=='M'?'Mâle':'Femelle','Naissance':a.birth,'Père':a.sire,'Mère':a.dam,'Lot':LOTS[a.lot],'Race':a.race,'Couleur':a.color,'Statut':a.status||'Vivant','Poids naissance':a.bw,'Poids 30':a.w30,'Poids 90':a.w90,'GMQ 0-30':Math.round(gmq(a,0))||'','GMQ 30-90':Math.round(gmq(a,1))||'','Lait':a.milk,'Remarques':a.notes})));
+sh('Lutte',cycles().map(c=>({'Lot':c.lot,'Cycle':c.k,'Flushing':f(c.flush),'Lutte':f(c.mat),'Agnelage':f(c.lam),'Sevrage':f(c.wean)})));
+sh('Rations',LK.map(l=>{const r=rat(l),o={'Lot':LOTS[l],'Têtes':S.heads[l]};FK.forEach((k,i)=>o[FEED[k].n]=S.ration[l][i]);o.UFL=+r.u.toFixed(2);o.PDI=Math.round(r.p);return o}));
+const d2=dailyAsFed(S.heads);sh('Stock',FK.map(k=>({'Aliment':FEED[k].n,'Stock':S.stock[k],'Conso. journalière':Math.round(d2[k]),'Jours de couverture':Math.round(S.stock[k]/d2[k])})));
+sh('Santé',tasks().map(x=>({'Échéance':f(x.d),'Opération':x.x,'Fait':S.done[x.k]?'Oui':''})));
+wb.Workbook={Views:[{RTL:false}]};dl('sheep_flock.xlsx',XLSX.write(wb,{type:'array',bookType:'xlsx'}))}
+function vDash(){
+const alive=S.animals.filter(a=>(a.status||'Vivant')=='Vivant'),cnt=l=>alive.filter(a=>a.lot==l).length;
+const m=S.mat,fert=m.exp?m.lam/m.exp*100:NaN,pro=m.lam?m.born/m.lam*100:NaN,via=m.born?m.wean/m.born*100:NaN,prod=fert*pro*via/1e4*(365/m.inter);
+const dl=dailyAsFed(S.heads),days=FK.map(k=>S.stock[k]/dl[k]),minD=Math.min(...days),minK=FEED[FK[days.indexOf(minD)]].n;
+const sup=S.past.reduce((s,p)=>s+p.ha*p.y*p.u/100,0),dem=FK.reduce((s,k)=>s+dl[k]*FEED[k].ms,0)*365,cov=dem?sup/dem*100:0;
+const g1=mean(alive.map(a=>gmq(a,0))),g2=mean(alive.map(a=>gmq(a,1)));
+const ok=LK.filter(l=>{const r=rat(l),N=NEED[l];return r.u>=N[1]*.97&&r.p>=N[2]*.95}).length;
+const now=new Date(),T=tasks().filter(x=>!S.done[x.k]),od=T.filter(x=>x.d<now).length,w=T.filter(x=>x.d>=now&&x.d<=add(now,7)).length,cy=cycles(),nl=cy.find(c=>c.lam>=now),nm=cy.filter(c=>c.mat>=now)[0];
+const K=(v,l,c='')=>`<div class="k"><b class="${c}">${v}</b><small>${l}</small></div>`;
+const st=(v,b,low)=>isNaN(v)?'':(low?v<=b:v>=b*.95)?'ok':(low?v<=b*1.1:v>=b*.85)?'warn':'bad';
+return `<div class="card"><h2>Effectifs par catégorie (registre, animaux vivants)</h2><div class="g">${K(alive.length,'Total')}${LK.map(l=>K(cnt(l),LOTS[l]+`<br>déclaré : ${S.heads[l]}`)).join('')}${K(alive.filter(a=>a.sex=='M').length+' ♂ / '+alive.filter(a=>a.sex=='F').length+' ♀','Sexes')}</div></div>
+<div class="card"><h2>Indicateurs techniques clés</h2><div class="g">${K(n1(fert,0)+' %','Fertilité (réf. 90)',st(fert,90))}${K(n1(pro,0)+' %','Prolificité (réf. 150)',st(pro,150))}${K(n1(via,0)+' %','Viabilité au sevrage (réf. 92)',st(via,92))}${K(n1(prod,2),'Agneaux sevrés/brebis/an (réf. 1,5)',st(prod,1.5))}${K(n1(m.inter,0)+' j','Intervalle agnelages (réf. 243)',st(m.inter,243,1))}${K(n1(g1,0)+' g/j','GMQ 0-30 j')}${K(n1(g2,0)+' g/j','GMQ 30-90 j')}${K(ok+' / 6','Rations couvertes',ok==6?'ok':'bad')}${K(n1(minD,0)+' j','Autonomie stock min. ('+minK+')',minD<60?'bad':'ok')}${K(n1(cov,0)+' %','Couverture fourragère annuelle',cov>=100?'ok':'bad')}${K(od,'Soins en retard',od?'bad':'ok')}${K(w,'Soins dans les 7 jours',w?'warn':'ok')}</div><p class="m">Vert = objectif atteint, orange = proche, rouge = à corriger.</p></div>
+<div class="card"><h2>Prochaines échéances</h2><p>Prochaine lutte : <b>${nm?`lot ${nm.lot} – ${f(nm.mat)}`:'—'}</b> · Prochain agnelage : <b>${nl?`lot ${nl.lot} – ${f(nl.lam)}`:'—'}</b></p></div>`}
+/* 8 card */
+function cardHTML(a){const sire=byId(a.sire),dam=byId(a.dam),kids=S.animals.filter(k=>k.sire==a.id||k.dam==a.id),age=a.birth?Math.round((new Date()-D(a.birth))/864e5/30.4):null,gp=[sire?.sire,sire?.dam,dam?.sire,dam?.dam];
+const Q=[['N°',a.id],['Sexe',a.sex=='M'?'Mâle':'Femelle'],['Date de naissance',a.birth],['Âge',age==null?'—':age+' mois'],['Race',a.race],['Couleur',a.color],['Lot',LOTS[a.lot]],['Statut',a.status||'Vivant'],['Père',a.sire],['Mère',a.dam],['Grands-parents (père du père / mère du père / père de la mère / mère de la mère)',gp.map(x=>x||'?').join(' / ')],['Poids de naissance (kg)',a.bw],['Poids 30 j',a.w30],['Poids 90 j',a.w90],['GMQ 0-30 g/j',n1(gmq(a,0),0)],['GMQ 30-90 g/j',n1(gmq(a,1),0)],['Lait kg/j',a.milk],['Lait de sa mère',dam?.milk],['Nb de descendants',kids.length],['GMQ moyen de sa descendance g/j',n1(mean(kids.map(k=>gmq(k,1))),0)],['Remarques',a.notes]];
+const T=tasks().filter(x=>x.x.endsWith('— '+a.id)&&!S.done[x.k]&&x.d>=add(new Date(),-30)).slice(0,5);
+return `<table>${Q.map(([k,v])=>`<tr><th>${k}</th><td>${v===''||v==null?'—':esc(v)}</td></tr>`).join('')}</table>${kids.length?`<p><b>Descendance :</b> ${kids.map(k=>esc(k.id)).join(', ')}</p>`:''}${T.length?`<p><b>Alertes sanitaires :</b></p><ul>${T.map(x=>`<li>${f(x.d)} ${esc(x.x)}</li>`).join('')}</ul>`:''}`}
+function vCard(){const id=S.cid||S.animals[0]?.id,a=byId(id);return `<div class="card"><h2>Fiche technique de l’animal</h2><div class="row np"><label>Animal <select onchange="S.cid=this.value;save();R()">${S.animals.map(x=>`<option ${x.id==id?'selected':''}>${esc(x.id)}</option>`).join('')}</select></label><button class="btn" onclick="dlCard()">Enregistrer la fiche (HTML)</button><button class="btn" onclick="try{print()}catch(e){}">Imprimer</button></div><div id="card">${a?`<h3>🐑 ${esc(a.id)}</h3>`+cardHTML(a):''}</div></div>`}
+function dlCard(){const a=byId(S.cid||S.animals[0].id);if(!a)return;dl('card_'+a.id+'.html',new TextEncoder().encode(`<!DOCTYPE html><html lang="fr" dir="ltr"><meta charset="utf-8"><title>${esc(a.id)}</title><style>body{font:15px Tahoma;margin:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px;text-align:left}th{background:#dcebd9;width:40%}</style><h2>Fiche technique — ${esc(a.id)}</h2>${cardHTML(a)}`))}
+R();
+</script></body></html>

@@ -1,0 +1,22 @@
+{
+  "language": "english",
+  "group": "science_advisory",
+  "intents": {
+    "evaluate_farm_operations": {
+      "templates": {
+        "ok": "Scientific Farm Audit ({date}) — Score {health_score}/100: {headline}",
+        "no_data": "No herd data available for audit yet. Add cows, milk logs, or rations to evaluate operations."
+      }
+    },
+    "science_advisory": {
+      "templates": {
+        "ok": "{title}\n• Scientific principle: {scientific_principle}\n• Practical advice: {practical_advice}\n• Algeria context: {algeria_context}\nSource: {source_reference}",
+        "no_match": "No exact scientific advisory card matched that query. Try asking about INRA rations, SARA acidosis, SCC mastitis, 60-day dry-off, THI heat stress, or ONIL milk incentives."
+      }
+    }
+  },
+  "group_labels": {
+    "evaluate_farm_operations": "Scientific Farm Audit",
+    "science_advisory": "Scientific Dairy Advisory"
+  }
+}

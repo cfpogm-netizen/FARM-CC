@@ -1,0 +1,32 @@
+{
+  "language": "french",
+  "group": "milk",
+  "intents": {
+    "milk_chart": {
+      "templates": {
+        "cow_ok": "Graphique de production laitière généré pour la vache {cow_id} ({records_count} relevés, moyenne {avg_liters} L/j).",
+        "day_ok": "Graphique du lait généré pour le {target_date} : {records_count} relevé(s) individuel(s), total {day_total} L (troupeau : {herd_total} L).",
+        "herd_ok": "Graphique du lait du troupeau généré sur les {days} derniers jours ({records_count} jours saisis, moyenne {avg_total} L/j).",
+        "no_data": "Aucune donnée de lait disponible pour tracer le graphique ({target})."
+      }
+    },
+    "milk_average": {
+      "templates": {
+        "cow_ok": "La vache {cow_id} a produit en moyenne {avg_liters} L/j sur les {days} derniers jours ({records_count} relevés, min {min_liters} L, max {max_liters} L).",
+        "herd_ok": "Moyenne du troupeau sur les {days} derniers jours ({records_count} jours saisis) : {avg_total} L/j au total, soit {avg_per_cow} L par vache et par jour.",
+        "no_data": "Aucun relevé de lait trouvé pour {target} sur les {days} derniers jours."
+      }
+    },
+    "milk_production": {
+      "templates": {
+        "ok": "Production de lait ({days} jours, {start} → {end}) :\n• Total : {total} L\n• Livré : {delivered} L\n• Veaux : {calves} L\n• Autoconsommation : {self} L\n• Moyenne par vache en lactation : {per_cow} L/j\n• Vaches en lactation (dernier relevé) : {lactating}",
+        "no_data": "Aucun relevé de lait n’est disponible pour cette période."
+      }
+    }
+  },
+  "group_labels": {
+    "milk_chart": "Graphiques de lait",
+    "milk_average": "Moyennes de lait",
+    "milk_production": "Production de lait"
+  }
+}

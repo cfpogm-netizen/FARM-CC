@@ -1,0 +1,29 @@
+{
+  "language": "french",
+  "group": "daily_profit_report",
+  "intents": {
+    "cost_margin": {
+      "templates": {
+        "ok": "Coûts et marge ({days} jours) :\n• Coût total : {total_cost} DA\n• Coût des aliments : {feed_cost} DA ({feed_share} %)\n• Coût par litre : {per_litre} DA/L\n• Coût par vache/jour : {per_cow_day} DA\n• Recettes : {revenue} DA\n• Marge brute : {margin} DA",
+        "no_data": "Aucune donnée de coût ou de lait n’est disponible pour cette période."
+      }
+    },
+    "calculate_profit": {
+      "templates": {
+        "ok": "Bénéfice ({timeframe_label}) : recettes {revenue} DA − coûts {total_cost} DA = {profit} DA nets. Marge : {margin_pct} %.",
+        "no_data": "Aucune donnée de recette ou de coût disponible pour {timeframe_label}."
+      }
+    },
+    "daily_profit_report": {
+      "templates": {
+        "ok": "Rapport financier ({timeframe_label}) : marge {status} — recettes {revenue} DA, coûts {total_cost} DA, bénéfice net {profit} DA ({margin_pct} %). {alerts_note}",
+        "no_data": "Aucune donnée financière pour {timeframe_label} : enregistrez des ventes de lait et des coûts."
+      }
+    }
+  },
+  "group_labels": {
+    "cost_margin": "Coûts et marge",
+    "calculate_profit": "calculate_profit",
+    "daily_profit_report": "daily_profit_report"
+  }
+}

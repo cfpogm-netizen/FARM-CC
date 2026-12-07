@@ -1,0 +1,44 @@
+{
+  "group": "diagnosis",
+  "intents": [
+    {
+      "intent_id": "disease_diagnosis",
+      "group": "diagnosis",
+      "type": "action",
+      "action_id": "diagnose_disease",
+      "nav_target": "#/health",
+      "required_params": [],
+      "group_label": {
+        "en": "Disease Diagnosis",
+        "fr": "Diagnostic de maladie",
+        "ar": "تشخيص المرض"
+      }
+    },
+    {
+      "intent_id": "confirm_diagnosis",
+      "group": "diagnosis",
+      "type": "action",
+      "action_id": "confirm_diagnosis",
+      "nav_target": "#/health",
+      "required_params": [],
+      "group_label": {
+        "en": "Diagnosis Confirmation",
+        "fr": "Confirmation de diagnostic",
+        "ar": "تأكيد التشخيص"
+      }
+    },
+    {
+      "intent_id": "health_analysis",
+      "group": "diagnosis",
+      "type": "action",
+      "action_id": "health_analysis",
+      "nav_target": "#/health",
+      "required_params": [],
+      "group_label": {
+        "en": "Animal Health Report",
+        "fr": "Rapport sanitaire animal",
+        "ar": "تقرير صحة الحيوان"
+      }
+    }
+  ]
+}

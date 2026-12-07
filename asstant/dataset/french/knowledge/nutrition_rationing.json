@@ -1,0 +1,50 @@
+{
+  "language": "french",
+  "category": "nutrition_rationing",
+  "cards": [
+    {
+      "card_id": "nu_inra_ufl_pdi",
+      "topic_id": "inra_ufl_pdi_system",
+      "category": "nutrition_rationing",
+      "title": "Système INRA : MSI, UFL, PDIN/PDIE et équilibre azote-énergie",
+      "keywords": ["inra", "ufl", "pdin", "pdie", "matière sèche", "msi", "ration", "équilibre"],
+      "scientific_principle": "Dans le système INRA, 1 UFL correspond à l'énergie nette lait d'1 kg d'orge standard (~1 760 kcal NEL). La vache ingère 3,0 à 3,5 % de son poids vif en matière sèche (jusqu'à 4,0 % au pic). L'écart entre PDIN (protéines digestibles permises par l'azote) et PDIE (permises par l'énergie fermentescible) doit rester faible et le ratio PDIN/UFL adapté à la phase physiologique (115–145 en début de lactation).",
+      "practical_advice": "Vérifiez toujours dans l'écran Rationnement les plafonds de consommation, l'équilibre PDIN vs PDIE et la capacité d'ingestion (UEL) avant d'enregistrer une ration ou de lancer le solveur moindre coût.",
+      "algeria_context": "Les rations algériennes combinent souvent des fourrages pauvres en azote (paille, foin d'avoine, ensilage maïs à ~65 g PDI/kg MS) : sans correction protéique (luzerne, son de blé, tourteau de soja ou VL 14%), les UFL disponibles ne sont pas valorisées en lait.",
+      "source_reference": "INRA Alimentation des Ruminants / ITElv"
+    },
+    {
+      "card_id": "nu_sara_concentrate_ratio",
+      "topic_id": "sara_acidosis_prevention",
+      "category": "nutrition_rationing",
+      "title": "Ratio concentré/lait et prévention de l'acidose ruminale (SARA)",
+      "keywords": ["acidose", "sara", "concentré", "ratio concentré lait", "fibres", "bicarbonate", "fourbure"],
+      "scientific_principle": "L'apport recommandé de concentré est de 0,40 à 0,50 kg/L de lait au-dessus de l'entretien (tout en respectant un minimum de 17 % de cellulose brute dans la MS totale). Dépasser 0,55 kg de concentré par litre de lait ou distribuer > 4 kg d'amidon rapide par repas fait chuter le pH ruminal sous 5,6–5,8, provoquant une acidose subaiguë (SARA), une chute du TB, des diarrhées et des boiteries/fourbures.",
+      "practical_advice": "Fractionnez les concentrés en 2 à 3 distributions par jour (jamais à jeun avant le foin), maintenez une longueur de brins de fourrage suffisante pour stimuler la rumination, et ajoutez 150 à 200 g/j de bicarbonate de sodium pour les lots haute production.",
+      "algeria_context": "Lors de sécheresse fourragère ou de hausse du prix du foin, certains éleveurs compensent par excès d'orge concassée ou de son : c'est la première cause d'acidose subclinique et de boiteries dans les étables algériennes.",
+      "source_reference": "INRAE / Merck Veterinary Manual / ITElv Nutrition"
+    },
+    {
+      "card_id": "nu_algerian_forages",
+      "topic_id": "algerian_feed_values",
+      "category": "nutrition_rationing",
+      "title": "Valeur nutritive INRA des fourrages et concentrés d'Algérie",
+      "keywords": ["orge", "son de blé", "foin vesce avoine", "ensilage maïs", "luzerne", "paille", "valeurs alimentaires"],
+      "scientific_principle": "Référentiel moyen par kg de MS : Orge grain (1,12 UFL ; 90 g PDI ; 87 % MS), Son de blé (0,80 UFL ; 115 g PDI ; 87 % MS), Ensilage de maïs (0,88 UFL ; 65 g PDI ; 33 % MS), Foin vesce-avoine (0,70 UFL ; 80 g PDI ; 85 % MS), Foin d'avoine (0,67 UFL ; 60 g PDI), Luzerne (0,70 UFL ; 155 g PDI), Paille (0,38 UFL ; 38 g PDI), Tourteau de soja (1,20 UFL ; 370 g PDI).",
+      "practical_advice": "Faites analyser ou actualisez la teneur en MS (surtout l'ensilage de maïs entre 28 et 36 % MS) dans la fiche Aliments afin que le calcul automatique des kg bruts et des coûts par litre reste exact.",
+      "algeria_context": "Le foin vesce-avoine reste la base sur les Hauts Plateaux, tandis que la luzerne irriguée et l'ensilage de maïs se développent dans les périmètres laitiers (Mitidja, Sétif, Chlef, Guelma). Associer paille + urée ou son + luzerne sécurise la soudure estivale.",
+      "source_reference": "ITElv / INRAA / Tables INRA adaptées Algérie"
+    },
+    {
+      "card_id": "nu_heat_stress_thi",
+      "topic_id": "thi_heat_stress_nutrition",
+      "category": "nutrition_rationing",
+      "title": "Stress thermique (THI > 72 / > 78) : abreuvement et adaptation alimentaire",
+      "keywords": ["chaleur", "stress thermique", "thi", "été", "abreuvement", "eau", "ventilation"],
+      "scientific_principle": "L'indice Température-Humidité (THI) marque le confort sous 72, un stress modéré à fort entre 72 et 78 (chute de fertilité et hausse du rythme respiratoire) et un stress sévère au-delà de 78 (baisse d'ingestion de 10–20 %, chute laitière de 15–25 %, baisse des taux TB/TP et hausse des CCS). Une vache en chaleur boit jusqu'à 100–140 L d'eau/j.",
+      "practical_advice": "Distribuez 60 à 70 % de la ration tôt le matin ou la nuit aux heures fraîches, garantissez de l'eau propre à volonté à proximité de l'ombre, densifiez légèrement l'énergie sans excès d'amidon (buffers potassium/sodium/bicarbonate) et installez ventilateurs/brumisation.",
+      "algeria_context": "De juin à septembre dans les plaines intérieures et le semi-aride, le THI dépasse fréquemment 78 l'après-midi : les Prim'Holstein sont les plus sensibles ; les Montbéliardes et Brune de l'Atlas résistent mieux mais nécessitent ombre et eau fraîche.",
+      "source_reference": "FAO Heat Stress in Dairy Cattle / INRAA Études Climatiques"
+    }
+  ]
+}

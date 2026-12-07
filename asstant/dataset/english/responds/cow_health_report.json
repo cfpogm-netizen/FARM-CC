@@ -1,0 +1,21 @@
+{
+  "language": "english",
+  "group": "cow_health_report",
+  "intents": {
+    "farm_report": {
+      "templates": {
+        "ok": "Farm Report ({today}):\n• Herd: {cows} cows, {heifers} heifers, {calves} calves\n• Pregnant cows: {pregnant_cows} | Dry: {dry_cows} | Ready for calving soon: {calving_alerts}\n• Health / active milk withdrawal: {sick_or_withdrawal} cow(s)\n• Low-yield alerts (< {low_threshold} L/d): {low_yield_count} ({low_yield_list})\n• Open tasks & alerts: {open_tasks} tasks, {total_alerts} herd alerts"
+      }
+    },
+    "cow_health_report": {
+      "templates": {
+        "ok": "Herd health report ({today}): status {status} — {sick_count} animal(s) concerned out of {total_cows} ({sick_pct}%). {sick_lines}{vaccine_note}",
+        "no_data": "No health data available for this report. Record health events (disease, treatment, vaccination) in the Health page."
+      }
+    }
+  },
+  "group_labels": {
+    "farm_report": "Farm Overview Report",
+    "cow_health_report": "cow_health_report"
+  }
+}

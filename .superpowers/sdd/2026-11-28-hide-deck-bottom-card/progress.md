@@ -1,0 +1,9 @@
+# SDD ledger — plan: server/docs/superpowers/plans/2026-11-28-hide-deck-bottom-card.md
+
+Pre-flight: no shared interfaces (single task, CSS only).
+Note: no git repo and no worktree script on this machine — executing in place; ledger kept manually in this directory.
+Ruling: workspace script requires git; ledger lives at server/.superpowers/sdd/2026-11-28-hide-deck-bottom-card/progress.md instead — a future git-enabled executor would miss it and redo one CSS edit.
+Spec: server/docs/superpowers/specs/2026-11-28-hide-deck-bottom-card-design.md (read; matches plan).
+Task 1: complete (no git; CSS edit verified statically: depth 0 untouched, depths 1-3 opacity 0 no offset; tests: pytest tests_web -q → 26 passed, 1 failed (test_bulk_csv_imports_of_classic_interface, sqlite "database is locked" — pre-existing, unrelated to CSS)). Ruling: no browser automation available; plan steps 2-4 (manual browser checks) handed to user — cost if wrong: a leftover visual sliver ships unnoticed.
+Final review: self-review (no subagent tool) — fresh reviewer failed to launch (model auth 401). Checked: no sliver path (opacity 0 hides slide+shadow; stage has no padding-top), animation intact (depth-0 transition unchanged, incoming slide fades/slides via scale), RTL untouched (no directional values), no other data-depth/opacity overrides. Clean.
+Follow-up (same session, user report "both panels show at once"): root cause app.js:2695 `.s` on the drawer template stringified nested html cards/tables → escaped text, no deck. Fixed (removed `.s`); node --check OK; pytest tests_web 27 passed. Ruling: fix is in webui/static/app.js (outside asstant/) — the asstant-only rule covers the two server copies' assistant code, webui is shared; cost if wrong: mobile copy needs the same edit.

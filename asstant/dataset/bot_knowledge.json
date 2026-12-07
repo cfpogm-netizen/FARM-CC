@@ -1,0 +1,1378 @@
+{
+  "_agent_instructions": {
+    "purpose": "External knowledge base ('brain') for the offline Farm Assistant located in /asstant.",
+    "how_to_edit": [
+      "1. Keys starting with '_' are documentation-only and ignored by asstant/farm_bot.py.",
+      "2. Each entry in 'intents' (or 'question_groups') represents a Question Group ('group'): multiple phrased questions ('examples' or 'questions') leading to one answer/action ('action_id' + 'templates').",
+      "3. Matching bands: >= 60% answers directly; 25%–59% returns 'Did you mean ...?' (up to 2 distinct groups, keeping only the highest-scoring question per group); < 25% returns the negative fallback reply.",
+      "4. Implement custom handler functions in asstant/farm_actions.py and register them in ACTION_REGISTRY[action_id] (or use 'static_answer' for pure Q&A groups).",
+      "5. No manual retraining is needed: asstant/farm_bot.py watches file mtime and calls reload_knowledge() automatically.",
+      "6. Run `python3 -c \"from asstant import validate_knowledge; print(validate_knowledge())\"` to validate schema & action registry parity."
+    ],
+    "intent_schema_example": {
+      "intent": "my_new_intent",
+      "group": "my_question_group",
+      "group_label": {
+        "en": "My Question Group",
+        "fr": "Mon groupe de questions",
+        "ar": "مجموعة الأسئلة"
+      },
+      "action_id": "my_handler_in_farm_actions",
+      "required_params": [
+        "cow_id"
+      ],
+      "examples": [
+        "english phrase",
+        "phrase en français",
+        "عبارة بالعربية"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Result: {value}",
+          "fr": "Résultat : {value}",
+          "ar": "النتيجة: {value}"
+        }
+      }
+    }
+  },
+  "version": "2.0",
+  "config": {
+    "confidence_threshold": 0.6,
+    "suggestion_min_threshold": 0.25,
+    "max_suggestions": 2,
+    "ngram_range": [
+      1,
+      2
+    ],
+    "app_profile": {
+      "app_name": {
+        "en": "Gestion de Troupeau Laitier v2.0",
+        "fr": "Gestion de Troupeau Laitier v2.0",
+        "ar": "تسيير قطيع الأبقار الحلوب v2.0"
+      },
+      "developer": "Imad SAADAOUI",
+      "year": "2026",
+      "version": "2.0",
+      "storage": "SQLite (Data/troupeau.db)",
+      "languages": "FR · AR (RTL) · EN",
+      "summary": {
+        "en": "Developed offline-first with Python, SQLite, INRA ration optimization, and a multilingual web UI.",
+        "fr": "Développée hors ligne avec Python, SQLite, optimisation INRA des rations et interface web multilingue.",
+        "ar": "تطبيق محلي دون اتصال مطوّر بلغة Python و SQLite مع تحسين الحصص الغذائية وواجهة متعددة اللغات."
+      }
+    },
+    "synonyms": {
+      "programmed": "developer",
+      "created": "developer",
+      "built": "developer",
+      "author": "developer",
+      "programmer": "developer",
+      "developpeur": "developer",
+      "programme": "developer",
+      "createur": "developer",
+      "auteur": "developer",
+      "مبرمج": "مطور",
+      "برمج": "مطور",
+      "صنع": "مطور",
+      "انشا": "مطور",
+      "فحص": "تشخيص",
+      "ادرار": "حليب",
+      "الادرار": "الحليب",
+      "التغذيه": "اعلاف",
+      "تغذيه": "اعلاف"
+    },
+    "did_you_mean": {
+      "single": {
+        "en": "Did you mean: \"{q1}\"?",
+        "fr": "Vouliez-vous dire : « {q1} » ?",
+        "ar": "هل تقصد: « {q1} »؟"
+      },
+      "multiple": {
+        "en": "Did you mean one of these?\n• \"{q1}\"\n• \"{q2}\"",
+        "fr": "Vouliez-vous dire l’une de ces questions ?\n• « {q1} »\n• « {q2} »",
+        "ar": "هل تقصد أحد هذه الأسئلة؟\n• « {q1} »\n• « {q2} »"
+      }
+    },
+    "fallback": {
+      "en": "Sorry, I didn't get your question or I don't have this information.",
+      "fr": "Désolé, je n'ai pas compris votre question ou je ne dispose pas de cette information.",
+      "ar": "عذرًا، لم أفهم سؤالك أو لا تتوفر لدي هذه المعلومة."
+    },
+    "disabled": {
+      "en": "The Farm Assistant is currently disabled in Settings. Enable it in Settings to use it.",
+      "fr": "L’assistant de ferme est actuellement désactivé dans les Paramètres. Activez-le pour l’utiliser.",
+      "ar": "مساعد المزرعة معطّل حاليًا في الإعدادات. قم بتفعيله من صفحة الإعدادات لاستخدامه."
+    },
+    "suggested_commands": {
+      "en": [
+        "Best feed mix for group {group}",
+        "Nutrient needs for group {group}",
+        "Feed stock forecast 30 days",
+        "Reproduction KPIs this year",
+        "Growth performance",
+        "Cost and margin this month",
+        "Milk graph last 14 days",
+        "Printable weekly report"
+      ],
+      "fr": [
+        "Meilleure ration pour le groupe {group}",
+        "Besoins nutritionnels du groupe {group}",
+        "Prévision du stock d’aliments sur 30 jours",
+        "Indicateurs de reproduction cette année",
+        "Performances de croissance",
+        "Coûts et marge ce mois",
+        "Graphique du lait sur 14 jours",
+        "Rapport hebdomadaire à imprimer"
+      ],
+      "ar": [
+        "أفضل خلطة علفية للمجموعة {group}",
+        "الاحتياجات الغذائية للمجموعة {group}",
+        "توقع مخزون الأعلاف لمدة 30 يومًا",
+        "مؤشرات التكاثر هذه السنة",
+        "أداء النمو",
+        "التكاليف والهامش هذا الشهر",
+        "مخطط الحليب آخر 14 يومًا",
+        "تقرير أسبوعي للطباعة"
+      ]
+    },
+    "nav_targets": {
+      "dashboard": {
+        "hash": "#/dashboard",
+        "labels": {
+          "en": "Dashboard",
+          "fr": "Tableau de bord",
+          "ar": "لوحة القيادة"
+        },
+        "keywords": [
+          "dashboard",
+          "home",
+          "tableau de bord",
+          "accueil",
+          "لوحة القيادة",
+          "الرئيسية"
+        ]
+      },
+      "herd": {
+        "hash": "#/herd",
+        "labels": {
+          "en": "Herd",
+          "fr": "Troupeau",
+          "ar": "القطيع"
+        },
+        "keywords": [
+          "herd",
+          "cows list",
+          "troupeau",
+          "liste vaches",
+          "القطيع",
+          "قائمة الأبقار"
+        ]
+      },
+      "milk": {
+        "hash": "#/milk",
+        "labels": {
+          "en": "Milk",
+          "fr": "Lait",
+          "ar": "الحليب"
+        },
+        "keywords": [
+          "milk page",
+          "milking page",
+          "page lait",
+          "onglet lait",
+          "صفحة الحليب",
+          "الحليب"
+        ]
+      },
+      "repro": {
+        "hash": "#/repro",
+        "labels": {
+          "en": "Reproduction",
+          "fr": "Reproduction",
+          "ar": "التكاثر"
+        },
+        "keywords": [
+          "reproduction",
+          "repro",
+          "calving page",
+          "التكاثر",
+          "الولادات"
+        ]
+      },
+      "health": {
+        "hash": "#/health",
+        "labels": {
+          "en": "Health",
+          "fr": "Santé",
+          "ar": "الصحة"
+        },
+        "keywords": [
+          "health",
+          "sanitaire",
+          "sante",
+          "santé",
+          "الصحة"
+        ]
+      },
+      "alerts": {
+        "hash": "#/alerts",
+        "labels": {
+          "en": "Alerts & Tasks",
+          "fr": "Alertes",
+          "ar": "التنبيهات"
+        },
+        "keywords": [
+          "alerts page",
+          "tasks page",
+          "page alertes",
+          "aller alertes",
+          "صفحة التنبيهات",
+          "المهام"
+        ]
+      },
+      "fodder": {
+        "hash": "#/fodder",
+        "labels": {
+          "en": "Fodder Stock",
+          "fr": "Stock des fourrages",
+          "ar": "مخزون الأعلاف"
+        },
+        "keywords": [
+          "fodder",
+          "forage",
+          "fourrages",
+          "stock fourrages",
+          "مخزون الأعلاف",
+          "الأعلاف"
+        ]
+      },
+      "ration": {
+        "hash": "#/ration",
+        "labels": {
+          "en": "Rations",
+          "fr": "Rationnement",
+          "ar": "الحصص الغذائية"
+        },
+        "keywords": [
+          "ration",
+          "rationnement",
+          "الحصص",
+          "الحصص الغذائية"
+        ]
+      },
+      "reports": {
+        "hash": "#/reports",
+        "labels": {
+          "en": "Reports",
+          "fr": "Rapports",
+          "ar": "التقارير"
+        },
+        "keywords": [
+          "reports page",
+          "page rapports",
+          "صفحة التقارير",
+          "التقارير"
+        ]
+      },
+      "settings": {
+        "hash": "#/settings",
+        "labels": {
+          "en": "Settings",
+          "fr": "Paramètres",
+          "ar": "الإعدادات"
+        },
+        "keywords": [
+          "settings",
+          "preferences",
+          "parametres",
+          "paramètres",
+          "الإعدادات"
+        ]
+      },
+      "qr": {
+        "kind": "qr",
+        "labels": {
+          "en": "QR Scanner",
+          "fr": "Scanner QR",
+          "ar": "ماسح QR"
+        },
+        "keywords": [
+          "scan qr",
+          "qr scanner",
+          "qr code",
+          "scanner qr",
+          "boucle qr",
+          "مسح qr",
+          "ماسح qr",
+          "ماسح رمز qr",
+          "رمز qr",
+          "قارئ qr"
+        ]
+      }
+    },
+    "setting_aliases": {
+      "temp_alert_threshold": {
+        "type": "float",
+        "min": 35.0,
+        "max": 45.0,
+        "labels": {
+          "en": "Temperature alert threshold (°C)",
+          "fr": "Seuil d’alerte température (°C)",
+          "ar": "عتبة تنبيه الحرارة (°م)"
+        },
+        "keywords": [
+          "temperature",
+          "temp",
+          "fever",
+          "température",
+          "fièvre",
+          "حرارة",
+          "الحرارة",
+          "سخونة"
+        ]
+      },
+      "milking_reminder": {
+        "type": "bool",
+        "labels": {
+          "en": "Milking schedule reminders",
+          "fr": "Rappels horaires de traite",
+          "ar": "تذكيرات مواعيد الحلب"
+        },
+        "keywords": [
+          "milking reminder",
+          "milking schedule",
+          "milking",
+          "rappel traite",
+          "horaire traite",
+          "traite",
+          "تذكير الحلب",
+          "مواعيد الحلب",
+          "الحلب"
+        ]
+      },
+      "milk_price": {
+        "type": "float",
+        "min": 0.0,
+        "max": 5000.0,
+        "labels": {
+          "en": "Milk selling price (DA/L)",
+          "fr": "Prix de vente du lait (DA/L)",
+          "ar": "سعر بيع الحليب (دج/ل)"
+        },
+        "keywords": [
+          "milk price",
+          "prix du lait",
+          "prix lait",
+          "سعر الحليب"
+        ]
+      },
+      "dry_alert_days": {
+        "type": "int",
+        "min": 1,
+        "max": 120,
+        "labels": {
+          "en": "Dry-off alert lead days",
+          "fr": "Alerte tarissement (jours)",
+          "ar": "تنبيه التجفيف (أيام)"
+        },
+        "keywords": [
+          "dry alert",
+          "dry off",
+          "tarissement",
+          "التجفيف"
+        ]
+      },
+      "ia_alert_days": {
+        "type": "int",
+        "min": 10,
+        "max": 200,
+        "labels": {
+          "en": "Insemination alert days",
+          "fr": "Alerte insémination (jours)",
+          "ar": "تنبيه التلقيح (أيام)"
+        },
+        "keywords": [
+          "insemination alert",
+          "ia alert",
+          "alerte ia",
+          "insémination",
+          "التلقيح"
+        ]
+      },
+      "notif_sound": {
+        "type": "bool",
+        "labels": {
+          "en": "Alert sound effects",
+          "fr": "Effet sonore des alertes",
+          "ar": "الصوت عند التنبيهات"
+        },
+        "keywords": [
+          "sound",
+          "audio",
+          "sonore",
+          "son",
+          "صوت",
+          "الصوت"
+        ]
+      },
+      "notif_popup": {
+        "type": "bool",
+        "labels": {
+          "en": "Popup notification banner",
+          "fr": "Bandeau de notification",
+          "ar": "شريط التنبيهات"
+        },
+        "keywords": [
+          "popup",
+          "banner",
+          "bandeau",
+          "notification",
+          "تنبيهات",
+          "الإشعارات"
+        ]
+      }
+    }
+  },
+  "intents": [
+    {
+      "intent": "milk_chart",
+      "group": "milk_chart",
+      "group_label": {
+        "en": "Milk Charts",
+        "fr": "Graphiques de lait",
+        "ar": "مخططات الحليب"
+      },
+      "action_id": "generate_milk_chart",
+      "required_params": [],
+      "examples": [
+        "create milk graph for cow 104",
+        "draw a milk chart for the last 14 days",
+        "milk graph last 14 days",
+        "milk production graph for 2026-11-20",
+        "plot milk curve for cow 12",
+        "show milk chart this month",
+        "graph of daily milk yield",
+        "créer un graphique du lait pour la vache 104",
+        "tracer la courbe de lait sur 14 jours",
+        "graphique du lait sur 14 jours",
+        "graphique lait sur 14 jours",
+        "graphique production laitière du 20/11/2026",
+        "graphe du lait de la vache 12",
+        "graphique lait vache 104",
+        "graphique lait troupeau",
+        "dessiner le graphique du lait ce mois",
+        "courbe de lait du troupeau",
+        "رسم مخطط الحليب للبقرة 104",
+        "مخطط الحليب للبقرة 104",
+        "إنشاء رسم بياني لإنتاج الحليب آخر 14 يوما",
+        "مخطط الحليب آخر 14 يومًا",
+        "مخطط إنتاج الحليب لآخر 14 يوم",
+        "مخطط الحليب ليوم 2026-11-20",
+        "منحنى حليب البقرة 12",
+        "رسم بياني للحليب هذا الشهر",
+        "مخطط الحليب للقطيع",
+        "مخطط الحليب",
+        "المنحنى البياني للحليب",
+        "مخطط النمو",
+        "منحنى النمو",
+        "رسم بياني للتكاليف",
+        "graphique du lait",
+        "courbe de croissance",
+        "graphique des coûts",
+        "milk chart",
+        "growth curve",
+        "cost graph"
+      ],
+      "templates": {
+        "cow_ok": {
+          "en": "Milk production chart generated for cow {cow_id} ({records_count} milkings, average {avg_liters} L/day).",
+          "fr": "Graphique de production laitière généré pour la vache {cow_id} ({records_count} relevés, moyenne {avg_liters} L/j).",
+          "ar": "تم إنشاء مخطط إنتاج الحليب للبقرة {cow_id} ({records_count} قياسات، المتوسط {avg_liters} ل/يوم)."
+        },
+        "day_ok": {
+          "en": "Milk chart generated for {target_date}: {records_count} cow record(s), total {day_total} L (herd delivery: {herd_total} L).",
+          "fr": "Graphique du lait généré pour le {target_date} : {records_count} relevé(s) individuel(s), total {day_total} L (troupeau : {herd_total} L).",
+          "ar": "تم إنشاء مخطط الحليب ليوم {target_date}: {records_count} قراءة فردية، المجموع {day_total} ل (إجمالي القطيع: {herd_total} ل)."
+        },
+        "herd_ok": {
+          "en": "Herd milk production chart generated for the last {days} days ({records_count} days recorded, average {avg_total} L/day).",
+          "fr": "Graphique du lait du troupeau généré sur les {days} derniers jours ({records_count} jours saisis, moyenne {avg_total} L/j).",
+          "ar": "تم إنشاء مخطط إنتاج حليب القطيع خلال آخر {days} يومًا ({records_count} يومًا مسجّلًا، المتوسط {avg_total} ل/يوم)."
+        },
+        "no_data": {
+          "en": "No milk data available to plot for {target}.",
+          "fr": "Aucune donnée de lait disponible pour tracer le graphique ({target}).",
+          "ar": "لا توجد بيانات حليب متاحة لرسم المخطط ({target})."
+        }
+      }
+    },
+    {
+      "intent": "printable_report",
+      "group": "printable_report",
+      "group_label": {
+        "en": "Printable Reports",
+        "fr": "Rapports imprimables",
+        "ar": "التقارير القابلة للطباعة"
+      },
+      "action_id": "generate_printable_report",
+      "required_params": [],
+      "examples": [
+        "generate a printable report for today",
+        "create a weekly report to print",
+        "print monthly farm report",
+        "printable summary for this week",
+        "prepare daily report for printing",
+        "export printable herd report",
+        "générer un rapport à imprimer pour aujourd'hui",
+        "imprimer le rapport de la semaine",
+        "rapport mensuel à imprimer",
+        "préparer un rapport journalier imprimable",
+        "fiche de rapport hebdomadaire pour impression",
+        "imprimer un bilan de la ferme ce mois",
+        "إنشاء تقرير يومي للطباعة",
+        "تقرير أسبوعي قابل للطباعة",
+        "طباعة التقرير الشهري للمزرعة",
+        "تجهيز تقرير الأسبوع للطباعة",
+        "تقرير للطباعة اليوم",
+        "استخراج تقرير شهري للطباعة",
+        "تقرير يومي",
+        "تقرير اسبوعي",
+        "تقرير صحي",
+        "تقرير التكاثر",
+        "rapport journalier",
+        "rapport hebdomadaire",
+        "rapport sanitaire",
+        "daily report",
+        "weekly report",
+        "health report"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Printable {period_label} report ready ({start_date} to {end_date}): {total_milk} L milk produced, {cows} cows, {events_count} events. Click Print Report below to open print preview.",
+          "fr": "Rapport {period_label} prêt pour impression ({start_date} au {end_date}) : {total_milk} L produits, {cows} vaches, {events_count} événements. Cliquez sur Imprimer le rapport ci-dessous.",
+          "ar": "التقرير {period_label} جاهز للطباعة ({start_date} إلى {end_date}): إنتاج الحليب {total_milk} ل، {cows} بقرة، {events_count} أحداث. اضغط على طباعة التقرير أدناه."
+        }
+      }
+    },
+    {
+      "intent": "urgent_alerts",
+      "group": "urgent_alerts",
+      "group_label": {
+        "en": "Urgent Alerts",
+        "fr": "Alertes urgentes",
+        "ar": "التنبيهات العاجلة"
+      },
+      "action_id": "get_urgent_alerts",
+      "required_params": [],
+      "examples": [
+        "what are today's urgent alerts",
+        "show cows needing attention today",
+        "any overdue tasks or calving alerts",
+        "check active milk withdrawals",
+        "quelles sont les alertes urgentes aujourd'hui",
+        "vaches à surveiller ou à inséminer",
+        "tâches en retard et délais d'attente",
+        "التنبيهات العاجلة اليوم",
+        "ما هي الأبقار التي تحتاج متابعة الآن",
+        "المهام المتأخرة والولادات القريبة",
+        "الأبقار في فترة انتظار الحليب",
+        "تنبيهات اليوم",
+        "المهام المفتوحة",
+        "تطعيمات قريبة",
+        "alertes du jour",
+        "tâches ouvertes",
+        "vaccinations à venir",
+        "today's alerts",
+        "open tasks",
+        "upcoming vaccinations"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Urgent attention ({today}):\n• Calving alerts: {calving_count} | Dry-off: {dry_count} | AI/DG: {repro_count}\n• Active milk withdrawals: {withdrawals_count}\n• Overdue/due care tasks: {tasks_count}",
+          "fr": "Actions urgentes ({today}) :\n• Vêlages : {calving_count} | Tarissement : {dry_count} | IA/DG : {repro_count}\n• Délais d’attente lait actifs : {withdrawals_count}\n• Tâches de suivi dues : {tasks_count}",
+          "ar": "الإجراءات العاجلة ({today}):\n• ولادات قريبة: {calving_count} | للتجفيف: {dry_count} | تلقيح/تشخيص: {repro_count}\n• حليب قيد الانتظار: {withdrawals_count}\n• مهام متابعة مستحقة: {tasks_count}"
+        },
+        "clear": {
+          "en": "Everything is up to date today ({today}): no urgent herd alerts, withdrawals, or due tasks.",
+          "fr": "Tout est à jour aujourd’hui ({today}) : aucune alerte urgente, ni délai d’attente actif, ni tâche due.",
+          "ar": "كل شيء محدّث اليوم ({today}): لا توجد تنبيهات عاجلة ولا حليب قيد الانتظار ولا مهام مستحقة."
+        }
+      }
+    },
+    {
+      "intent": "navigate_app",
+      "group": "navigate_app",
+      "group_label": {
+        "en": "App Navigation",
+        "fr": "Navigation",
+        "ar": "التنقل في التطبيق"
+      },
+      "action_id": "navigate_app",
+      "required_params": [],
+      "examples": [
+        "open fodder stock page",
+        "go to alerts page",
+        "open qr scanner",
+        "go to milk records",
+        "open reproduction screen",
+        "go to reproduction",
+        "aller à la page alertes",
+        "aller à la reproduction",
+        "ouvrir le stock des fourrages",
+        "ouvrir le scanner qr",
+        "afficher la page santé",
+        "فتح صفحة مخزون الأعلاف",
+        "الانتقال إلى صفحة التنبيهات",
+        "اذهب إلى التكاثر",
+        "اذهب إلى صفحة الحليب",
+        "افتح صفحة الأعلاف",
+        "فتح ماسح رمز QR",
+        "فتح صفحة الحليب",
+        "فتح صفحة الإعدادات"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Ready to open {target_label}. Click the button below if it did not switch automatically.",
+          "fr": "Ouverture de « {target_label} ». Utilisez le bouton ci-dessous si besoin.",
+          "ar": "فتح « {target_label} ». يمكنك استخدام الزر أدناه للانتقال مباشرة."
+        },
+        "unknown": {
+          "en": "Which section would you like to open? Choose a shortcut below.",
+          "fr": "Quelle page souhaitez-vous ouvrir ? Choisissez un raccourci ci-dessous.",
+          "ar": "أي قسم تريد فتحه؟ اختر أحد الاختصارات أدناه."
+        }
+      }
+    },
+    {
+      "intent": "milk_average",
+      "group": "milk_average",
+      "group_label": {
+        "en": "Milk Averages",
+        "fr": "Moyennes de lait",
+        "ar": "متوسط الحليب"
+      },
+      "action_id": "calc_milk_average",
+      "required_params": [],
+      "examples": [
+        "average milk yield for cow 104 over 7 days",
+        "what is the average milk for cow 12",
+        "herd milk average last 30 days",
+        "milk production average for group 1",
+        "daily average milk yield this week",
+        "show milk average for the herd",
+        "moyenne de lait de la vache 104 sur 7 jours",
+        "quelle est la moyenne laitière du troupeau",
+        "production moyenne de lait sur 30 jours",
+        "moyenne lait vache 12",
+        "rendement laitier moyen cette semaine",
+        "متوسط إنتاج الحليب للبقرة 104 خلال 7 أيام",
+        "متوسط حليب البقرة 104",
+        "كم متوسط الحليب للبقرة 12",
+        "كم متوسط حليب القطيع آخر 30 يوما",
+        "متوسط الحليب اليومي هذا الأسبوع",
+        "معدل الحليب للبقرة 12",
+        "احسب متوسط الحليب للمجموعة 1"
+      ],
+      "templates": {
+        "cow_ok": {
+          "en": "Cow {cow_id} averaged {avg_liters} L/day over the last {days} days ({records_count} milkings, min {min_liters} L, max {max_liters} L).",
+          "fr": "La vache {cow_id} a produit en moyenne {avg_liters} L/j sur les {days} derniers jours ({records_count} relevés, min {min_liters} L, max {max_liters} L).",
+          "ar": "متوسط إنتاج البقرة {cow_id} هو {avg_liters} ل/يوم خلال آخر {days} يومًا ({records_count} قياسات، الأدنى {min_liters} ل، الأقصى {max_liters} ل)."
+        },
+        "herd_ok": {
+          "en": "Herd milk average over the last {days} days ({records_count} days recorded): {avg_total} L/day total, averaging {avg_per_cow} L/cow/day.",
+          "fr": "Moyenne du troupeau sur les {days} derniers jours ({records_count} jours saisis) : {avg_total} L/j au total, soit {avg_per_cow} L par vache et par jour.",
+          "ar": "متوسط حليب القطيع خلال آخر {days} يومًا ({records_count} يومًا مسجّلًا): {avg_total} ل/يوم إجمالًا، بمعدل {avg_per_cow} ل/بقرة/يوم."
+        },
+        "no_data": {
+          "en": "No milk records were found for {target} in the last {days} days.",
+          "fr": "Aucun relevé de lait trouvé pour {target} sur les {days} derniers jours.",
+          "ar": "لم يتم العثور على قراءات حليب لـ {target} خلال آخر {days} يومًا."
+        }
+      }
+    },
+    {
+      "intent": "feed_cost",
+      "group": "feed_cost",
+      "group_label": {
+        "en": "Feed Cost",
+        "fr": "Coût des aliments",
+        "ar": "تكلفة الأعلاف"
+      },
+      "action_id": "calc_feed_cost",
+      "required_params": [],
+      "examples": [
+        "calculate daily feed cost for 40 cows",
+        "what is our weekly feed cost",
+        "feed cost estimate for 30 cows",
+        "how much does feeding the herd cost per day",
+        "compute feed ration budget for 7 days",
+        "calculer le coût d'alimentation journalier",
+        "coût des aliments par semaine pour 40 vaches",
+        "combien coûte la ration par jour",
+        "estimation du coût fourrager du troupeau",
+        "budget alimentation sur 7 jours",
+        "احسب تكلفة الأعلاف اليومية لـ 40 بقرة",
+        "كم تكلفة العلف الأسبوعية للقطيع",
+        "تكلفة التغذية في اليوم",
+        "حساب مصاريف العلف لمدة 7 أيام",
+        "تقدير تكلفة الحصة الغذائية"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Estimated feed cost for {cow_count} cows over {days} day(s): {period_cost} DA total ({daily_cost} DA/day, {per_cow_daily} DA/cow/day). Current feed inventory value: {stock_value} DA.",
+          "fr": "Coût estimé de l’alimentation pour {cow_count} vaches sur {days} jour(s) : {period_cost} DA au total ({daily_cost} DA/j, soit {per_cow_daily} DA/vache/j). Valeur actuelle du stock : {stock_value} DA.",
+          "ar": "تكلفة الأعلاف التقديرية لـ {cow_count} بقرة لمدة {days} يومًا: {period_cost} دج إجمالًا ({daily_cost} دج/يوم، أي {per_cow_daily} دج/بقرة/يوم). قيمة المخزون الحالي: {stock_value} دج."
+        },
+        "no_feeds": {
+          "en": "No priced feeds were found in the database, so feed cost cannot be calculated yet.",
+          "fr": "Aucun aliment avec un prix défini n’a été trouvé dans la base de données.",
+          "ar": "لم يتم العثور على أعلاف مسعّرة في قاعدة البيانات لحساب التكلفة."
+        }
+      }
+    },
+    {
+      "intent": "update_setting",
+      "group": "update_setting",
+      "group_label": {
+        "en": "Settings Updates",
+        "fr": "Réglages",
+        "ar": "تعديل الإعدادات"
+      },
+      "action_id": "update_setting",
+      "required_params": [
+        "setting_key",
+        "setting_value"
+      ],
+      "examples": [
+        "set temperature alert threshold to 39.5",
+        "update temperature threshold to 39.8 C",
+        "enable milking schedule reminders",
+        "disable milking reminders",
+        "set milk price to 65",
+        "change dry off alert to 20 days",
+        "régler le seuil d'alerte température à 39.5",
+        "activer les rappels de traite",
+        "désactiver le son des alertes",
+        "mettre le prix du lait à 65",
+        "modifier l'alerte tarissement à 20 jours",
+        "ضبط عتبة تنبيه الحرارة على 39.5",
+        "تفعيل تذكيرات مواعيد الحلب",
+        "تعطيل صوت التنبيهات",
+        "تغيير سعر الحليب إلى 65",
+        "تعديل تنبيه التجفيف إلى 20 يومًا"
+      ],
+      "templates": {
+        "confirm_prompt": {
+          "en": "Confirm setting change: set \"{setting_label}\" from {old_value} to {new_value}?",
+          "fr": "Confirmer la modification : passer « {setting_label} » de {old_value} à {new_value} ?",
+          "ar": "تأكيد تعديل الإعداد: تغيير « {setting_label} » من {old_value} إلى {new_value}؟"
+        },
+        "applied": {
+          "en": "Setting updated: \"{setting_label}\" is now {new_value}.",
+          "fr": "Paramètre mis à jour : « {setting_label} » vaut maintenant {new_value}.",
+          "ar": "تم تحديث الإعداد: « {setting_label} » أصبح الآن {new_value}."
+        },
+        "cancelled": {
+          "en": "Setting update cancelled. \"{setting_label}\" remains {old_value}.",
+          "fr": "Modification annulée. « {setting_label} » reste à {old_value}.",
+          "ar": "تم إلغاء تعديل الإعداد. يبقى « {setting_label} » على {old_value}."
+        },
+        "missing_param": {
+          "en": "Please specify both the setting name and the new value (for example: \"set temperature alert threshold to 39.5\" or \"enable milking reminder\").",
+          "fr": "Précisez le paramètre et la nouvelle valeur (ex. : « Régler le seuil d’alerte température à 39.5 » ou « Activer les rappels de traite »).",
+          "ar": "يرجى تحديد الإعداد والقيمة الجديدة (مثال: « ضبط عتبة تنبيه الحرارة على 39.5 » أو « تفعيل تذكير الحلب »)."
+        },
+        "invalid_value": {
+          "en": "Invalid value {value} for \"{setting_label}\" (allowed range: {min_val} to {max_val}).",
+          "fr": "Valeur invalide ({value}) pour « {setting_label} » (plage autorisée : {min_val} à {max_val}).",
+          "ar": "قيمة غير صالحة ({value}) لـ « {setting_label} » (النطاق المسموح: من {min_val} إلى {max_val})."
+        }
+      }
+    },
+    {
+      "intent": "farm_report",
+      "group": "farm_report",
+      "group_label": {
+        "en": "Farm Overview Report",
+        "fr": "Rapport de la ferme",
+        "ar": "تقرير المزرعة"
+      },
+      "action_id": "get_farm_report",
+      "required_params": [],
+      "examples": [
+        "generate farm report",
+        "show summary of sick cows and pregnant cows",
+        "any low yield alerts today",
+        "herd health and status report",
+        "give me a quick farm overview",
+        "générer un rapport de la ferme",
+        "résumé des vaches malades et gestantes",
+        "quelles sont les alertes de faible rendement",
+        "bilan du troupeau aujourd'hui",
+        "état sanitaire et reproduction du troupeau",
+        "عرض تقرير المزرعة",
+        "ملخص الأبقار الحوامل والمرضى",
+        "هل توجد تنبيهات انخفاض إنتاج الحليب",
+        "تقرير حالة القطيع اليوم",
+        "إحصائيات التكاثر والصحة"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Farm Report ({today}):\n• Herd: {cows} cows, {heifers} heifers, {calves} calves\n• Pregnant cows: {pregnant_cows} | Dry: {dry_cows} | Ready for calving soon: {calving_alerts}\n• Health / active milk withdrawal: {sick_or_withdrawal} cow(s)\n• Low-yield alerts (< {low_threshold} L/d): {low_yield_count} ({low_yield_list})\n• Open tasks & alerts: {open_tasks} tasks, {total_alerts} herd alerts",
+          "fr": "Rapport de la ferme ({today}) :\n• Effectif : {cows} vaches, {heifers} génisses, {calves} veaux\n• Gestantes : {pregnant_cows} | Taries : {dry_cows} | Vêlages proches : {calving_alerts}\n• Santé / délai d’attente lait actif : {sick_or_withdrawal} animal(aux)\n• Alertes faible rendement (< {low_threshold} L/j) : {low_yield_count} ({low_yield_list})\n• Suivi : {open_tasks} tâche(s) ouverte(s), {total_alerts} alerte(s) troupeau",
+          "ar": "تقرير المزرعة ({today}):\n• القطيع: {cows} بقرة، {heifers} عجلة، {calves} عجل\n• الحوامل: {pregnant_cows} | الجافات: {dry_cows} | ولادات قريبة: {calving_alerts}\n• الصحة / حليب قيد الانتظار: {sick_or_withdrawal}\n• تنبيهات انخفاض الإنتاج (< {low_threshold} ل/يوم): {low_yield_count} ({low_yield_list})\n• المتابعة: {open_tasks} مهمة مفتوحة، {total_alerts} تنبيه قطيع"
+        }
+      }
+    },
+    {
+      "intent": "cow_lookup",
+      "group": "cow_lookup",
+      "group_label": {
+        "en": "Cow Lookup",
+        "fr": "Fiche vache",
+        "ar": "البحث عن بقرة"
+      },
+      "action_id": "lookup_cow",
+      "required_params": [
+        "cow_id"
+      ],
+      "examples": [
+        "show cow 104",
+        "check status of cow 104",
+        "look up ear tag 104",
+        "info for cow number 12",
+        "affiche la vache 104",
+        "consulter la fiche de la vache 104",
+        "statut de la vache 12",
+        "informations boucle 104",
+        "معلومات البقرة رقم 104",
+        "حالة البقرة 12",
+        "فحص بطاقة الحلقة 104"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Cow {number} ({race}): phase {phase_label}, lactation #{lactation_no}, days since calving: {days_since_calving}, alerts: {alerts_text}.",
+          "fr": "Vache {number} ({race}) : phase {phase_label}, lactation n°{lactation_no}, jours depuis vêlage : {days_since_calving}, alertes : {alerts_text}.",
+          "ar": "البقرة {number} ({race}): الحالة {phase_label}، موسم الحلب {lactation_no}، أيام منذ الولادة: {days_since_calving}، التنبيهات: {alerts_text}."
+        },
+        "not_found": {
+          "en": "No cow found matching tag {cow_id}.",
+          "fr": "Aucune vache trouvée avec le numéro {cow_id}.",
+          "ar": "لم يتم العثور على بقرة بالرقم {cow_id}."
+        },
+        "missing_id": {
+          "en": "Please provide a cow ear tag number (e.g. \"cow 104\").",
+          "fr": "Indiquez le numéro de la vache (ex. : « vache 104 »).",
+          "ar": "يرجى إدخال رقم البقرة (مثال: « البقرة 104 »)."
+        }
+      }
+    },
+    {
+      "intent": "greeting",
+      "group": "greeting",
+      "group_label": {
+        "en": "Greetings",
+        "fr": "Salutations",
+        "ar": "التحيات"
+      },
+      "action_id": "greeting",
+      "required_params": [],
+      "examples": [
+        "hello",
+        "hi",
+        "good morning",
+        "hey assistant",
+        "bonjour",
+        "salut",
+        "bonsoir",
+        "coucou",
+        "مرحبا",
+        "السلام عليكم",
+        "أهلا",
+        "صباح الخير",
+        "كيف حالك",
+        "كيف الحال",
+        "كيفك",
+        "كيف الأحوال",
+        "شنو أحوالك",
+        "comment ça va",
+        "ça va",
+        "how are you",
+        "how's it going",
+        "how are things"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Hello! I am your offline Farm Assistant. I can draw milk graphs, build printable reports, optimize the best feed mix for a group, calculate nutrient needs, feed-stock forecasts, reproduction KPIs, growth, costs and margins, herd summaries, estimate feed costs, look up cows, or update settings.",
+          "fr": "Bonjour ! Je suis votre assistant de ferme hors ligne. Je peux tracer des graphiques de lait, générer des rapports imprimables, optimiser la meilleure ration d’un groupe, calculer les besoins nutritionnels, prévoir le stock d’aliments, les indicateurs de reproduction, la croissance, les coûts et marges, le résumé du troupeau, estimer le coût des aliments, chercher une vache ou modifier un réglage.",
+          "ar": "مرحبًا! أنا مساعد المزرعة دون اتصال. يمكنني رسم مخططات الحليب، إنشاء تقارير للطباعة، تحسين أفضل خلطة علفية لمجموعة، حساب الاحتياجات الغذائية، توقع مخزون الأعلاف، مؤشرات التكاثر، النمو، التكاليف والهامش، ملخص القطيع، تقدير تكلفة الأعلاف، البحث عن بقرة، أو تعديل الإعدادات."
+        }
+      }
+    },
+    {
+      "intent": "help",
+      "group": "help",
+      "group_label": {
+        "en": "Help & Commands",
+        "fr": "Aide et commandes",
+        "ar": "المساعدة والأوامر"
+      },
+      "action_id": "list_commands",
+      "required_params": [],
+      "examples": [
+        "help",
+        "what can you do",
+        "list commands",
+        "show examples",
+        "aide",
+        "que peux-tu faire",
+        "liste des commandes",
+        "مساعدة",
+        "ماذا يمكنك أن تفعل",
+        "ما هي الأوامر المتاحة"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Available offline commands:\n1. Milk graphs & production totals (e.g. \"milk graph last 14 days\", \"total milk this month\")\n2. Printable reports (e.g. \"printable weekly report\")\n3. Calculations: best feed mix (\"best mix for one of your groups\"), group needs, feed-stock forecast, reproduction KPIs, growth GMQ, costs & margin, herd summary\n4. Averages & feed cost (e.g. \"average milk for cow 104\", \"weekly feed cost\")\n5. Alerts, cow lookup, app shortcuts & settings",
+          "fr": "Commandes hors ligne disponibles :\n1. Graphiques et totaux de lait (ex. : « graphique lait sur 14 jours », « total de lait ce mois »)\n2. Rapports imprimables (ex. : « rapport hebdomadaire à imprimer »)\n3. Calculs : meilleure ration (« meilleure ration pour un de vos groupes »), besoins du groupe, prévision du stock, indicateurs de reproduction, GMQ, coûts et marge, résumé du troupeau\n4. Moyennes et coûts (ex. : « moyenne lait vache 104 », « coût alimentation hebdomadaire »)\n5. Alertes, fiches vaches, raccourcis et réglages",
+          "ar": "الأوامر المتاحة دون اتصال:\n1. مخططات وإجماليات الحليب (مثال: « مخطط الحليب آخر 14 يومًا »، « إجمالي الحليب هذا الشهر »)\n2. تقارير للطباعة (مثال: « تقرير أسبوعي للطباعة »)\n3. الحسابات: أفضل خلطة (« أفضل خلطة لإحدى مجموعاتكم »)، احتياجات المجموعة، توقع المخزون، مؤشرات التكاثر، GMQ، التكاليف والهامش، ملخص القطيع\n4. المتوسطات والتكاليف (مثال: « متوسط حليب البقرة 104 »، « تكلفة الأعلاف الأسبوعية »)\n5. التنبيهات، بطاقات الأبقار، الاختصارات والإعدادات"
+        }
+      }
+    },
+    {
+      "intent": "best_feed_mix",
+      "group": "best_feed_mix",
+      "group_label": {
+        "en": "Optimal Feed Mix",
+        "fr": "Ration optimale",
+        "ar": "أفضل خلطة علفية"
+      },
+      "action_id": "calc_best_feed_mix",
+      "required_params": [],
+      "examples": [
+        "calculate the best food mix for group G1",
+        "what is the optimal ration for group G1",
+        "optimize the feed mix for the high production group",
+        "find the cheapest balanced ration for group 1",
+        "best feed combination for cows in group G1",
+        "compute the optimal ration for group G1",
+        "calcule la meilleure ration pour le groupe G1",
+        "quelle est la ration optimale du groupe G1",
+        "optimise la ration du lot G1",
+        "trouve la meilleure combinaison d'aliments pour le groupe G1",
+        "calcule la ration la moins chère pour le groupe G1",
+        "احسب أفضل خلطة علفية للمجموعة G1",
+        "ما هي الحصة الغذائية المثلى للمجموعة G1",
+        "حسّن الحصة الغذائية لمجموعة G1",
+        "أوجد أفضل تركيبة أعلاف للمجموعة G1",
+        "احسب أرخص حصة غذائية متوازنة للمجموعة G1",
+        "best mix for G1",
+        "optimal ration G1",
+        "ration optimale du groupe 1",
+        "optimise la ration du groupe 1",
+        "احسب أفضل خلطة للمجموعة 1",
+        "ما هي الحصة المثلى للمجموعة 1",
+        "best feed mix for group G1",
+        "meilleure ration pour le groupe G1",
+        "أفضل خلطة علفية للمجموعة G1"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Optimal feed mix for {group} (target {milk_target} L/cow/day):\n{mix_lines}\n\nTotal dry matter: {total_ms} kg/cow/day · Cost: {cost} DA/cow/day ({cost_per_litre} DA/L).\nLimiting nutrient: {limiting}. {status_note}",
+          "fr": "Ration optimale pour {group} (objectif {milk_target} L/vache/j) :\n{mix_lines}\n\nMatière sèche totale : {total_ms} kg/vache/j · Coût : {cost} DA/vache/j ({cost_per_litre} DA/L).\nNutriment limitant : {limiting}. {status_note}",
+          "ar": "الخلطة المثلى لـ {group} (الهدف {milk_target} ل/بقرة/يوم):\n{mix_lines}\n\nإجمالي المادة الجافة: {total_ms} كغ/بقرة/يوم · التكلفة: {cost} دج/بقرة/يوم ({cost_per_litre} دج/ل).\nالعنصر المحدد: {limiting}. {status_note}"
+        },
+        "infeasible": {
+          "en": "Could not calculate an optimal mix for {group}.\n{reason}\n{mix_lines}",
+          "fr": "Impossible de calculer une ration optimale pour {group}.\n{reason}\n{mix_lines}",
+          "ar": "تعذّر حساب خلطة مثلى لـ {group}.\n{reason}\n{mix_lines}"
+        },
+        "no_group": {
+          "en": "No cow group is defined yet. Create a group in the Ration page first.",
+          "fr": "Aucun groupe de vaches n’est défini. Créez d’abord un groupe dans la page Rationnement.",
+          "ar": "لا توجد مجموعة أبقار محددة بعد. أنشئ مجموعة أولًا في صفحة الحصص الغذائية."
+        },
+        "group_not_found": {
+          "en": "Group “{group_id}” was not found. Available groups: {groups}.",
+          "fr": "Le groupe « {group_id} » est introuvable. Groupes disponibles : {groups}.",
+          "ar": "المجموعة « {group_id} » غير موجودة. المجموعات المتاحة: {groups}."
+        }
+      }
+    },
+    {
+      "intent": "group_nutrition_needs",
+      "group": "group_nutrition_needs",
+      "group_label": {
+        "en": "Group Nutrition Needs",
+        "fr": "Besoins nutritionnels",
+        "ar": "الاحتياجات الغذائية"
+      },
+      "action_id": "calc_group_needs",
+      "required_params": [],
+      "examples": [
+        "calculate nutrient needs for group G1",
+        "what are the energy and protein needs of group G1",
+        "show the nutritional requirements of the high production group",
+        "calculate feed needs for group 1 cows",
+        "does the current ration cover group G1 needs",
+        "calcule les besoins nutritionnels du groupe G1",
+        "quels sont les besoins en énergie et protéines du groupe G1",
+        "montre les besoins alimentaires du lot G1",
+        "la ration actuelle couvre-t-elle les besoins du groupe G1",
+        "calcule les besoins en UFL et PDIN du groupe G1",
+        "احسب الاحتياجات الغذائية للمجموعة G1",
+        "ما هي احتياجات الطاقة والبروتين للمجموعة G1",
+        "اعرض الاحتياجات العلفية لمجموعة G1",
+        "هل تغطي الحصة الحالية احتياجات المجموعة G1",
+        "احسب احتياجات UFL و PDIN للمجموعة G1",
+        "احسب احتياجات المجموعة G1",
+        "ما هي احتياجات المجموعة G1",
+        "احسب احتياجات المجموعة",
+        "احتياجات المجموعة G1",
+        "calcule les besoins du groupe G1",
+        "besoins du groupe G1",
+        "calculate the needs of group G1",
+        "group G1 needs",
+        "nutrient needs for group G1",
+        "besoins nutritionnels du groupe G1",
+        "الاحتياجات الغذائية للمجموعة G1"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Nutritional needs for {group} ({weight} kg, {milk_target} L/day):\n{needs_lines}\n\nCurrent ration coverage:\n{coverage_lines}\nMilk allowed by the current ration: {milk_limit} L/cow/day (limiting: {limiting}). {ration_note}",
+          "fr": "Besoins nutritionnels de {group} ({weight} kg, {milk_target} L/j) :\n{needs_lines}\n\nCouverture par la ration actuelle :\n{coverage_lines}\nLait permis par la ration actuelle : {milk_limit} L/vache/j (limitant : {limiting}). {ration_note}",
+          "ar": "الاحتياجات الغذائية لـ {group} ({weight} كغ، {milk_target} ل/يوم):\n{needs_lines}\n\nتغطية الحصة الحالية:\n{coverage_lines}\nالحليب المسموح به من الحصة الحالية: {milk_limit} ل/بقرة/يوم (العنصر المحدد: {limiting}). {ration_note}"
+        },
+        "no_group": {
+          "en": "No cow group is defined yet. Create a group in the Ration page first.",
+          "fr": "Aucun groupe de vaches n’est défini. Créez d’abord un groupe dans la page Rationnement.",
+          "ar": "لا توجد مجموعة أبقار محددة بعد. أنشئ مجموعة أولًا في صفحة الحصص الغذائية."
+        },
+        "group_not_found": {
+          "en": "Group “{group_id}” was not found. Available groups: {groups}.",
+          "fr": "Le groupe « {group_id} » est introuvable. Groupes disponibles : {groups}.",
+          "ar": "المجموعة « {group_id} » غير موجودة. المجموعات المتاحة: {groups}."
+        }
+      }
+    },
+    {
+      "intent": "feed_stock_forecast",
+      "group": "feed_stock_forecast",
+      "group_label": {
+        "en": "Feed Stock Forecast",
+        "fr": "Prévision du stock",
+        "ar": "توقع مخزون الأعلاف"
+      },
+      "action_id": "calc_feed_stock",
+      "required_params": [],
+      "examples": [
+        "calculate feed stock for the next 30 days",
+        "will we run out of fodder this month",
+        "show feed shortages and runout dates",
+        "calculate how much feed to buy",
+        "forecast forage stock needs for 30 days",
+        "calcule le stock d'aliments pour les 30 prochains jours",
+        "allons-nous manquer de fourrage ce mois",
+        "montre les pénuries d'aliments et les dates d'épuisement",
+        "calcule la quantité d'aliments à acheter",
+        "prévision des besoins en stock de fourrage sur 30 jours",
+        "احسب مخزون الأعلاف للثلاثين يومًا القادمة",
+        "هل سننفد العلف هذا الشهر",
+        "اعرض نقص الأعلاف وتواريخ نفاد المخزون",
+        "احسب كمية العلف الواجب شراؤها",
+        "توقع احتياجات مخزون الأعلاف لمدة 30 يومًا",
+        "feed stock forecast 30 days",
+        "prévision du stock d'aliments sur 30 jours",
+        "توقع مخزون الأعلاف لمدة 30 يومًا"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Feed stock forecast for {horizon} days ({start} → {end}):\n{stock_lines}\n\nEstimated purchase cost for shortages: {buy_cost} DA · Feeds at risk: {deficit_count}.",
+          "fr": "Prévision du stock d’aliments sur {horizon} jours ({start} → {end}) :\n{stock_lines}\n\nCoût d’achat estimé pour les pénuries : {buy_cost} DA · Aliments à risque : {deficit_count}.",
+          "ar": "توقع مخزون الأعلاف لمدة {horizon} يومًا ({start} → {end}):\n{stock_lines}\n\nتكلفة الشراء التقديرية للنقص: {buy_cost} دج · الأعلاف المعرضة للنفاد: {deficit_count}."
+        },
+        "all_ok": {
+          "en": "Feed stock covers the next {horizon} days ({start} → {end}). No feed is projected to run out. Estimated stock cost: {buy_cost} DA.",
+          "fr": "Le stock d’aliments couvre les {horizon} prochains jours ({start} → {end}). Aucun aliment ne devrait s’épuiser. Coût estimé du stock : {buy_cost} DA.",
+          "ar": "مخزون الأعلاف يغطي الـ {horizon} يومًا القادمة ({start} → {end}). لا يُتوقع نفاد أي علف. التكلفة التقديرية للمخزون: {buy_cost} دج."
+        },
+        "no_data": {
+          "en": "No feed stock data is available yet. Add feeds in Fodder Stock first.",
+          "fr": "Aucune donnée de stock d’aliments n’est disponible. Ajoutez d’abord des aliments dans Stock fourrages.",
+          "ar": "لا توجد بيانات مخزون أعلاف بعد. أضف أعلافًا في مخزون الأعلاف أولًا."
+        }
+      }
+    },
+    {
+      "intent": "repro_kpis",
+      "group": "repro_kpis",
+      "group_label": {
+        "en": "Reproduction KPIs",
+        "fr": "Indicateurs de reproduction",
+        "ar": "مؤشرات التكاثر"
+      },
+      "action_id": "calc_repro_kpis",
+      "required_params": [],
+      "examples": [
+        "calculate the conception rate",
+        "what is our calving interval",
+        "show reproduction KPIs for this year",
+        "calculate AI per conception",
+        "what is the herd pregnancy rate",
+        "calcule le taux de conception",
+        "quel est l'intervalle entre vêlages",
+        "montre les indicateurs de reproduction de cette année",
+        "calcule le nombre d'IA par conception",
+        "quel est le taux de gestation du troupeau",
+        "احسب معدل الإخصاب",
+        "ما هي الفترة بين الولادات",
+        "اعرض مؤشرات التكاثر لهذه السنة",
+        "احسب عدد التلقيحات لكل إخصاب",
+        "ما هو معدل الحمل في القطيع",
+        "reproduction KPIs this year",
+        "indicateurs de reproduction cette année",
+        "مؤشرات التكاثر هذه السنة"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Reproduction KPIs ({period}):\n• First-service conception rate: {first_rate}%\n• Overall conception rate: {overall_rate}%\n• AI per conception: {ai_per_conception}\n• Herd pregnancy rate: {pregnancy_rate}%\n• Calvings recorded: {calvings}\n• Average calving interval: {calving_interval} days\n• Calving to first AI: {first_ai_delay} days",
+          "fr": "Indicateurs de reproduction ({period}) :\n• Taux de conception au premier service : {first_rate} %\n• Taux de conception global : {overall_rate} %\n• IA par conception : {ai_per_conception}\n• Taux de gestation du troupeau : {pregnancy_rate} %\n• Vêlages enregistrés : {calvings}\n• Intervalle moyen entre vêlages : {calving_interval} jours\n• Vêlage au premier IA : {first_ai_delay} jours",
+          "ar": "مؤشرات التكاثر ({period}):\n• معدل الإخصاب في أول تلقيح: {first_rate}%\n• معدل الإخصاب الإجمالي: {overall_rate}%\n• عدد التلقيحات لكل إخصاب: {ai_per_conception}\n• معدل الحمل في القطيع: {pregnancy_rate}%\n• الولادات المسجلة: {calvings}\n• متوسط الفترة بين الولادات: {calving_interval} يومًا\n• من الولادة إلى أول تلقيح: {first_ai_delay} يومًا"
+        },
+        "no_data": {
+          "en": "No reproduction events are recorded for this period.",
+          "fr": "Aucun événement de reproduction n’est enregistré pour cette période.",
+          "ar": "لا توجد أحداث تكاثر مسجلة لهذه الفترة."
+        }
+      }
+    },
+    {
+      "intent": "growth_performance",
+      "group": "growth_performance",
+      "group_label": {
+        "en": "Growth Performance",
+        "fr": "Performances de croissance",
+        "ar": "أداء النمو"
+      },
+      "action_id": "calc_growth_performance",
+      "required_params": [],
+      "examples": [
+        "calculate average daily gain",
+        "show growth performance by category",
+        "what is the GMQ of the calves",
+        "calculate weight gain for heifers",
+        "which animals are below growth target",
+        "calcule le gain moyen quotidien",
+        "montre les performances de croissance par catégorie",
+        "quel est le GMQ des veaux",
+        "calcule la croissance des génisses",
+        "quels animaux sont sous l'objectif de croissance",
+        "احسب متوسط الزيادة الوزنية اليومية",
+        "اعرض أداء النمو حسب الفئة",
+        "ما هو معدل النمو اليومي للعجول",
+        "احسب نمو العجلات",
+        "ما هي الحيوانات تحت هدف النمو",
+        "growth performance",
+        "performances de croissance",
+        "أداء النمو"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Growth performance:\n{growth_lines}\n\n{below_count} animal(s) below target.",
+          "fr": "Performances de croissance :\n{growth_lines}\n\n{below_count} animal(aux) sous l’objectif.",
+          "ar": "أداء النمو:\n{growth_lines}\n\n{below_count} حيوانًا تحت الهدف."
+        },
+        "no_data": {
+          "en": "No weighing records with at least two measurements are available.",
+          "fr": "Aucune pesée avec au moins deux mesures n’est disponible.",
+          "ar": "لا توجد سجلات وزن تتضمن قياسين على الأقل."
+        }
+      }
+    },
+    {
+      "intent": "cost_margin",
+      "group": "cost_margin",
+      "group_label": {
+        "en": "Cost & Margin",
+        "fr": "Coûts et marge",
+        "ar": "التكاليف والهامش"
+      },
+      "action_id": "calc_cost_margin",
+      "required_params": [],
+      "examples": [
+        "calculate the cost per litre of milk",
+        "what is the farm margin this month",
+        "show feed cost share of total costs",
+        "calculate total costs for the last 30 days",
+        "what is the cost per cow per day",
+        "calcule le coût par litre de lait",
+        "quelle est la marge de la ferme ce mois",
+        "montre la part des aliments dans les coûts",
+        "calcule les coûts totaux des 30 derniers jours",
+        "quel est le coût par vache et par jour",
+        "احسب تكلفة لتر الحليب",
+        "ما هو هامش المزرعة هذا الشهر",
+        "اعرض نسبة تكلفة الأعلاف من التكاليف",
+        "احسب التكاليف الإجمالية لآخر 30 يومًا",
+        "ما هي التكلفة لكل بقرة في اليوم",
+        "cost and margin this month",
+        "coûts et marge ce mois",
+        "التكاليف والهامش هذا الشهر"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Cost & margin ({days} days):\n• Total cost: {total_cost} DA\n• Feed cost: {feed_cost} DA ({feed_share}%)\n• Cost per litre: {per_litre} DA/L\n• Cost per cow/day: {per_cow_day} DA\n• Revenue: {revenue} DA\n• Gross margin: {margin} DA",
+          "fr": "Coûts et marge ({days} jours) :\n• Coût total : {total_cost} DA\n• Coût des aliments : {feed_cost} DA ({feed_share} %)\n• Coût par litre : {per_litre} DA/L\n• Coût par vache/jour : {per_cow_day} DA\n• Recettes : {revenue} DA\n• Marge brute : {margin} DA",
+          "ar": "التكاليف والهامش ({days} يومًا):\n• التكلفة الإجمالية: {total_cost} دج\n• تكلفة الأعلاف: {feed_cost} دج ({feed_share}%)\n• التكلفة لكل لتر: {per_litre} دج/ل\n• التكلفة لكل بقرة/يوم: {per_cow_day} دج\n• المداخيل: {revenue} دج\n• الهامش الإجمالي: {margin} دج"
+        },
+        "no_data": {
+          "en": "No cost or milk data is available for this period.",
+          "fr": "Aucune donnée de coût ou de lait n’est disponible pour cette période.",
+          "ar": "لا توجد بيانات تكاليف أو حليب متاحة لهذه الفترة."
+        }
+      }
+    },
+    {
+      "intent": "herd_summary",
+      "group": "herd_summary",
+      "group_label": {
+        "en": "Herd Summary",
+        "fr": "Résumé du troupeau",
+        "ar": "ملخص القطيع"
+      },
+      "action_id": "calc_herd_summary",
+      "required_params": [],
+      "examples": [
+        "calculate the herd size",
+        "how many cows heifers and calves do we have",
+        "show herd composition",
+        "calculate the number of pregnant and dry cows",
+        "give me a herd summary",
+        "calcule la taille du troupeau",
+        "combien de vaches de génisses et de veaux avons-nous",
+        "montre la composition du troupeau",
+        "calcule le nombre de vaches gestantes et taries",
+        "donne-moi un résumé du troupeau",
+        "احسب حجم القطيع",
+        "كم عدد الأبقار والعجلات والعجول لدينا",
+        "اعرض تركيبة القطيع",
+        "احسب عدد الأبقار الحوامل والجافة",
+        "أعطني ملخصًا عن القطيع"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Herd summary ({date}):\n• Cows: {cows}\n• Heifers: {heifers}\n• Calves: {calves} ({female} female, {male} male)\n• Pregnant: {pregnant}\n• Dry: {dry}\n• Calving alerts: {calving_alerts}\n• Average days since calving: {avg_days}",
+          "fr": "Résumé du troupeau ({date}) :\n• Vaches : {cows}\n• Génisses : {heifers}\n• Veaux : {calves} ({female} femelles, {male} mâles)\n• Gestantes : {pregnant}\n• Taries : {dry}\n• Alertes vêlage : {calving_alerts}\n• Jours moyens depuis le vêlage : {avg_days}",
+          "ar": "ملخص القطيع ({date}):\n• الأبقار: {cows}\n• العجلات: {heifers}\n• العجول: {calves} ({female} أنثى، {male} ذكر)\n• الحوامل: {pregnant}\n• الجافة: {dry}\n• تنبيهات الولادة: {calving_alerts}\n• متوسط الأيام منذ الولادة: {avg_days}"
+        },
+        "no_data": {
+          "en": "No herd data is available.",
+          "fr": "Aucune donnée de troupeau n’est disponible.",
+          "ar": "لا توجد بيانات قطيع متاحة."
+        }
+      }
+    },
+    {
+      "intent": "milk_production",
+      "group": "milk_production",
+      "group_label": {
+        "en": "Milk Production",
+        "fr": "Production de lait",
+        "ar": "إنتاج الحليب"
+      },
+      "action_id": "calc_milk_production",
+      "required_params": [],
+      "examples": [
+        "calculate total milk production this month",
+        "how many litres did we produce this week",
+        "show milk yield per cow today",
+        "calculate monthly milk production",
+        "what is the total milk delivered",
+        "calcule la production totale de lait ce mois",
+        "combien de litres avons-nous produits cette semaine",
+        "montre le rendement laitier par vache aujourd'hui",
+        "calcule la production mensuelle de lait",
+        "quel est le total de lait livré",
+        "احسب إجمالي إنتاج الحليب هذا الشهر",
+        "كم لترًا أنتجنا هذا الأسبوع",
+        "اعرض إنتاج الحليب لكل بقرة اليوم",
+        "احسب الإنتاج الشهري من الحليب",
+        "ما هو إجمالي الحليب المسلّم"
+      ],
+      "templates": {
+        "ok": {
+          "en": "Milk production ({days} days, {start} → {end}):\n• Total: {total} L\n• Delivered: {delivered} L\n• Calves: {calves} L\n• Self-consumed: {self} L\n• Average per lactating cow: {per_cow} L/day\n• Lactating cows (last record): {lactating}",
+          "fr": "Production de lait ({days} jours, {start} → {end}) :\n• Total : {total} L\n• Livré : {delivered} L\n• Veaux : {calves} L\n• Autoconsommation : {self} L\n• Moyenne par vache en lactation : {per_cow} L/j\n• Vaches en lactation (dernier relevé) : {lactating}",
+          "ar": "إنتاج الحليب ({days} يومًا، {start} → {end}):\n• الإجمالي: {total} ل\n• المسلّم: {delivered} ل\n• العجول: {calves} ل\n• الاستهلاك الذاتي: {self} ل\n• المتوسط لكل بقرة حلوب: {per_cow} ل/يوم\n• الأبقار الحلوب (آخر سجل): {lactating}"
+        },
+        "no_data": {
+          "en": "No milk records are available for this period.",
+          "fr": "Aucun relevé de lait n’est disponible pour cette période.",
+          "ar": "لا توجد سجلات حليب متاحة لهذه الفترة."
+        }
+      }
+    },
+    {
+      "intent": "app_developer",
+      "group": "app_developer",
+      "group_label": {
+        "en": "Developer & App Info",
+        "fr": "Développeur et application",
+        "ar": "المطور ومعلومات التطبيق"
+      },
+      "action_id": "get_app_developer",
+      "required_params": [],
+      "examples": [
+        "who programmed this app",
+        "who created this app",
+        "who developed this application",
+        "who is the developer of this app",
+        "who built this software",
+        "who is the author of this software",
+        "developer info",
+        "qui a programmé cette application",
+        "qui a développé cette application",
+        "qui a créé ce logiciel",
+        "qui est le développeur",
+        "من برمج هذا التطبيق",
+        "من طور هذا البرنامج",
+        "من أنشأ هذا التطبيق",
+        "من هو المطور",
+        "معلومات المطور"
+      ],
+      "templates": {
+        "ok": {
+          "en": "This application ({app_name}) was programmed by {developer} ({year}).",
+          "fr": "Cette application ({app_name}) a été programmée par {developer} ({year}).",
+          "ar": "تم تطوير هذا التطبيق ({app_name}) بواسطة {developer} ({year})."
+        }
+      }
+    },
+    {
+      "intent": "compare_periods",
+      "group": "compare_periods",
+      "group_label": {
+        "en": "Period Comparison",
+        "fr": "Comparaison de périodes",
+        "ar": "مقارنة الفترات"
+      },
+      "action_id": "compare_periods",
+      "required_params": [],
+      "examples": [
+        "تقييم اليوم مقارنة بالبارحة",
+        "مقارنة اليوم بليوم السابق",
+        "مقارنة اليوم بالأمس",
+        "مقارنة هذا الشهر بالشهر الماضي",
+        "مقارنة نوفمبر بأكتوبر",
+        "مقارنة اليوم بتاريخ 2026-11-20",
+        "compare today with yesterday",
+        "compare this month with last month",
+        "compare november to october",
+        "comparer aujourd hui a hier",
+        "comparer ce mois ci au mois dernier",
+        "comparer novembre a octobre"
+      ]
+    }
+  ]
+}

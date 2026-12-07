@@ -1,0 +1,50 @@
+{
+  "language": "english",
+  "category": "algeria_dairy_system",
+  "cards": [
+    {
+      "card_id": "dz_onil_subsidies",
+      "topic_id": "onil_madr_milk_primes",
+      "category": "algeria_dairy_system",
+      "title": "ONIL / MADR Tripartite Framework (~50 DA/L & Production Bonus)",
+      "keywords": ["onil", "madr", "milk bonus", "subsidy", "collector"],
+      "scientific_principle": "Under MADR/ONIL tripartite conventions, farmers receive a ~36 DA/L base dairy price plus a 12–14 DA/L state production incentive (~50 DA/L total reference), while collectors earn 5 DA/L.",
+      "practical_advice": "Keep sanitary cards, barn approvals, and delivery slips up to date for timely quarterly bonus payouts.",
+      "algeria_context": "Consumer pasteurized milk stays capped at 25 DA/L, making full collection of the 14 DA/L raw milk incentive vital to farm cashflow.",
+      "source_reference": "ONIL / MADR Algeria"
+    },
+    {
+      "card_id": "dz_breed_selection",
+      "topic_id": "algerian_dairy_breeds",
+      "category": "algeria_dairy_system",
+      "title": "Breed Fit in Algeria (Prim'Holstein, Montbéliarde, Fleckvieh, Brune de l'Atlas)",
+      "keywords": ["breeds", "prim holstein", "montbeliarde", "fleckvieh", "brune de l'atlas"],
+      "scientific_principle": "Matching genetics to forage availability and THI stress maximizes longevity: Prim'Holstein excels in intensive irrigated barns, Montbéliarde/Fleckvieh fit the High Plateaus, and Brune de l'Atlas provides peak heat hardiness.",
+      "practical_advice": "Set realistic ration milk targets based on actual breed mix and summer heat load.",
+      "algeria_context": "ITElv extension prioritizes resilient dual-purpose genetics outside fully cooled coastal facilities.",
+      "source_reference": "ITElv / INRAA / MADR"
+    },
+    {
+      "card_id": "dz_mandatory_vaccines",
+      "topic_id": "algeria_sanitary_prophylaxis",
+      "category": "algeria_dairy_system",
+      "title": "Mandatory Algeria Prophylaxis (FMD, Lumpy Skin Disease, Brucellosis)",
+      "keywords": ["vaccine", "fmd", "lumpy skin", "dnc", "brucellosis"],
+      "scientific_principle": "Official DSA/MADR veterinary campaigns mandate Foot-and-Mouth Disease (FMD), Lumpy Skin Disease (LSD/DNC), rabies, enterotoxemia vaccination, and brucellosis/TB testing.",
+      "practical_advice": "Schedule campaigns under Health, quarantine newly bought cattle for 21 days, and retain official veterinary certificates.",
+      "algeria_context": "Up-to-date vaccination and brucellosis screening are required for inter-wilaya movement and ONIL incentive eligibility.",
+      "source_reference": "MADR Veterinary Services / ITElv"
+    },
+    {
+      "card_id": "dz_water_biosecurity",
+      "topic_id": "herd_biosecurity_and_extension",
+      "category": "algeria_dairy_system",
+      "title": "ITElv Technical Support, Biosecurity & Silage Conservation",
+      "keywords": ["itelv", "biosecurity", "silage", "quarantine"],
+      "scientific_principle": "Footbaths, sick-cow isolation, dedicated NURSRIE calf housing, insect vector control, and airtight silage packing (> 700 kg/m³) cut mortality and veterinary spend.",
+      "practical_advice": "Seal bunker silos properly to prevent mold/listeria and leverage free ITElv ration and AI advisory.",
+      "algeria_context": "Combining digital stock tracking with ITElv technical outreach protects seasonal milk yields.",
+      "source_reference": "ITElv / FAO"
+    }
+  ]
+}

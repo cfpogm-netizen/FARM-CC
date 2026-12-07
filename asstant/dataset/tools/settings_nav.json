@@ -1,0 +1,62 @@
+{
+  "group": "settings_nav",
+  "intents": [
+    {
+      "intent_id": "printable_report",
+      "group": "settings_nav",
+      "type": "action",
+      "action_id": "generate_printable_report",
+      "nav_target": "#/reports",
+      "required_params": [],
+      "group_label": {
+        "en": "Printable Reports",
+        "fr": "Rapports imprimables",
+        "ar": "التقارير القابلة للطباعة"
+      }
+    },
+    {
+      "intent_id": "navigate_app",
+      "group": "settings_nav",
+      "type": "action",
+      "action_id": "navigate_app",
+      "nav_target": "",
+      "required_params": [],
+      "group_label": {
+        "en": "App Navigation",
+        "fr": "Navigation",
+        "ar": "التنقل في التطبيق"
+      }
+    },
+    {
+      "intent_id": "update_setting",
+      "group": "settings_nav",
+      "type": "action",
+      "action_id": "update_setting",
+      "nav_target": "#/settings",
+      "required_params": [
+        "setting_key",
+        "setting_value"
+      ],
+      "group_label": {
+        "en": "Settings Updates",
+        "fr": "Réglages",
+        "ar": "تعديل الإعدادات"
+      }
+    },
+    {
+      "intent_id": "cow_lookup",
+      "group": "settings_nav",
+      "type": "action",
+      "action_id": "lookup_cow",
+      "nav_target": "#/herd",
+      "required_params": [
+        "cow_id"
+      ],
+      "group_label": {
+        "en": "Cow Lookup",
+        "fr": "Fiche vache",
+        "ar": "البحث عن بقرة"
+      }
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "language": "english",
+  "group": "manual_guides",
+  "intents": {
+    "manual_overview": {
+      "card": {
+        "badge": "App Guide",
+        "title": "How Gestion de Troupeau Laitier Works",
+        "subtitle": "21 farm modules · Local SQLite (Data/troupeau.db)",
+        "summary": "An all-in-one offline dairy herd management system storing all data locally in Data/troupeau.db with French, Arabic (RTL), and English support.",
+        "steps": [
+          "Overview & Herd: Dashboard, Tasks, Alerts, Cows, Heifers, Calves, Headcount (Effectif), and Animal Profile.",
+          "Monitoring & Nutrition: Milk records, Growth (GMQ), Health & Milk Withdrawals, Advanced Reproduction, Pens, and INRA Ration Optimization.",
+          "Finance & Safety: Production Costs, Comparative PDF/Excel Reports, Action History (Undo), and automatic daily backups in Data/backups/."
+        ],
+        "nav_target": "#/dashboard",
+        "nav_label": "Open Dashboard"
+      }
+    },
+    "manual_calving_flow": {
+      "card": {
+        "badge": "User Manual",
+        "title": "Calving → Calf → Pen → Weighing Workflow",
+        "subtitle": "End-to-end newborn animal lifecycle",
+        "summary": "Recording a calving automatically creates the calf card (linked to its mother and last sire), assigns category C1, and tracks growth weighings.",
+        "steps": [
+          "1. Record the calving in Cows & Reproduction: the calf profile and birth weight are created automatically.",
+          "2. Open Pens & Categories: the calf is classified as C1 with a recommended pen.",
+          "3. Select the pen, choose the calf, and click Move Here (full/closed pens block unsafe moves).",
+          "4. Record weights in Growth or Animal Profile to track GMQ against category targets."
+        ],
+        "nav_target": "#/herd",
+        "nav_label": "Open Herd"
+      }
+    },
+    "manual_reproduction": {
+      "card": {
+        "badge": "User Manual",
+        "title": "How Reproduction & Alerts Work",
+        "subtitle": "AI rules · 28-day diagnosis check · KPIs",
+        "summary": "All heat, artificial insemination (AI), pregnancy check, calving, and abortion events are logged in one place with built-in veterinary checks.",
+        "steps": [
+          "Business checks validate heifer age/weight, enforce a 28-day minimum delay between AI and pregnancy check, and warn on calving without confirmed gestation.",
+          "Automatic alerts trigger for return-to-heat (18–24 days), pregnancy check window (30–35 days), 3+ failed AIs, upcoming calving, and dry-off.",
+          "KPIs (first-service conception rate, overall conception rate, AI/conception, calving interval) recalculate automatically."
+        ],
+        "nav_target": "#/repro",
+        "nav_label": "Open Reproduction"
+      }
+    },
+    "manual_ration_fodder": {
+      "card": {
+        "badge": "User Manual",
+        "title": "How Ration Optimization & Fodder Work",
+        "subtitle": "INRA energy/protein balance · Linear optimization",
+        "summary": "Computes group nutritional requirements (UFL, PDIN, PDIE, Ca, P, intake capacity UEL) and finds the lowest-cost balanced mix from available feeds in stock.",
+        "steps": [
+          "1. Set available feed quantities, dry matter %, and prices in Fodder Stock.",
+          "2. Define cow groups (weight, milk yield target, physiological state) in Rations.",
+          "3. Click Optimize to compute the least-cost ration meeting energy, protein, mineral, and intake constraints (pure-Python simplex fallback works even without SciPy)."
+        ],
+        "nav_target": "#/ration",
+        "nav_label": "Open Rations"
+      }
+    },
+    "manual_herd_effectif": {
+      "card": {
+        "badge": "User Manual",
+        "title": "How Headcount (Effectif) & Projections Work",
+        "subtitle": "Categories C1–C6 & COW · Zero assumed counts",
+        "summary": "Tracks explicit monthly counts per age category (C1–C6, COW) plus expected births day by day, aging cohorts without double counting.",
+        "steps": [
+          "1. Select a month (YYYY-MM) and enter counts for C1–C6 and COW (missing months carry forward the last known snapshot).",
+          "2. Add expected birth dates and explicit calf counts (calving predictions act only as suggestions).",
+          "3. Import/Export Excel or CSV templates in French or Arabic, or pre-fill directly from registered animals."
+        ],
+        "nav_target": "#/herd",
+        "nav_label": "Open Herd"
+      }
+    },
+    "manual_milk_production": {
+      "card": {
+        "badge": "User Manual",
+        "title": "How Milk Production & Payments Work",
+        "subtitle": "Herd deliveries · Individual cow milkings · Quality",
+        "summary": "Records both daily herd totals (delivered, calves, self-consumed) and individual cow milkings with fat, protein, and somatic cell counts.",
+        "steps": [
+          "1. Log daily herd totals or import individual cow milking records via CSV.",
+          "2. Track lactation curve, average per lactating cow, and center payment amounts.",
+          "3. Cows under active health withdrawal are flagged automatically to prevent mixing treated milk."
+        ],
+        "nav_target": "#/milk",
+        "nav_label": "Open Milk"
+      }
+    },
+    "manual_growth_weights": {
+      "card": {
+        "badge": "User Manual",
+        "title": "How Growth & GMQ Tracking Works",
+        "subtitle": "Average daily gain · Category targets",
+        "summary": "Calculates Average Daily Gain (GMQ) across weight measurements per age band (C1–C6) and flags animals falling behind target weight.",
+        "steps": [
+          "Record animal weights on any date (same-day entries update rather than duplicate).",
+          "At least two weighings compute GMQ automatically per animal and category.",
+          "Configure category GMQ targets to trigger automatic low-growth alerts."
+        ],
+        "nav_target": "#/herd",
+        "nav_label": "Open Herd"
+      }
+    },
+    "manual_health_withdrawals": {
+      "card": {
+        "badge": "User Manual",
+        "title": "How Health Events & Milk Withdrawals Work",
+        "subtitle": "Treatments · Mastitis · Vet campaigns",
+        "summary": "Logs diseases, treatments, vet visits, mastitis, vaccinations, and somatic cell counts while tracking milk withdrawal expiration dates.",
+        "steps": [
+          "Open Health or an animal's card to add a treatment with a milk withdrawal end date.",
+          "Active withdrawals appear on Today's Urgent Alerts and Dashboard.",
+          "Plan herd-wide vaccination or parasite campaigns in the Campaigns section."
+        ],
+        "nav_target": "#/health",
+        "nav_label": "Open Health"
+      }
+    },
+    "manual_costs_reports": {
+      "card": {
+        "badge": "User Manual",
+        "title": "How Production Costs & Reports Work",
+        "subtitle": "Cost per litre · Margin · PDF & Excel exports",
+        "summary": "Combines ration feed costs, manual expenses, and milk revenues to compute cost/litre, gross margin, and 8-section comparative PDF/Excel reports.",
+        "steps": [
+          "Ensure Milk Selling Price (DA/L) is configured in Settings.",
+          "Open Reports to build Monthly, Semi-annual, or Annual comparative summaries side by side with the previous period.",
+          "Export clean Arabic/French PDFs or multi-sheet Excel workbooks anytime."
+        ],
+        "nav_target": "#/reports",
+        "nav_label": "Open Reports"
+      }
+    },
+    "manual_backups_undo": {
+      "card": {
+        "badge": "User Manual",
+        "title": "How Backups, Undo & Data Safety Work",
+        "subtitle": "Data/troupeau.db · Data/backups/ · Audit Undo",
+        "summary": "Your database lives in Data/troupeau.db alongside the app. Daily snapshots go to Data/backups/, an optional second folder can mirror backups, and every edit can be undone.",
+        "steps": [
+          "Click the Backup button in the top bar anytime for an immediate snapshot in Data/backups/.",
+          "Configure a secondary copy folder (e.g., USB drive) in Settings.",
+          "Use Undo Last Modification in the top bar or History page to revert recent database edits."
+        ],
+        "nav_target": "#/settings",
+        "nav_label": "Open Settings"
+      }
+    }
+  },
+  "group_labels": {
+    "manual_overview": "How Gestion de Troupeau Laitier Works",
+    "manual_calving_flow": "Calving → Calf → Pen → Weighing Workflow",
+    "manual_reproduction": "How Reproduction & Alerts Work",
+    "manual_ration_fodder": "How Ration Optimization & Fodder Work",
+    "manual_herd_effectif": "How Headcount (Effectif) & Projections Work",
+    "manual_milk_production": "How Milk Production & Payments Work",
+    "manual_growth_weights": "How Growth & GMQ Tracking Works",
+    "manual_health_withdrawals": "How Health Events & Milk Withdrawals Work",
+    "manual_costs_reports": "How Production Costs & Reports Work",
+    "manual_backups_undo": "How Backups, Undo & Data Safety Work"
+  }
+}

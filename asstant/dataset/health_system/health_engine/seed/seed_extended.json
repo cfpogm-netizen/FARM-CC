@@ -1,0 +1,472 @@
+{
+  "version": "2.0",
+  "note": "M2 extended KB: disease names harvested from health_sources/ (cattle ML project's 26 labels, animal_disease ruminant set, cleaned prediction set). Same clinical reference as seed_diseases.json. IDs follow the ingestion label-mapping in health_engine/ingestion.py.",
+  "diseases": [
+    {
+      "id": "cow_acetonaemia",
+      "species": "cow",
+      "name": "Acetonaemia (Ketosis)",
+      "definition": "Metabolic disease of early lactation (about 5-8 days in milk) from negative energy balance: high ketone bodies in blood and urine, depression and reduced feed intake.",
+      "symptoms": [
+        {"tag": "anorexia", "text": "markedly reduced feed intake"},
+        {"tag": "reduced_milk_yield", "text": "sharp drop in milk yield"},
+        {"tag": "acetone_smell", "text": "acetone/sweet smell on breath, milk or urine"},
+        {"tag": "lethargy", "text": "depression, slow to react"},
+        {"tag": "weakness", "text": "weakness, may develop ataxia"}
+      ],
+      "treatment_methods": "Vet-directed IV or oral hypoglycemia (glucose/dextrose), increase concentrate intake gradually; prevention: close-up ration with adequate energy and good management of the calving group.",
+      "notes": "Ketosis is an early-lactation epidemic problem: check the energy balance of the whole group, not only individual cows. Medium-high urgency; call a vet for the systemic form (ataxia, downer).",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_blackleg",
+      "species": "cow",
+      "name": "Blackleg (Clostridial Myositis)",
+      "definition": "Acute toxemia of calves and young cattle caused by Clostridium chauvoei: rapidly developing swelling of the muscle, high fever, depression and often sudden death.",
+      "symptoms": [
+        {"tag": "muscle_swelling", "text": "sudden swelling, hot and painful muscle (thigh, neck, back)"},
+        {"tag": "fever", "text": "high fever"},
+        {"tag": "depression", "text": "marked depression, reluctance to move"},
+        {"tag": "sudden_death", "text": "may be found dead without prior signs"}
+      ],
+      "treatment_methods": "Emergency: clostridial antitoxin and antibiotics per vet; isolation; vaccination of calves and young stock (multivalent clostridial) per program.",
+      "notes": "Mortality is very high once signs are established: speed matters. Check the vaccination status of young animals. High urgency.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_calf_diphtheria",
+      "species": "cow",
+      "name": "Calf Diphtheria",
+      "definition": "Inflammation of the mouth of calves with the formation of abscesses and necrotic patches on the tongue and mouth, often secondary to viral infections or poor hygiene.",
+      "symptoms": [
+        {"tag": "oral_ulcers", "text": "ulcers and grayish patches in the mouth, tongue or palate"},
+        {"tag": "drooling", "text": "salivation and fetid breath"},
+        {"tag": "anorexia", "text": "reduced feed intake, difficulty chewing"},
+        {"tag": "fever", "text": "low-grade fever"}
+      ],
+      "treatment_methods": "Keep the calf clean and dry, treat with antimicrobial per vet, separate from the group; improve the hygiene of the calf group.",
+      "notes": "Often follows viral respiratory infections in calves. Medium urgency: act early to prevent secondary abscesses.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_calf_pneumonia",
+      "species": "cow",
+      "name": "Calf Pneumonia",
+      "definition": "Inflammation of the lung of the calf, most often from bacterial pathogens after viral respiratory infections: high fever, nasal discharge, coughing and difficulty breathing.",
+      "symptoms": [
+        {"tag": "fever", "text": "high fever"},
+        {"tag": "nasal_discharge", "text": "mucopurulent nasal discharge"},
+        {"tag": "coughing", "text": "coughing, difficulty breathing"},
+        {"tag": "anorexia", "text": "reduced feed intake"},
+        {"tag": "lethargy", "text": "depression, hunched position"}
+      ],
+      "treatment_methods": "Isolate the affected calf, treat with antimicrobial per vet, keep it warm and dry; prevention: colostrum, clean dry housing, reduced density.",
+      "notes": "High mortality in young calves if untreated: call a vet promptly. High urgency.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_coccidiosis",
+      "species": "cow",
+      "name": "Coccidiosis (Calf)",
+      "definition": "Intestinal protozoal disease (Eimeria spp.) of calves: diarrhea, often with blood and mucus, poor gain and weakness, mainly in young or under stress.",
+      "symptoms": [
+        {"tag": "bloody_diarrhea", "text": "diarrhea with blood or mucus"},
+        {"tag": "anorexia", "text": "reduced feed intake"},
+        {"tag": "pale", "text": "pale, hunched, unthrifty calves"},
+        {"tag": "dehydration", "text": "decreased skin elasticity, sunken eyes"}
+      ],
+      "treatment_methods": "Anticoccidial per vet (label-compliant), hydration/electrolytes, clean dry bedding; preventive vaccination of the breeding herd.",
+      "notes": "Most common in weaned calves and in crowded groups. Medium urgency: treat the whole group early.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_cryptosporidiosis",
+      "species": "cow",
+      "name": "Cryptosporidiosis (Calf)",
+      "definition": "Intestinal protozoal disease of very young calves (Cryptosporidium parvum): watery diarrhea appearing around 3-10 days of age, often followed by failure to gain weight.",
+      "symptoms": [
+        {"tag": "watery_diarrhea", "text": "watery diarrhea, sometimes greasy"},
+        {"tag": "decreased_gain", "text": "poor gain, failure to thrive"},
+        {"tag": "lethargy", "text": "lethargy, weakness"}
+      ],
+      "treatment_methods": "Supportive: hydration/electrolytes, keep the calf warm; control by good hygiene, clean water, reduced density; no specific treatment.",
+      "notes": "Mainly a disease of the first 2-3 weeks of life. Medium urgency: act on the whole calf group early.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_displaced_abomasum",
+      "species": "cow",
+      "name": "Displaced Abomasum",
+      "definition": "Displacement of the abomasum to the left flank, most often in the 2nd-4th week of lactation: a sharp drop in milk, tympanic sounds on the left flank, reduced feed intake.",
+      "symptoms": [
+        {"tag": "reduced_milk_yield", "text": "sharp drop in milk yield"},
+        {"tag": "tympanic_sounds", "text": "hollow (ping) sounds on the left flank"},
+        {"tag": "anorexia", "text": "reduced feed intake"},
+        {"tag": "mild_diarrhea", "text": "soft stool, sometimes with a sweet smell"}
+      ],
+      "treatment_methods": "Vet-directed trocarization or surgery; prevention: adequate forage in the early postpartum period.",
+      "notes": "Typically 2-4 weeks postpartum. High urgency: milk losses are large. Call a vet.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_fatty_liver_syndrome",
+      "species": "cow",
+      "name": "Fatty Liver Syndrome (Hepatic Lipidosis)",
+      "definition": "Excess fat accumulation in the liver, most often in underfed dry cows or very fat animals at calving: anorexia, jaundice, weakness.",
+      "symptoms": [
+        {"tag": "anorexia", "text": "markedly reduced feed intake"},
+        {"tag": "jaundice", "text": "yellowish mucous membranes"},
+        {"tag": "weakness", "text": "weakness, lethargy"},
+        {"tag": "weight_loss", "text": "loss of body condition"}
+      ],
+      "treatment_methods": "Slow refeeding with good-quality forage, per vet supportive therapy (B12, etc.); prevention: balanced dry-cow ration, avoid overfeeding.",
+      "notes": "Often seen in underfed cows that have just calved. High urgency: call a vet; prognosis depends on how early it is caught.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_fog_fever",
+      "species": "cow",
+      "name": "Fog Fever (Pasture Pneumonia)",
+      "definition": "Acute pneumonia of grazing ruminants, most often from Histophilus somni: high fever, difficulty breathing, coughing, most often after a change to lush pasture.",
+      "symptoms": [
+        {"tag": "fever", "text": "high fever"},
+        {"tag": "dyspnea", "text": "difficulty breathing, open mouth"},
+        {"tag": "coughing", "text": "coughing, nasal discharge"},
+        {"tag": "anorexia", "text": "reduced feed intake"}
+      ],
+      "treatment_methods": "Early vet-directed antimicrobial (time matters); prevention: gradual introduction to lush pasture.",
+      "notes": "Mortality is high if untreated: act fast. High urgency. Most common in spring and after changes to lush pasture.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_foot_rot",
+      "species": "cow",
+      "name": "Foot Rot (Bovine Interdigital Necrobacrosis)",
+      "definition": "Bacterial interdigital infection of the foot (Fusobacterium necrophorum), favored by wet feet: fetor, interdigital swelling, lameness.",
+      "symptoms": [
+        {"tag": "lameness", "text": "lameness, dragging of one foot"},
+        {"tag": "foul_smell", "text": "fetid odor from the interdigital space"},
+        {"tag": "interdigital_swelling", "text": "swollen, painful interdigital space"},
+        {"tag": "skin_breaks", "text": "skin breaks and ulcers between the toes"}
+      ],
+      "treatment_methods": "Foot bath (copper sulfate or equivalent), trim and treat the foot, dry and clean housing; per vet if chronic.",
+      "notes": "Wet feet + tight flocks are the cause: correct the housing first. Medium urgency.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_gut_worms",
+      "species": "cow",
+      "name": "Gut Worms (Gastrointestinal Nematodes)",
+      "definition": "Roundworm infection (Ostertagia, Cooperia, Haemonchus…): diarrhea, anemia, edema under the jaw, poor body condition, especially in young stock.",
+      "symptoms": [
+        {"tag": "diarrhea", "text": "chronic diarrhea"},
+        {"tag": "anemia", "text": "pale mucous membranes"},
+        {"tag": "submandibular_edema", "text": "edema under the jaw (baggy jaw)"},
+        {"tag": "weight_loss", "text": "poor condition, reduced gain"}
+      ],
+      "treatment_methods": "Vet-directed anthelmintic (rotate classes to avoid resistance), manure management, rotation of pastures.",
+      "notes": "Common in young stock and in tight groups. Medium urgency: act on the group, not only the animal.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_infectious_bovine_rhinotracheitis",
+      "species": "cow",
+      "name": "Infectious Bovine Rhinotracheitis (IBR)",
+      "definition": "Viral respiratory disease of cattle (Bovine Herpesvirus 1): conjunctivitis, nasal discharge, fever, and abortion in pregnant cows.",
+      "symptoms": [
+        {"tag": "conjunctivitis", "text": "watery eyes, conjunctivitis"},
+        {"tag": "nasal_discharge", "text": "nasal discharge"},
+        {"tag": "fever", "text": "fever"},
+        {"tag": "abortions", "text": "abortion in pregnant cows"}
+      ],
+      "treatment_methods": "No specific treatment: supportive care, isolation of affected animals, vaccination program per vet; abort a whole group at risk.",
+      "notes": "Highly contagious; affects both the respiratory tract and reproduction. High urgency: isolate and call a vet.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_listeriosis",
+      "species": "cow",
+      "name": "Listeriosis",
+      "definition": "Bacterial disease caused by Listeria monocytogenes: neuro signs (head tilt, salivation, incoordination), abortion in pregnant cows.",
+      "symptoms": [
+        {"tag": "head_tilt", "text": "head tilt, circling"},
+        {"tag": "salivation", "text": "excessive salivation"},
+        {"tag": "incoordination", "text": "incoordination, stumbling"},
+        {"tag": "abortions", "text": "abortion in late pregnancy"}
+      ],
+      "treatment_methods": "Vet-directed prolonged antimicrobial (poor prognosis once neuro signs are established); prevention: remove spoiled feed, good hygiene of silage.",
+      "notes": "Zoonotic: wear gloves when handling affected animals. High urgency: call a vet; abort the whole silage at risk.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_liver_fluke",
+      "species": "cow",
+      "name": "Liver Fluke (Fasciola hepatica)",
+      "definition": "Fluke infection of the liver, acquired on wet pasture: anemia, edema under the jaw, weight loss, and sometimes sudden death in the acute form.",
+      "symptoms": [
+        {"tag": "anemia", "text": "pale mucous membranes"},
+        {"tag": "submandibular_edema", "text": "edema under the jaw"},
+        {"tag": "weight_loss", "text": "poor condition, reduced gain"},
+        {"tag": "sudden_death", "text": "acute: sudden death"}
+      ],
+      "treatment_methods": "Vet-directed antiparasitic (triclabendazole or equivalent), manage wet pastures and water sources.",
+      "notes": "Endemic on wet pastures: treat the whole group, not only symptomatic animals. Medium urgency.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_necrotic_enteritis",
+      "species": "cow",
+      "name": "Necrotic Enteritis (Calves)",
+      "definition": "Clostridial intestinal disease of young cattle (Clostridium perfringens type C): sudden death, necrosis of the intestinal wall, mainly after weaning or a change in feed.",
+      "symptoms": [
+        {"tag": "diarrhea", "text": "sudden bloody diarrhea"},
+        {"tag": "depression", "text": "marked depression"},
+        {"tag": "sudden_death", "text": "peracute: found dead"}
+      ],
+      "treatment_methods": "Emergency antitoxin and antibiotic per vet; prevention: vaccination of young stock, slow feed transition.",
+      "notes": "Mortality is very high once signs are established: speed matters. High urgency. Check the vaccination status of the group.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_peri_weaning_diarrhoea",
+      "species": "cow",
+      "name": "Peri-Weaning Diarrhea",
+      "definition": "Diarrhea around weaning in calves, from stress + intestinal infection (rotavirus, coronavirus, E. coli): watery or bloody stool, dehydration.",
+      "symptoms": [
+        {"tag": "diarrhea", "text": "watery to bloody diarrhea"},
+        {"tag": "dehydration", "text": "decreased skin elasticity"},
+        {"tag": "lethargy", "text": "lethargy, hunched calves"},
+        {"tag": "anorexia", "text": "reduced feed intake"}
+      ],
+      "treatment_methods": "Hydration/electrolytes, isolate the affected calves, per vet antimicrobial; prevention: good colostrum, gradual weaning, clean environment.",
+      "notes": "The most important period of the calf: act on the whole weaning group. Medium-high urgency.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_ragwort_poisoning",
+      "species": "cow",
+      "name": "Ragwort Poisoning (Hepatic Photosensitization)",
+      "definition": "Intoxication by ragwort (Senecio spp.), which accumulates hepatotoxic alkaloids: jaundice, photosensitization of thin skin, then liver damage.",
+      "symptoms": [
+        {"tag": "jaundice", "text": "yellowish mucous membranes"},
+        {"tag": "skin_photosensitization", "text": "skin swelling and peeling on the thin, unpigmented parts"},
+        {"tag": "anorexia", "text": "reduced feed intake"},
+        {"tag": "weakness", "text": "weakness"}
+      ],
+      "treatment_methods": "Remove the plant from the pasture, vet-directed supportive care; prevention: control ragwort in pastures.",
+      "notes": "Latent period of weeks: the pasture may look fine. High urgency: isolate affected animals and check the group.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_rift_valley_fever",
+      "species": "cow",
+      "name": "Rift Valley Fever",
+      "definition": "Acute viral disease of ruminants (Rift Valley fever virus, mosquito-borne): fever, abortion in late pregnancy, hemorrhages, high mortality in young stock.",
+      "symptoms": [
+        {"tag": "fever", "text": "high fever"},
+        {"tag": "abortions", "text": "abortion in late pregnancy"},
+        {"tag": "ocular_signs", "text": "conjunctivitis, swelling around the eyes"},
+        {"tag": "hemorrhage", "text": "hemorrhages, blood in the urine"},
+        {"tag": "high_mortality", "text": "high mortality in calves and young stock"}
+      ],
+      "treatment_methods": "No specific treatment: supportive care, isolation of affected animals, vector control; vaccination of the rest of the herd per the official program.",
+      "notes": "Reportable disease: notify the veterinary authorities. Zoonotic: the abortion material is highly dangerous to humans — gloves, no handling without protection. Critical urgency.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "cow_rumen_acidosis",
+      "species": "cow",
+      "name": "Rumen Acidosis (SARA)",
+      "definition": "Acidosis of the rumen from excess grain or a rapid increase in concentrate: diarrhea sometimes with blood and mucus, anorexia, depression, laminitis.",
+      "symptoms": [
+        {"tag": "diarrhea", "text": "diarrhea, sometimes with blood and mucus"},
+        {"tag": "anorexia", "text": "reduced feed intake"},
+        {"tag": "depression", "text": "depression"},
+        {"tag": "lameness", "text": "laminitis, reluctance to move"},
+        {"tag": "reduced_milk_yield", "text": "drop in milk yield"}
+      ],
+      "treatment_methods": "Rebalance the ration (reduce grain, add effective forage), per vet correct the rumen pH; prevention: a concentrate/feed ratio < 0.55 kg/L.",
+      "notes": "Epidemic problem: check the whole group, not only the symptomatic animals. High urgency.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_schmallenberg_virus",
+      "species": "cow",
+      "name": "Schmallenberg Virus",
+      "definition": "Tick-borne viral disease (orivirus): fever, diarrhea, drop in milk, and abortions in late pregnancy; mainly in the calf group.",
+      "symptoms": [
+        {"tag": "fever", "text": "high fever"},
+        {"tag": "diarrhea", "text": "diarrhea, sometimes bloody"},
+        {"tag": "reduced_milk_yield", "text": "drop in milk yield"},
+        {"tag": "abortions", "text": "abortion, or weak calves with neurological signs"}
+      ],
+      "treatment_methods": "Supportive care: fluids, good hygiene; vector control; vaccination where available.",
+      "notes": "Ticks are the vector: control ticks on the farm. Reportable in some jurisdictions: notify the veterinary authorities. High urgency.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_traumatic_reticulitis",
+      "species": "cow",
+      "name": "Traumatic Reticulitis (Foreign Body)",
+      "definition": "Foreign body (wire, nail, wire…) has pierced the reticulum, sometimes the heart: vague pain, arching of the back, low-grade fever, anorexia, poor milk.",
+      "symptoms": [
+        {"tag": "arching_back", "text": "arching of the back, reluctance to move"},
+        {"tag": "low_grade_fever", "text": "low-grade persistent fever"},
+        {"tag": "anorexia", "text": "reduced feed intake"},
+        {"tag": "reduced_milk_yield", "text": "gradual drop in milk"}
+      ],
+      "treatment_methods": "Magnet retrieval or surgical removal of the reticular foreign body per vet; prevention: magnet in the feeder, good fencing.",
+      "notes": "A subtle, progressive disease that is often missed. High urgency: call a vet if the signs persist.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_trypanosomosis",
+      "species": "cow",
+      "name": "Trypanosomosis",
+      "definition": "Protozoal disease (Trypanosoma spp., tsetse or tabanid flies): fever, anemia, edema, weakness, and death in advanced stages.",
+      "symptoms": [
+        {"tag": "fever", "text": "intermittent fever"},
+        {"tag": "anemia", "text": "pale mucous membranes"},
+        {"tag": "edema", "text": "edema of the face, under the jaw, and of the limbs"},
+        {"tag": "weakness", "text": "weakness, progressive emaciation"}
+      ],
+      "treatment_methods": "Vet-directed trypanocides; vector control (in tsetse zones, animal protection); preventive vaccination where available.",
+      "notes": "A major constraint in tsetse zones: act on the whole group. High urgency in endemic areas.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_wooden_tongue",
+      "species": "cow",
+      "name": "Wooden Tongue (Actinobacillosis)",
+      "definition": "Bacterial disease (Actinobacillus lignieres): nodules in the tongue and jaw, stiffness, difficulty chewing, and weight loss.",
+      "symptoms": [
+        {"tag": "tongue_nodules", "text": "nodules in the tongue and jaw"},
+        {"tag": "difficulty_chewing", "text": "difficulty chewing, dropping food"},
+        {"tag": "drooling", "text": "salivation"},
+        {"tag": "weight_loss", "text": "gradual loss of weight"}
+      ],
+      "treatment_methods": "Long-acting vet-directed antimicrobial; cull chronic cases; good hygiene of the group.",
+      "notes": "A progressive disease: act early, cull the chronic ones. Medium urgency.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_anthrax",
+      "species": "cow",
+      "name": "Anthrax",
+      "definition": "Acute bacterial disease caused by Bacillus anthracis: peracute death, widespread hemorrhages, a stiff cadaver, and edema of the lymph nodes. Never open the cadaver.",
+      "symptoms": [
+        {"tag": "sudden_death", "text": "peracute: found dead without prior signs"},
+        {"tag": "bloody_discharge", "text": "blood-tinged discharge from the nose and anus"},
+        {"tag": "cadaver_stiffness", "text": "stiff, swollen, putrefying cadaver"},
+        {"tag": "fever", "text": "in the subacute form: high fever"}
+      ],
+      "treatment_methods": "No treatment once signs are established: isolation, per the official program, burial or incineration of the cadavers, vaccination of the rest of the herd.",
+      "notes": "Reportable and zoonotic disease: Bacillus is very dangerous to humans. Do not open the cadaver, do not move the animals. Notify the veterinary authorities immediately.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "cow_pneumonia",
+      "species": "cow",
+      "name": "Bovine Pneumonia",
+      "definition": "Inflammation of the lung, most often from bacterial pathogens (Mannheimia, Mycoplasma, Pasteurella) after stress: high fever, nasal discharge, coughing, difficulty breathing.",
+      "symptoms": [
+        {"tag": "fever", "text": "high fever"},
+        {"tag": "nasal_discharge", "text": "mucopurulent nasal discharge"},
+        {"tag": "coughing", "text": "coughing"},
+        {"tag": "dyspnea", "text": "difficulty breathing"},
+        {"tag": "anorexia", "text": "reduced feed intake"}
+      ],
+      "treatment_methods": "Vet-directed antimicrobial, keep the animal warm and dry, reduce stress (transport, heat); prevention: good ventilation, reduced density.",
+      "notes": "High mortality if untreated: act fast. High urgency. Most common after transport, in mixed groups, and in the summer heat.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "sheep_anthrax",
+      "species": "sheep",
+      "name": "Anthrax (Sheep)",
+      "definition": "Acute bacterial disease caused by Bacillus anthracis: peracute death, widespread hemorrhages, a stiff cadaver. Never open the cadaver.",
+      "symptoms": [
+        {"tag": "sudden_death", "text": "peracute: found dead without prior signs"},
+        {"tag": "bloody_discharge", "text": "blood-tinged discharge from the nose and anus"},
+        {"tag": "cadaver_stiffness", "text": "stiff, swollen, putrefying cadaver"}
+      ],
+      "treatment_methods": "No treatment once signs are established: isolation, official burial or incineration of the cadavers, vaccination of the rest of the flock.",
+      "notes": "Reportable and zoonotic disease: Bacillus is very dangerous to humans. Do not open the cadaver. Notify the veterinary authorities immediately.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "sheep_blackleg",
+      "species": "sheep",
+      "name": "Blackleg (Sheep)",
+      "definition": "Acute clostridial myositis of sheep (Clostridium chauvoei): rapidly developing swelling of the muscle, high fever, depression, often sudden death.",
+      "symptoms": [
+        {"tag": "muscle_swelling", "text": "sudden swelling of the muscle"},
+        {"tag": "fever", "text": "high fever"},
+        {"tag": "depression", "text": "marked depression"},
+        {"tag": "sudden_death", "text": "may be found dead without prior signs"}
+      ],
+      "treatment_methods": "Emergency clostridial antitoxin and antibiotics per vet; vaccination of the flock (multivalent clostridial).",
+      "notes": "Mortality is very high once signs are established: speed matters. High urgency.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "sheep_foot_and_mouth",
+      "species": "sheep",
+      "name": "Foot-and-Mouth Disease (Sheep)",
+      "definition": "Highly contagious viral disease of sheep (Aphthovirus): fever, blisters on the mouth, tongue, teats and feet, lameness, reduced weight gain.",
+      "symptoms": [
+        {"tag": "fever", "text": "sudden high fever"},
+        {"tag": "vesicles_or_blisters", "text": "blisters in the mouth, on the tongue, on the teats and around the feet"},
+        {"tag": "lameness", "text": "sudden lameness"},
+        {"tag": "drooling", "text": "excessive salivation"}
+      ],
+      "treatment_methods": "No on-farm treatment allowed: immediate official reporting, strict quarantine, control program (culling, vaccination, movement bans).",
+      "notes": "Reportable disease: notify the veterinary authorities immediately. Highly contagious between ruminants. Critical urgency.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "sheep_lumpy_skin_disease",
+      "species": "sheep",
+      "name": "Lumpy Skin Disease (Sheep)",
+      "definition": "Contagious viral disease (lumpy skin disease virus, poxvirus family), spread by biting flies: high fever and painful skin nodules in sheep.",
+      "symptoms": [
+        {"tag": "fever", "text": "high and irregular fever"},
+        {"tag": "skin_nodules", "text": "painful lumps/nodules under the skin"},
+        {"tag": "respiratory_signs", "text": "cough, difficulty breathing in advanced cases"}
+      ],
+      "treatment_methods": "No specific antiviral treatment: supportive care, isolation of affected animals, vector control, vaccination of the rest of the flock per the official program.",
+      "notes": "Reportable disease: notify the veterinary authorities. Highly contagious. Critical urgency.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "sheep_pneumonia",
+      "species": "sheep",
+      "name": "Pneumonia (Sheep)",
+      "definition": "Inflammation of the lung of sheep, most often from bacterial pathogens after stress: high fever, nasal discharge, coughing, difficulty breathing.",
+      "symptoms": [
+        {"tag": "fever", "text": "high fever"},
+        {"tag": "nasal_discharge", "text": "mucopurulent nasal discharge"},
+        {"tag": "coughing", "text": "coughing"},
+        {"tag": "dyspnea", "text": "difficulty breathing"}
+      ],
+      "treatment_methods": "Vet-directed antimicrobial, keep the animal warm and dry, reduce stress; prevention: good ventilation, reduced density.",
+      "notes": "High mortality if untreated: act fast. High urgency.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "sheep_coccidiosis",
+      "species": "sheep",
+      "name": "Coccidiosis (Sheep & Goat)",
+      "definition": "Intestinal protozoal disease (Eimeria spp.) of lambs and young goats: watery or bloody diarrhea, poor gain, pallor, mainly in crowded groups.",
+      "symptoms": [
+        {"tag": "diarrhea", "text": "watery, sometimes bloody diarrhea"},
+        {"tag": "anorexia", "text": "reduced feed intake"},
+        {"tag": "pale", "text": "pale, hunched, unthrifty young stock"},
+        {"tag": "dehydration", "text": "sunken eyes, thickened skin"}
+      ],
+      "treatment_methods": "Anticoccidial per vet (label-compliant), hydration/electrolytes, clean dry bedding, reduce density; preventive vaccination of the breeding stock.",
+      "notes": "Most common in weaned lambs and crowded groups. Medium urgency: treat the whole group early.",
+      "urgency_level": "medium"
+    }
+  ]
+}

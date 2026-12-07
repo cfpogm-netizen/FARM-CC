@@ -1,0 +1,40 @@
+{
+  "language": "french",
+  "group": "feed_mix",
+  "intents": {
+    "feed_cost": {
+      "templates": {
+        "ok": "Coût estimé de l’alimentation pour {cow_count} vaches sur {days} jour(s) : {period_cost} DA au total ({daily_cost} DA/j, soit {per_cow_daily} DA/vache/j). Valeur actuelle du stock : {stock_value} DA.",
+        "no_feeds": "Aucun aliment avec un prix défini n’a été trouvé dans la base de données."
+      }
+    },
+    "best_feed_mix": {
+      "templates": {
+        "ok": "Ration optimale pour {group} (objectif {milk_target} L/vache/j) :\n{mix_lines}\n\nMatière sèche totale : {total_ms} kg/vache/j · Coût : {cost} DA/vache/j ({cost_per_litre} DA/L).\nNutriment limitant : {limiting}. {status_note}",
+        "infeasible": "Impossible de calculer une ration optimale pour {group}.\n{reason}\n{mix_lines}",
+        "no_group": "Aucun groupe de vaches n’est défini. Créez d’abord un groupe dans la page Rationnement.",
+        "group_not_found": "Le groupe « {group_id} » est introuvable. Groupes disponibles : {groups}."
+      }
+    },
+    "group_nutrition_needs": {
+      "templates": {
+        "ok": "Besoins nutritionnels de {group} ({weight} kg, {milk_target} L/j) :\n{needs_lines}\n\nCouverture par la ration actuelle :\n{coverage_lines}\nLait permis par la ration actuelle : {milk_limit} L/vache/j (limitant : {limiting}). {ration_note}",
+        "no_group": "Aucun groupe de vaches n’est défini. Créez d’abord un groupe dans la page Rationnement.",
+        "group_not_found": "Le groupe « {group_id} » est introuvable. Groupes disponibles : {groups}."
+      }
+    },
+    "feed_stock_forecast": {
+      "templates": {
+        "ok": "Prévision du stock d’aliments sur {horizon} jours ({start} → {end}) :\n{stock_lines}\n\nCoût d’achat estimé pour les pénuries : {buy_cost} DA · Aliments à risque : {deficit_count}.",
+        "all_ok": "Le stock d’aliments couvre les {horizon} prochains jours ({start} → {end}). Aucun aliment ne devrait s’épuiser. Coût estimé du stock : {buy_cost} DA.",
+        "no_data": "Aucune donnée de stock d’aliments n’est disponible. Ajoutez d’abord des aliments dans Stock fourrages."
+      }
+    }
+  },
+  "group_labels": {
+    "feed_cost": "Coût des aliments",
+    "best_feed_mix": "Ration optimale",
+    "group_nutrition_needs": "Besoins nutritionnels",
+    "feed_stock_forecast": "Prévision du stock"
+  }
+}

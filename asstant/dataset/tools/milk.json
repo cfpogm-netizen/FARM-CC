@@ -1,0 +1,44 @@
+{
+  "group": "milk",
+  "intents": [
+    {
+      "intent_id": "milk_chart",
+      "group": "milk",
+      "type": "action",
+      "action_id": "generate_milk_chart",
+      "nav_target": "#/milk",
+      "required_params": [],
+      "group_label": {
+        "en": "Milk Charts",
+        "fr": "Graphiques de lait",
+        "ar": "مخططات الحليب"
+      }
+    },
+    {
+      "intent_id": "milk_average",
+      "group": "milk",
+      "type": "action",
+      "action_id": "calc_milk_average",
+      "nav_target": "#/milk",
+      "required_params": [],
+      "group_label": {
+        "en": "Milk Averages",
+        "fr": "Moyennes de lait",
+        "ar": "متوسط الحليب"
+      }
+    },
+    {
+      "intent_id": "milk_production",
+      "group": "milk",
+      "type": "action",
+      "action_id": "calc_milk_production",
+      "nav_target": "#/milk",
+      "required_params": [],
+      "group_label": {
+        "en": "Milk Production",
+        "fr": "Production de lait",
+        "ar": "إنتاج الحليب"
+      }
+    }
+  ]
+}

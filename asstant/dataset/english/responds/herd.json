@@ -1,0 +1,50 @@
+{
+  "language": "english",
+  "group": "herd",
+  "intents": {
+    "urgent_alerts": {
+      "templates": {
+        "ok": "Urgent attention ({today}):\n• Calving alerts: {calving_count} | Dry-off: {dry_count} | AI/DG: {repro_count}\n• Active milk withdrawals: {withdrawals_count}\n• Overdue/due care tasks: {tasks_count}",
+        "clear": "Everything is up to date today ({today}): no urgent herd alerts, withdrawals, or due tasks."
+      }
+    },
+    "repro_kpis": {
+      "templates": {
+        "ok": "Reproduction KPIs ({period}):\n• First-service conception rate: {first_rate}%\n• Overall conception rate: {overall_rate}%\n• AI per conception: {ai_per_conception}\n• Herd pregnancy rate: {pregnancy_rate}%\n• Calvings recorded: {calvings}\n• Average calving interval: {calving_interval} days\n• Calving to first AI: {first_ai_delay} days",
+        "no_data": "No reproduction events are recorded for this period."
+      }
+    },
+    "growth_performance": {
+      "templates": {
+        "ok": "Growth performance:\n{growth_lines}\n\n{below_count} animal(s) below target.",
+        "no_data": "No weighing records with at least two measurements are available."
+      }
+    },
+    "herd_summary": {
+      "templates": {
+        "ok": "Herd summary ({date}):\n• Cows: {cows}\n• Heifers: {heifers}\n• Calves: {calves} ({female} female, {male} male)\n• Pregnant: {pregnant}\n• Dry: {dry}\n• Calving alerts: {calving_alerts}\n• Average days since calving: {avg_days}",
+        "no_data": "No herd data is available."
+      }
+    },
+    "list_herd_table": {
+      "templates": {
+        "ok": "Cows table ready ({cows_count}).",
+        "no_data": "No cows registered."
+      }
+    },
+    "list_events": {
+      "templates": {
+        "ok": "Found {events_count} event(s).",
+        "no_data": "No logged events."
+      }
+    }
+  },
+  "group_labels": {
+    "urgent_alerts": "Urgent Alerts",
+    "repro_kpis": "Reproduction KPIs",
+    "growth_performance": "Growth Performance",
+    "herd_summary": "Herd Summary",
+    "list_herd_table": "Cows Table",
+    "list_events": "Events Log"
+  }
+}

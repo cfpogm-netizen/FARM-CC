@@ -1,0 +1,10 @@
+{
+  "name": "Remix Remix Remix Animals farm",
+  "description": "Application de gestion agricole multi-espèces et cultures : animaux (vaches, volailles, ovins, camelins, poissons), enclos et bassins, cultures, entrepôt, finances et rapports (FR / AR RTL).",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

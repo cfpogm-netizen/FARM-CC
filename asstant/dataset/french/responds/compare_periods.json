@@ -1,0 +1,15 @@
+{
+  "language": "french",
+  "group": "compare_periods",
+  "intents": {
+    "compare_periods": {
+      "templates": {
+        "ok": "Comparaison {a_start} → {a_end} vs {b_start} → {b_end} : lait {m_a} vs {m_b} L, événements {e_a} vs {e_b}.",
+        "unparseable": "Je n'ai pas pu identifier les deux périodes. Essayez : « comparer aujourd'hui à hier » ou « ce mois-ci vs le mois dernier »."
+      }
+    }
+  },
+  "group_labels": {
+    "compare_periods": "Comparaison de périodes"
+  }
+}

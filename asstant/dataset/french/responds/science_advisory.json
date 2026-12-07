@@ -1,0 +1,22 @@
+{
+  "language": "french",
+  "group": "science_advisory",
+  "intents": {
+    "evaluate_farm_operations": {
+      "templates": {
+        "ok": "Audit scientifique ({date}) — Score {health_score}/100 : {headline}",
+        "no_data": "Aucune donnée de troupeau disponible pour l'audit. Ajoutez des vaches, des relevés de lait ou des rations pour lancer l'évaluation."
+      }
+    },
+    "science_advisory": {
+      "templates": {
+        "ok": "{title}\n• Principe scientifique : {scientific_principle}\n• Conduite pratique : {practical_advice}\n• Contexte Algérie : {algeria_context}\nSource : {source_reference}",
+        "no_match": "Je n'ai pas trouvé de fiche scientifique exacte pour cette question. Précisez votre sujet (ration INRA, acidose SARA, cellules somatiques, tarissement -60 j, stress thermique THI ou primes ONIL)."
+      }
+    }
+  },
+  "group_labels": {
+    "evaluate_farm_operations": "Audit scientifique de la ferme",
+    "science_advisory": "Conseil scientifique et élevage"
+  }
+}

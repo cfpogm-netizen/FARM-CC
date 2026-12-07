@@ -1,0 +1,50 @@
+{
+  "language": "arabic",
+  "group": "herd",
+  "intents": {
+    "urgent_alerts": {
+      "templates": {
+        "ok": "الإجراءات العاجلة ({today}):\n• ولادات قريبة: {calving_count} | للتجفيف: {dry_count} | تلقيح/تشخيص: {repro_count}\n• حليب قيد الانتظار: {withdrawals_count}\n• مهام متابعة مستحقة: {tasks_count}",
+        "clear": "كل شيء محدّث اليوم ({today}): لا توجد تنبيهات عاجلة ولا حليب قيد الانتظار ولا مهام مستحقة."
+      }
+    },
+    "repro_kpis": {
+      "templates": {
+        "ok": "مؤشرات التكاثر ({period}):\n• معدل الإخصاب في أول تلقيح: {first_rate}%\n• معدل الإخصاب الإجمالي: {overall_rate}%\n• عدد التلقيحات لكل إخصاب: {ai_per_conception}\n• معدل الحمل في القطيع: {pregnancy_rate}%\n• الولادات المسجلة: {calvings}\n• متوسط الفترة بين الولادات: {calving_interval} يومًا\n• من الولادة إلى أول تلقيح: {first_ai_delay} يومًا",
+        "no_data": "لا توجد أحداث تكاثر مسجلة لهذه الفترة."
+      }
+    },
+    "growth_performance": {
+      "templates": {
+        "ok": "أداء النمو:\n{growth_lines}\n\n{below_count} حيوانًا تحت الهدف.",
+        "no_data": "لا توجد سجلات وزن تتضمن قياسين على الأقل."
+      }
+    },
+    "herd_summary": {
+      "templates": {
+        "ok": "ملخص القطيع ({date}):\n• الأبقار: {cows}\n• العجلات: {heifers}\n• العجول: {calves} ({female} أنثى، {male} ذكر)\n• الحوامل: {pregnant}\n• الجافة: {dry}\n• تنبيهات الولادة: {calving_alerts}\n• متوسط الأيام منذ الولادة: {avg_days}",
+        "no_data": "لا توجد بيانات قطيع متاحة."
+      }
+    },
+    "list_herd_table": {
+      "templates": {
+        "ok": "جدول الأبقار جاهز ({cows_count}).",
+        "no_data": "لا توجد أبقار مسجلة."
+      }
+    },
+    "list_events": {
+      "templates": {
+        "ok": "تم العثور على {events_count} حدثًا.",
+        "no_data": "لا توجد أحداث مسجلة."
+      }
+    }
+  },
+  "group_labels": {
+    "urgent_alerts": "التنبيهات العاجلة",
+    "repro_kpis": "مؤشرات التكاثر",
+    "growth_performance": "أداء النمو",
+    "herd_summary": "ملخص القطيع",
+    "list_herd_table": "جدول الأبقار",
+    "list_events": "سجل الأحداث"
+  }
+}

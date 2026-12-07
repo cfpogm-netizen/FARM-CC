@@ -1,0 +1,216 @@
+{
+ "dashboard": [
+  "_dateFrom",
+  "_dateTo",
+  "_scope",
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "herd": [
+  "bind",
+  "bindPlan",
+  "cols",
+  "filters",
+  "load",
+  "planSections",
+  "table",
+  "title",
+  "view"
+ ],
+ "effectif": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "animal": [
+  "bind",
+  "eventsBlock",
+  "load",
+  "milkBlock",
+  "offspring",
+  "sheet",
+  "tasks",
+  "timeline",
+  "title",
+  "view",
+  "weightBlock"
+ ],
+ "repro": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "health": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "alerts": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "milk": [
+  "bind",
+  "load",
+  "title",
+  "unmount",
+  "view"
+ ],
+ "growth": [
+  "load",
+  "title",
+  "view"
+ ],
+ "costs": [
+  "_scope",
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "tasks": [
+  "bind",
+  "load",
+  "table",
+  "title",
+  "view"
+ ],
+ "finance": [
+  "_dateFrom",
+  "_dateTo",
+  "_scope",
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "audit": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "settings": [
+  "_animalsCatalogView",
+  "_connectivityView",
+  "_connectivityViewSimple",
+  "_cropsCatalogView",
+  "_defaultDevDraft",
+  "_devDraft",
+  "_devFocusField",
+  "_devLangFilter",
+  "_devSelectedId",
+  "_devTestQuery",
+  "_devTestRes",
+  "_developerView",
+  "_farmView",
+  "_phaseRulesView",
+  "_printView",
+  "_shapesGuideView",
+  "_tab",
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "ration": [
+  "_liveReport",
+  "_proposal",
+  "_showAll",
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "pens": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "fodder": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "genealogy": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "reports": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "tools": [
+  "load",
+  "title",
+  "view"
+ ],
+ "about": [
+  "load",
+  "title",
+  "view"
+ ],
+ "data": [
+  "bind",
+  "label",
+  "load",
+  "title",
+  "view"
+ ],
+ "developer": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "species": [
+  "_cowAddedPhases",
+  "_cowDeletedKeys",
+  "_cowDrafts",
+  "_cowPhaseKeys",
+  "_customTypesDraft",
+  "_lastCode",
+  "_renderSpeciesSettings",
+  "_settingsTab",
+  "_stagesDraft",
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "crop": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "warehouse": [
+  "_cat",
+  "_lowOnly",
+  "_search",
+  "_sec",
+  "bind",
+  "load",
+  "title",
+  "view"
+ ],
+ "personnel": [
+  "bind",
+  "load",
+  "title",
+  "view"
+ ]
+}

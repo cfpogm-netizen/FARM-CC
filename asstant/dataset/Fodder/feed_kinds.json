@@ -1,0 +1,66 @@
+{
+  "dataset": "feed_kinds",
+  "version": "1.0",
+  "categories": [
+    {
+      "kind": "green_forages",
+      "name": "Fresh / Green Forages",
+      "name_fr": "Fourrages verts",
+      "name_ar": "الأعلاف الخضراء الطازجة",
+      "dm_range_pct": "15-25",
+      "examples": ["Fresh alfalfa", "Berseem clover", "Green barley/oats", "Ryegrass", "Forage sorghum"],
+      "function": "High palatability, natural vitamins (beta-carotene, E), cheap seasonal feed.",
+      "caution": "Introduce gradually over 7-10 days; wilt lush alfalfa/clover briefly to prevent frothy bloat; never cut young sorghum < 50-60 cm (HCN risk)."
+    },
+    {
+      "kind": "conserved_moist_forages",
+      "name": "Silage & Wrapped Haylage",
+      "name_fr": "Ensilages & Enrubannage",
+      "name_ar": "السيلاج والأعلاف المغلفة",
+      "dm_range_pct": "28-50",
+      "examples": ["Corn silage", "Oat/Méteil silage", "Wrapped alfalfa haylage"],
+      "function": "Year-round succulent base ration preserving high energy and leaf protein regardless of weather.",
+      "caution": "Check temperature, smell, and pH; discard spoiled black/white mold layers; keep bunker face clean."
+    },
+    {
+      "kind": "dry_roughages",
+      "name": "Hay & Straw (Dry Forages)",
+      "name_fr": "Fourrages secs (Foin & Paille)",
+      "name_ar": "الأعلاف الجافة (الدريس والتبن)",
+      "dm_range_pct": "82-92",
+      "examples": ["Alfalfa hay", "Vetch-oat hay", "Oat hay", "Wheat/barley straw"],
+      "function": "Physical scratch factor (long fiber) that stimulates chewing, saliva production, and rumen health.",
+      "caution": "Keep dry under roof/tarps (< 18% moisture) to prevent heating and mold; straw is low energy/protein."
+    },
+    {
+      "kind": "energy_concentrates",
+      "name": "Energy Concentrates",
+      "name_fr": "Concentrés énergétiques",
+      "name_ar": "الأعلاف المركزة الطاقوية",
+      "dm_range_pct": "75-90",
+      "examples": ["Barley", "Corn/Maize", "Flaked maize", "Beet pulp", "Molasses"],
+      "function": "Dense UFL energy (0.95-1.25 UFL/kg DM) required to sustain high milk production and fast calf/lamb growth.",
+      "caution": "Cap total concentrates <= 50% of ration DM and split into 2-3 meals after forage."
+    },
+    {
+      "kind": "protein_concentrates_and_byproducts",
+      "name": "Protein Meals & Agro-Byproducts",
+      "name_fr": "Correcteurs azotés & Co-produits",
+      "name_ar": "المكملات البروتينية ومخلفات التصنيع الغذائي",
+      "dm_range_pct": "25-90",
+      "examples": ["Soybean meal", "Wheat bran", "Brewer's grains (Drêche)", "Dairy mixes VL 14/16/18/22%"],
+      "function": "Supply amino acids (PDIN/PDIE) needed by rumen microbes and mammary gland to convert forage energy into milk.",
+      "caution": "Wet brewer's grains spoil rapidly in heat—feed within 2-4 days or ensile airtight."
+    },
+    {
+      "kind": "minerals_buffers_additives",
+      "name": "Minerals, Buffers & Additives",
+      "name_fr": "Minéraux, Tampons & Additifs",
+      "name_ar": "المعادن والمنظمات والمضافات",
+      "dm_range_pct": "95-99",
+      "examples": ["CMV cows/calves", "Sodium bicarbonate", "Calcium carbonate", "Monocalcium phosphate", "Mycotoxin binder", "Salt blocks"],
+      "function": "Correct mineral imbalances, buffer rumen pH (150-200 g/day bicarbonate in peak lactation), and bind mycotoxins.",
+      "caution": "Respect exact per-head daily doses (g/head/day); never feed high-Ca/high-K dairy CMV to close-up dry cows."
+    }
+  ]
+}

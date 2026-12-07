@@ -1,0 +1,29 @@
+{
+  "language": "english",
+  "group": "daily_profit_report",
+  "intents": {
+    "cost_margin": {
+      "templates": {
+        "ok": "Cost & margin ({days} days):\n• Total cost: {total_cost} DA\n• Feed cost: {feed_cost} DA ({feed_share}%)\n• Cost per litre: {per_litre} DA/L\n• Cost per cow/day: {per_cow_day} DA\n• Revenue: {revenue} DA\n• Gross margin: {margin} DA",
+        "no_data": "No cost or milk data is available for this period."
+      }
+    },
+    "calculate_profit": {
+      "templates": {
+        "ok": "Profit ({timeframe_label}): revenue {revenue} DA − costs {total_cost} DA = {profit} DA net. Margin: {margin_pct}%.",
+        "no_data": "No revenue or cost data available for {timeframe_label}."
+      }
+    },
+    "daily_profit_report": {
+      "templates": {
+        "ok": "Financial report ({timeframe_label}): margin {status} — revenue {revenue} DA, costs {total_cost} DA, net profit {profit} DA ({margin_pct}%). {alerts_note}",
+        "no_data": "No financial data for {timeframe_label}: record milk sales and costs."
+      }
+    }
+  },
+  "group_labels": {
+    "cost_margin": "Cost & Margin",
+    "calculate_profit": "calculate_profit",
+    "daily_profit_report": "daily_profit_report"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "language": "english",
+  "category": "nutrition_rationing",
+  "cards": [
+    {
+      "card_id": "nu_inra_ufl_pdi",
+      "topic_id": "inra_ufl_pdi_system",
+      "category": "nutrition_rationing",
+      "title": "INRA System: DMI, UFL Energy & PDIN/PDIE Balance",
+      "keywords": ["inra", "ufl", "pdin", "pdie", "dmi", "ration"],
+      "scientific_principle": "1 UFL equals ~1,760 kcal NEL of standard barley. Lactating cows eat 3.0–3.5% BW in DM (up to 4.0% at peak), requiring balanced PDIN/PDIE matched to phase PDIN/UFL ratios (115–145 early).",
+      "practical_advice": "Verify fill capacity (UEL), dry-matter bounds, and PDIN–PDIE balance inside Rationing before saving or running the LP optimizer.",
+      "algeria_context": "Straw, oat hay, and maize silage are low in degradable protein (~65 g PDI/kg DM) and require alfalfa, bran, soybean meal, or VL 14% supplementation.",
+      "source_reference": "INRA / ITElv"
+    },
+    {
+      "card_id": "nu_sara_concentrate_ratio",
+      "topic_id": "sara_acidosis_prevention",
+      "category": "nutrition_rationing",
+      "title": "Concentrate-to-Milk Ratio & SARA Prevention",
+      "keywords": ["sara", "acidosis", "concentrate ratio", "fiber", "bicarbonate"],
+      "scientific_principle": "Keep concentrates around 0.40–0.50 kg/L milk with >= 17% crude fiber DM. Exceeding 0.55 kg/L drops rumen pH below 5.6–5.8, triggering subacute ruminal acidosis (SARA) and laminitis.",
+      "practical_advice": "Split concentrates across 2–3 meals fed after forage, keep effective chop length, and add 150–200 g/day sodium bicarbonate for high-yield groups.",
+      "algeria_context": "Substituting scarce hay with extra ground barley or wheat bran is a primary cause of subclinical acidosis and lameness.",
+      "source_reference": "INRAE / Merck Vet Manual"
+    },
+    {
+      "card_id": "nu_algerian_forages",
+      "topic_id": "algerian_feed_values",
+      "category": "nutrition_rationing",
+      "title": "INRA Nutritive Benchmarks for Algerian Feeds",
+      "keywords": ["barley", "wheat bran", "vetch oat hay", "corn silage", "alfalfa", "straw"],
+      "scientific_principle": "Per kg DM benchmarks: Barley (1.12 UFL, 90 g PDI), Wheat bran (0.80 UFL, 115 g PDI), Maize silage (0.88 UFL, 65 g PDI, 33% DM), Vetch-oat hay (0.70 UFL, 80 g PDI), Alfalfa (0.70 UFL, 155 g PDI), Straw (0.38 UFL, 38 g PDI), Soybean meal 48 (1.20 UFL, 370 g PDI).",
+      "practical_advice": "Update feed DM percentages (especially maize silage between 28–36% DM) in Feeds so fresh-weight rations stay accurate.",
+      "algeria_context": "Vetch-oat hay anchors High Plateaus farms while irrigated alfalfa and maize silage drive intensive plains dairy production.",
+      "source_reference": "ITElv / INRAA Algeria"
+    },
+    {
+      "card_id": "nu_heat_stress_thi",
+      "topic_id": "thi_heat_stress_nutrition",
+      "category": "nutrition_rationing",
+      "title": "Heat Stress (THI > 72 / > 78): Water & Summer Feeding",
+      "keywords": ["heat stress", "thi", "summer", "water", "cooling"],
+      "scientific_principle": "THI < 72 is thermoneutral, 72–78 cuts fertility and boosts respiration, and > 78 causes 10–20% DMI drop and 15–25% milk yield decline. Heat-stressed cows drink 100–140 L water/day.",
+      "practical_advice": "Serve 60–70% of feed during cool evening/early morning hours, supply shaded clean water, and use fans/misters plus dietary buffers.",
+      "algeria_context": "Summer afternoon THI regularly exceeds 78 across interior Algerian plains; Prim'Holstein cows require priority cooling.",
+      "source_reference": "FAO Heat Stress / INRAA"
+    }
+  ]
+}

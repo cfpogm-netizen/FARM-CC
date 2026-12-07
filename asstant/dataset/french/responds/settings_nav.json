@@ -1,0 +1,39 @@
+{
+  "language": "french",
+  "group": "settings_nav",
+  "intents": {
+    "printable_report": {
+      "templates": {
+        "ok": "Rapport {period_label} prêt pour impression ({start_date} au {end_date}) : {total_milk} L produits, {cows} vaches, {events_count} événements. Cliquez sur Imprimer le rapport ci-dessous."
+      }
+    },
+    "navigate_app": {
+      "templates": {
+        "ok": "Ouverture de « {target_label} ». Utilisez le bouton ci-dessous si besoin.",
+        "unknown": "Quelle page souhaitez-vous ouvrir ? Choisissez un raccourci ci-dessous."
+      }
+    },
+    "update_setting": {
+      "templates": {
+        "confirm_prompt": "Confirmer la modification : passer « {setting_label} » de {old_value} à {new_value} ?",
+        "applied": "Paramètre mis à jour : « {setting_label} » vaut maintenant {new_value}.",
+        "cancelled": "Modification annulée. « {setting_label} » reste à {old_value}.",
+        "missing_param": "Précisez le paramètre et la nouvelle valeur (ex. : « Régler le seuil d’alerte température à 39.5 » ou « Activer les rappels de traite »).",
+        "invalid_value": "Valeur invalide ({value}) pour « {setting_label} » (plage autorisée : {min_val} à {max_val})."
+      }
+    },
+    "cow_lookup": {
+      "templates": {
+        "ok": "Vache {number} ({race}) : phase {phase_label}, lactation n°{lactation_no}, jours depuis vêlage : {days_since_calving}, alertes : {alerts_text}.",
+        "not_found": "Aucune vache trouvée avec le numéro {cow_id}.",
+        "missing_id": "Indiquez le numéro de la vache (ex. : « vache 104 »)."
+      }
+    }
+  },
+  "group_labels": {
+    "printable_report": "Rapports imprimables",
+    "navigate_app": "Navigation",
+    "update_setting": "Réglages",
+    "cow_lookup": "Fiche vache"
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "group": "feed_mix",
+  "intents": [
+    {
+      "intent_id": "feed_cost",
+      "group": "feed_mix",
+      "type": "action",
+      "action_id": "calc_feed_cost",
+      "nav_target": "#/ration",
+      "required_params": [],
+      "group_label": {
+        "en": "Feed Cost",
+        "fr": "Coût des aliments",
+        "ar": "تكلفة الأعلاف"
+      }
+    },
+    {
+      "intent_id": "best_feed_mix",
+      "group": "feed_mix",
+      "type": "action",
+      "action_id": "calc_best_feed_mix",
+      "nav_target": "#/ration",
+      "required_params": [],
+      "group_label": {
+        "en": "Optimal Feed Mix",
+        "fr": "Ration optimale",
+        "ar": "أفضل خلطة علفية"
+      }
+    },
+    {
+      "intent_id": "group_nutrition_needs",
+      "group": "feed_mix",
+      "type": "action",
+      "action_id": "calc_group_needs",
+      "nav_target": "#/ration",
+      "required_params": [],
+      "group_label": {
+        "en": "Group Nutrition Needs",
+        "fr": "Besoins nutritionnels",
+        "ar": "الاحتياجات الغذائية"
+      }
+    },
+    {
+      "intent_id": "feed_stock_forecast",
+      "group": "feed_mix",
+      "type": "action",
+      "action_id": "calc_feed_stock",
+      "nav_target": "#/fodder",
+      "required_params": [],
+      "group_label": {
+        "en": "Feed Stock Forecast",
+        "fr": "Prévision du stock",
+        "ar": "توقع مخزون الأعلاف"
+      }
+    }
+  ]
+}

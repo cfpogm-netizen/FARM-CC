@@ -1,0 +1,35 @@
+{
+  "group": "cow_health_report",
+  "intents": [
+    {
+      "intent_id": "farm_report",
+      "group": "cow_health_report",
+      "type": "action",
+      "action_id": "get_farm_report",
+      "nav_target": "#/reports",
+      "required_params": [],
+      "group_label": {
+        "en": "Farm Overview Report",
+        "fr": "Rapport de la ferme",
+        "ar": "تقرير المزرعة"
+      }
+    },
+    {
+      "intent_id": "cow_health_report",
+      "group": "cow_health_report",
+      "type": "report",
+      "action_id": "cow_health_report",
+      "nav_target": "#/health",
+      "required_params": [],
+      "thresholds": {
+        "sick_ratio": {
+          "good_max": 0.0,
+          "warning_max": 0.1
+        },
+        "vaccine_due_days": 7
+      },
+      "report_template": "cow_health_report",
+      "group_label": "cow_health_report"
+    }
+  ]
+}

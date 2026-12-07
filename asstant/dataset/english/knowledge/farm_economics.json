@@ -1,0 +1,50 @@
+{
+  "language": "english",
+  "category": "farm_economics",
+  "cards": [
+    {
+      "card_id": "ec_iofc_margin",
+      "topic_id": "iofc_and_feed_share",
+      "category": "farm_economics",
+      "title": "Income Over Feed Cost (IOFC) & Feed Cost Share (45–55%)",
+      "keywords": ["iofc", "margin", "feed cost", "profitability"],
+      "scientific_principle": "IOFC equals milk revenue minus daily feed cost. Healthy dairy farms keep feed within 45–55% of milk sales; above 60%, cash flow and resilience deteriorate.",
+      "practical_advice": "Review IOFC and cost per liter weekly to avoid overfeeding expensive concentrates to late-lactation cows.",
+      "algeria_context": "At the ~50 DA/L reference milk price, controlling feed cost at 22–28 DA/L preserves solid net farm margin.",
+      "source_reference": "FAO Dairy Economics / ITElv"
+    },
+    {
+      "card_id": "ec_forage_autonomy",
+      "topic_id": "homegrown_forage_cost_reduction",
+      "category": "farm_economics",
+      "title": "Forage Self-Sufficiency & Lowering Concentrate Bills",
+      "keywords": ["forage autonomy", "fodder stock", "silage", "feed cost"],
+      "scientific_principle": "Homegrown UFL from timely harvested maize silage, alfalfa, or vetch-oat hay costs 2–3x less than purchased commercial concentrates.",
+      "practical_advice": "Use the 30-day stock forecast for seasonal bulk buying and compare feeds by cost per UFL and per kg PDI.",
+      "algeria_context": "Imported grain price volatility makes on-farm forage preservation critical in Algeria.",
+      "source_reference": "ITElv / MADR"
+    },
+    {
+      "card_id": "ec_repro_culling_cost",
+      "topic_id": "cost_of_open_days_and_culling",
+      "category": "farm_economics",
+      "title": "Hidden Cost of Open Days & Planned Replacement",
+      "keywords": ["open days cost", "culling", "replacement heifers"],
+      "scientific_principle": "Keeping cows open past 120 days or chronically infected inflates feed burn per liter sold; target 20–25% replacement from farm-raised heifers.",
+      "practical_advice": "Rank cow-level margins and health history before investing in 4th+ inseminations.",
+      "algeria_context": "Protecting fertile cows aligns with MADR rules restricting slaughter of productive dairy females.",
+      "source_reference": "FAO / MADR"
+    },
+    {
+      "card_id": "ec_working_capital_dairy_payments",
+      "topic_id": "cashflow_dairy_center_tracking",
+      "category": "farm_economics",
+      "title": "Dairy Payment Tracking, BADR Credits & CRMA Insurance",
+      "keywords": ["dairy payments", "badr", "crma", "cashflow"],
+      "scientific_principle": "Daily feed outlays vs periodic dairy settlements require strict expense tracking by category and delivered-liter reconciliation.",
+      "practical_advice": "Log every collection batch and payment receipt under Dairy Center Payments to catch volume or quality deductions early.",
+      "algeria_context": "Accurate herd records support subsidized BADR working-capital loans (RFIG) and CRMA livestock mortality insurance.",
+      "source_reference": "BADR / CRMA / MADR"
+    }
+  ]
+}

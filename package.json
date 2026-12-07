@@ -1,0 +1,30 @@
+{
+  "name": "gestion-de-troupeau-laitier",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "esbuild src/milk-trends/MilkTrendsChart.tsx --bundle --format=iife --target=chrome83 --minify --outfile=webui/static/vendor/milk-trends.js && esbuild src/qr-scanner/EarTagQr.tsx --bundle --format=iife --target=chrome83 --minify --outfile=webui/static/vendor/qr-tools.js && esbuild src/pdf-export/PdfExport.ts --bundle --format=iife --target=chrome83 --minify --outfile=webui/static/vendor/pdf-export.js && tsc --noEmit",
+    "start": "node server.ts",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.6",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jspdf": "^4.2.1",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.0",
+    "sweetalert2": "^11.26.25",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

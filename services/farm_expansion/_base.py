@@ -1,0 +1,326 @@
+"""Multi-species livestock, habitat shapes, crop cultivation, warehouse & farm analytics services.
+
+Strict guarantees:
+- Backward compatible with existing cow tables (`cows`, `heifers`, `calves`, `pens`, etc.).
+- Strict pork/pig exclusion in all built-in presets and user-created animal catalogs.
+- Crop Cultivation is strictly separated from Animal Nutrition; connected cleanly via
+  Warehouse / Storage (`harvest_export` -> `warehouse_items` <- `feeding` / `treatment` deduction).
+- All SQL queries use parameterized placeholders and strict column/table whitelists.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+import sqlite3
+import tempfile
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from preload.backend import is_forbidden_token, slugify, to_float, to_pos_float
+from preload.default_values import (
+    ANIMAL_MODULE_CATALOG,
+    ANIMAL_MODULE_DEFAULT,
+    ANIMAL_MODULE_KEYS,
+    FORBIDDEN_PORK_TOKENS,
+    HABITAT_SHAPES,
+    HABITAT_TYPES,
+    ICON_CATALOG,
+    PRESET_ANIMAL_TYPES,
+    PRESET_CROP_TYPES,
+    PRODUCTION_CALCULATION_KEYS,
+    PRODUCTION_CALCULATION_METHODS,
+    PRODUCTION_ICON_BY_KEY,
+    PRODUCTION_TYPES_CATALOG,
+    PRODUCTION_TYPE_KEYS,
+    SPECIES_TEMPLATE_KEYS,
+    SPECIES_TEMPLATES,
+    WAREHOUSE_CATEGORIES,
+)
+
+EXPANSION_SCHEMA = """
+CREATE TABLE IF NOT EXISTS animal_types(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  name_fr TEXT NOT NULL,
+  name_ar TEXT NOT NULL,
+  icon TEXT NOT NULL DEFAULT 'sheep',
+  is_preset INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  habitat_type TEXT NOT NULL DEFAULT 'pen',
+  default_shape TEXT NOT NULL DEFAULT 'rectangle',
+  unit_label TEXT NOT NULL DEFAULT 'têtes',
+  tracking_mode TEXT NOT NULL DEFAULT 'batch',
+  sort_order INTEGER NOT NULL DEFAULT 50,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS species_animals(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  animal_type_code TEXT NOT NULL,
+  tag_or_batch TEXT NOT NULL,
+  name TEXT,
+  breed TEXT,
+  pen_id INTEGER,
+  sex TEXT,
+  birth_or_stock_date TEXT,
+  count INTEGER NOT NULL DEFAULT 1,
+  avg_weight_kg REAL,
+  status TEXT NOT NULL DEFAULT 'active',
+  notes TEXT,
+  group_name TEXT,
+  dam_id INTEGER,
+  sire_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_species_animals_type ON species_animals(animal_type_code, status);
+/* L'index sur group_name est créé dans migrations.py APRÈS l'ajout additif de
+   la colonne : sur une base existante, la table species_animals est déjà
+   créée sans group_name et CREATE INDEX échouerait ici. */
+
+CREATE TABLE IF NOT EXISTS animal_groups(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  animal_type_code TEXT NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT,
+  criteria_json TEXT,
+  is_manual INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(animal_type_code, name)
+);
+CREATE INDEX IF NOT EXISTS idx_animal_groups_type ON animal_groups(animal_type_code);
+
+CREATE TABLE IF NOT EXISTS species_nutrition_logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  animal_type_code TEXT NOT NULL,
+  pen_id INTEGER,
+  log_date TEXT NOT NULL,
+  feed_name TEXT NOT NULL,
+  warehouse_item_id INTEGER,
+  quantity REAL NOT NULL DEFAULT 0,
+  unit TEXT NOT NULL DEFAULT 'kg',
+  cost REAL NOT NULL DEFAULT 0,
+  deduct_stock INTEGER NOT NULL DEFAULT 0,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_species_nutrition_type_date ON species_nutrition_logs(animal_type_code, log_date);
+
+CREATE TABLE IF NOT EXISTS species_health_logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  animal_type_code TEXT NOT NULL,
+  animal_ref_id INTEGER,
+  pen_id INTEGER,
+  event_type TEXT NOT NULL DEFAULT 'treatment',
+  event_date TEXT NOT NULL,
+  title TEXT NOT NULL,
+  treatment TEXT,
+  warehouse_item_id INTEGER,
+  dosage_qty REAL NOT NULL DEFAULT 0,
+  unit TEXT DEFAULT 'dose',
+  cost REAL NOT NULL DEFAULT 0,
+  deduct_stock INTEGER NOT NULL DEFAULT 0,
+  withdrawal_until TEXT,
+  vet_name TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_species_health_type_date ON species_health_logs(animal_type_code, event_date);
+
+CREATE TABLE IF NOT EXISTS species_production_logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  animal_type_code TEXT NOT NULL,
+  pen_id INTEGER,
+  log_date TEXT NOT NULL,
+  metric_type TEXT NOT NULL DEFAULT 'production',
+  quantity REAL NOT NULL DEFAULT 0,
+  unit TEXT NOT NULL DEFAULT 'kg',
+  quality_notes TEXT,
+  revenue_amount REAL NOT NULL DEFAULT 0,
+  notes TEXT,
+  unit_price REAL,
+  disposition TEXT NOT NULL DEFAULT 'sold',
+  lot_or_batch TEXT,
+  warehouse_item_id INTEGER,
+  transaction_id INTEGER,
+  calculation_method TEXT,
+  unit_weight REAL,
+  computed_value REAL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_species_production_type_date ON species_production_logs(animal_type_code, log_date);
+
+CREATE TABLE IF NOT EXISTS species_custom_logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  animal_type_code TEXT NOT NULL,
+  section_key TEXT NOT NULL,
+  log_date TEXT NOT NULL,
+  title TEXT,
+  value_num REAL NOT NULL DEFAULT 0,
+  unit TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '',
+  cost REAL NOT NULL DEFAULT 0,
+  revenue REAL NOT NULL DEFAULT 0,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_species_custom_logs ON species_custom_logs(animal_type_code, section_key, log_date);
+
+CREATE TABLE IF NOT EXISTS crop_types(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  name_fr TEXT NOT NULL,
+  name_ar TEXT NOT NULL,
+  icon TEXT NOT NULL DEFAULT 'sprout',
+  is_preset INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  default_unit TEXT NOT NULL DEFAULT 'kg',
+  expected_yield_per_ha REAL NOT NULL DEFAULT 5000,
+  growth_days INTEGER NOT NULL DEFAULT 90,
+  dry_matter_pct REAL NOT NULL DEFAULT 85,
+  sort_order INTEGER NOT NULL DEFAULT 50,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS crop_cultivations(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  crop_type_code TEXT NOT NULL,
+  field_name TEXT NOT NULL,
+  area_ha REAL NOT NULL DEFAULT 1.0,
+  planting_date TEXT,
+  expected_harvest_date TEXT,
+  growth_stage TEXT NOT NULL DEFAULT 'planned',
+  expected_yield_rate REAL NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active',
+  production_cost REAL NOT NULL DEFAULT 0,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_crop_cultivations_code ON crop_cultivations(crop_type_code, status);
+
+CREATE TABLE IF NOT EXISTS crop_care_logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cultivation_id INTEGER NOT NULL,
+  log_type TEXT NOT NULL DEFAULT 'irrigation',
+  log_date TEXT NOT NULL,
+  product_used TEXT,
+  quantity REAL NOT NULL DEFAULT 0,
+  unit TEXT DEFAULT 'kg',
+  cost REAL NOT NULL DEFAULT 0,
+  warehouse_item_id INTEGER,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_crop_care_cult ON crop_care_logs(cultivation_id, log_date);
+
+CREATE TABLE IF NOT EXISTS crop_harvests(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cultivation_id INTEGER NOT NULL,
+  crop_type_code TEXT NOT NULL,
+  batch_id TEXT NOT NULL UNIQUE,
+  harvest_date TEXT NOT NULL,
+  area_harvested_ha REAL NOT NULL DEFAULT 0,
+  yield_rate REAL NOT NULL DEFAULT 0,
+  expected_yield_kg REAL NOT NULL DEFAULT 0,
+  gross_harvested_kg REAL NOT NULL DEFAULT 0,
+  bales_count INTEGER DEFAULT 0,
+  moisture_pct REAL NOT NULL DEFAULT 0,
+  loss_pct REAL NOT NULL DEFAULT 0,
+  net_yield_kg REAL NOT NULL DEFAULT 0,
+  unit TEXT NOT NULL DEFAULT 'kg',
+  production_cost REAL NOT NULL DEFAULT 0,
+  exported_to_storage INTEGER NOT NULL DEFAULT 0,
+  warehouse_item_id INTEGER,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_crop_harvests_crop ON crop_harvests(crop_type_code, harvest_date);
+
+CREATE TABLE IF NOT EXISTS warehouse_items(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_id TEXT,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'feed',
+  crop_type_code TEXT,
+  animal_type_code TEXT,
+  source_harvest_id INTEGER,
+  quantity REAL NOT NULL DEFAULT 0,
+  unit TEXT NOT NULL DEFAULT 'kg',
+  min_stock_threshold REAL NOT NULL DEFAULT 0,
+  unit_cost REAL NOT NULL DEFAULT 0,
+  harvest_date TEXT,
+  expiry_date TEXT,
+  location TEXT,
+  notes TEXT,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_warehouse_items_cat ON warehouse_items(category, crop_type_code);
+
+CREATE TABLE IF NOT EXISTS warehouse_movements(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id INTEGER NOT NULL,
+  movement_type TEXT NOT NULL,
+  quantity_delta REAL NOT NULL,
+  balance_after REAL NOT NULL,
+  unit TEXT NOT NULL DEFAULT 'kg',
+  ref_type TEXT,
+  ref_id INTEGER,
+  reason TEXT,
+  movement_date TEXT NOT NULL,
+  created_by TEXT DEFAULT 'system',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_warehouse_movements_item ON warehouse_movements(item_id, movement_date);
+
+CREATE TABLE IF NOT EXISTS farm_personnel(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  full_name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'worker',
+  phone TEXT,
+  assigned_scope TEXT DEFAULT 'all',
+  worker_device_id TEXT,
+  daily_wage REAL DEFAULT 0,
+  hire_date TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS species_settings(
+  animal_type_code TEXT PRIMARY KEY,
+  settings_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS species_feed_links(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  animal_type_code TEXT NOT NULL,
+  warehouse_item_id INTEGER NOT NULL,
+  custom_name TEXT,
+  ration_share_note TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(animal_type_code, warehouse_item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_species_feed_links_type ON species_feed_links(animal_type_code, is_active);
+"""
+
+
+def _is_forbidden_pork(text: str) -> bool:
+    return is_forbidden_token(text, FORBIDDEN_PORK_TOKENS)
+
+
+def _slugify(value: str, fallback: str = "item") -> str:
+    return slugify(value, fallback=fallback)
+
+
+def _f(val: Any, default: float = 0.0) -> float:
+    return to_float(val, default=default)
+
+
+def _pos(val: Any, label: str = "Valeur", default: float = 0.0) -> float:
+    return to_pos_float(val, label=label, default=default)

@@ -1,0 +1,17 @@
+{
+  "group": "compare_periods",
+  "intents": [
+    {
+      "intent_id": "compare_periods",
+      "group": "compare_periods",
+      "type": "action",
+      "action_id": "compare_periods",
+      "required_params": [],
+      "group_label": {
+        "en": "Period Comparison",
+        "fr": "Comparaison de périodes",
+        "ar": "مقارنة الفترات"
+      }
+    }
+  ]
+}

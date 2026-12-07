@@ -1,0 +1,145 @@
+# Historique détaillé des modifications — `live_fix`
+
+Journal réservé à l'agent (non affiché dans l'interface utilisateur).
+
+## [2026-12-06T16:16:03Z] `addon_write_file` — `live_fix` (approval_required)
+
+- **Addon** : `live_fix`
+- **Fichier** : `Addons/live_fix/frontend/index.js`
+- **Contexte agent** : provider=`—` · session=`s-fix` · turn=`trn-fix`
+- **Approbation** : `apr-6cd1880faf` (approval_required)
+- **Résumé** : Modifier Addons/live_fix/frontend/index.js (addon actuellement activé)
+- **Volume** : 942 -> 92 octets (+1 / -19 lignes)
+
+```diff
+--- a/Addons/live_fix/frontend/index.js
++++ b/Addons/live_fix/frontend/index.js
+@@ -1,19 +1 @@
+-(function () {
+-  'use strict';
+-  if (!window.GT || !GT.addons) return;
+-  var esc = (window.AppCommon && window.AppCommon.esc) || function (v) { return String(v == null ? '' : v); };
+-  GT.addons.register('live_fix', {
+-    load: function (_meta, ctx) {
+-      return ctx.callAddon('summary', {});
+-    },
+-    renderPage: function (host, data, ctx) {
+-      var meta = (ctx && ctx.addon) || {};
+-      host.innerHTML =
+-        '<div class="gt-addon-page"><div class="gt-wcard is-theme-' + esc(meta.theme || 'surface') + '">'
+-        + '<div class="gt-wcard-head"><div class="gt-wcard-titles"><h2 class="gt-wcard-title">' + esc(meta.name || 'live_fix') + '</h2>'
+-        + '<p class="gt-wcard-sub">v' + esc(meta.version || '1.0.0') + (meta.description ? ' · ' + esc(meta.description) : '') + '</p></div></div>'
+-        + '<pre class="gt-addon-pre">' + esc(JSON.stringify(data || {}, null, 2)) + '</pre>'
+-        + '</div></div>';
+-    },
+-  });
+-})();
++GT.addons.register('live_fix', { renderPage: function () { return '<div>fixed</div>'; } });
+```
+
+## [2026-12-06T16:16:03Z] `addon_write_file` — `live_fix` (approved_and_applied)
+
+- **Addon** : `live_fix`
+- **Fichier** : `Addons/live_fix/frontend/index.js`
+- **Contexte agent** : provider=`—` · session=`s-fix` · turn=`trn-fix`
+- **Approbation** : `apr-6cd1880faf` (approved_and_applied)
+- **Résumé** : Modifier Addons/live_fix/frontend/index.js (addon actuellement activé)
+- **Volume** : 942 -> 92 octets (+1 / -19 lignes)
+- **Vérification** : OK
+
+```diff
+--- a/Addons/live_fix/frontend/index.js
++++ b/Addons/live_fix/frontend/index.js
+@@ -1,19 +1 @@
+-(function () {
+-  'use strict';
+-  if (!window.GT || !GT.addons) return;
+-  var esc = (window.AppCommon && window.AppCommon.esc) || function (v) { return String(v == null ? '' : v); };
+-  GT.addons.register('live_fix', {
+-    load: function (_meta, ctx) {
+-      return ctx.callAddon('summary', {});
+-    },
+-    renderPage: function (host, data, ctx) {
+-      var meta = (ctx && ctx.addon) || {};
+-      host.innerHTML =
+-        '<div class="gt-addon-page"><div class="gt-wcard is-theme-' + esc(meta.theme || 'surface') + '">'
+-        + '<div class="gt-wcard-head"><div class="gt-wcard-titles"><h2 class="gt-wcard-title">' + esc(meta.name || 'live_fix') + '</h2>'
+-        + '<p class="gt-wcard-sub">v' + esc(meta.version || '1.0.0') + (meta.description ? ' · ' + esc(meta.description) : '') + '</p></div></div>'
+-        + '<pre class="gt-addon-pre">' + esc(JSON.stringify(data || {}, null, 2)) + '</pre>'
+-        + '</div></div>';
+-    },
+-  });
+-})();
++GT.addons.register('live_fix', { renderPage: function () { return '<div>fixed</div>'; } });
+```
+
+## [2026-12-06T17:13:37Z] `addon_write_file` — `live_fix` (approval_required)
+
+- **Addon** : `live_fix`
+- **Fichier** : `Addons/live_fix/frontend/index.js`
+- **Contexte agent** : provider=`—` · session=`s-fix` · turn=`trn-fix`
+- **Approbation** : `apr-df857bcc11` (approval_required)
+- **Résumé** : Modifier Addons/live_fix/frontend/index.js (addon actuellement activé)
+- **Volume** : 942 -> 92 octets (+1 / -19 lignes)
+
+```diff
+--- a/Addons/live_fix/frontend/index.js
++++ b/Addons/live_fix/frontend/index.js
+@@ -1,19 +1 @@
+-(function () {
+-  'use strict';
+-  if (!window.GT || !GT.addons) return;
+-  var esc = (window.AppCommon && window.AppCommon.esc) || function (v) { return String(v == null ? '' : v); };
+-  GT.addons.register('live_fix', {
+-    load: function (_meta, ctx) {
+-      return ctx.callAddon('summary', {});
+-    },
+-    renderPage: function (host, data, ctx) {
+-      var meta = (ctx && ctx.addon) || {};
+-      host.innerHTML =
+-        '<div class="gt-addon-page"><div class="gt-wcard is-theme-' + esc(meta.theme || 'surface') + '">'
+-        + '<div class="gt-wcard-head"><div class="gt-wcard-titles"><h2 class="gt-wcard-title">' + esc(meta.name || 'live_fix') + '</h2>'
+-        + '<p class="gt-wcard-sub">v' + esc(meta.version || '1.0.0') + (meta.description ? ' · ' + esc(meta.description) : '') + '</p></div></div>'
+-        + '<pre class="gt-addon-pre">' + esc(JSON.stringify(data || {}, null, 2)) + '</pre>'
+-        + '</div></div>';
+-    },
+-  });
+-})();
++GT.addons.register('live_fix', { renderPage: function () { return '<div>fixed</div>'; } });
+```
+
+## [2026-12-06T17:13:37Z] `addon_write_file` — `live_fix` (approved_and_applied)
+
+- **Addon** : `live_fix`
+- **Fichier** : `Addons/live_fix/frontend/index.js`
+- **Contexte agent** : provider=`—` · session=`s-fix` · turn=`trn-fix`
+- **Approbation** : `apr-df857bcc11` (approved_and_applied)
+- **Résumé** : Modifier Addons/live_fix/frontend/index.js (addon actuellement activé)
+- **Volume** : 942 -> 92 octets (+1 / -19 lignes)
+- **Vérification** : OK
+
+```diff
+--- a/Addons/live_fix/frontend/index.js
++++ b/Addons/live_fix/frontend/index.js
+@@ -1,19 +1 @@
+-(function () {
+-  'use strict';
+-  if (!window.GT || !GT.addons) return;
+-  var esc = (window.AppCommon && window.AppCommon.esc) || function (v) { return String(v == null ? '' : v); };
+-  GT.addons.register('live_fix', {
+-    load: function (_meta, ctx) {
+-      return ctx.callAddon('summary', {});
+-    },
+-    renderPage: function (host, data, ctx) {
+-      var meta = (ctx && ctx.addon) || {};
+-      host.innerHTML =
+-        '<div class="gt-addon-page"><div class="gt-wcard is-theme-' + esc(meta.theme || 'surface') + '">'
+-        + '<div class="gt-wcard-head"><div class="gt-wcard-titles"><h2 class="gt-wcard-title">' + esc(meta.name || 'live_fix') + '</h2>'
+-        + '<p class="gt-wcard-sub">v' + esc(meta.version || '1.0.0') + (meta.description ? ' · ' + esc(meta.description) : '') + '</p></div></div>'
+-        + '<pre class="gt-addon-pre">' + esc(JSON.stringify(data || {}, null, 2)) + '</pre>'
+-        + '</div></div>';
+-    },
+-  });
+-})();
++GT.addons.register('live_fix', { renderPage: function () { return '<div>fixed</div>'; } });
+```

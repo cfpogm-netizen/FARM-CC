@@ -1,0 +1,39 @@
+{
+  "language": "arabic",
+  "group": "settings_nav",
+  "intents": {
+    "printable_report": {
+      "templates": {
+        "ok": "التقرير {period_label} جاهز للطباعة ({start_date} إلى {end_date}): إنتاج الحليب {total_milk} ل، {cows} بقرة، {events_count} أحداث. اضغط على طباعة التقرير أدناه."
+      }
+    },
+    "navigate_app": {
+      "templates": {
+        "ok": "فتح « {target_label} ». يمكنك استخدام الزر أدناه للانتقال مباشرة.",
+        "unknown": "أي قسم تريد فتحه؟ اختر أحد الاختصارات أدناه."
+      }
+    },
+    "update_setting": {
+      "templates": {
+        "confirm_prompt": "تأكيد تعديل الإعداد: تغيير « {setting_label} » من {old_value} إلى {new_value}؟",
+        "applied": "تم تحديث الإعداد: « {setting_label} » أصبح الآن {new_value}.",
+        "cancelled": "تم إلغاء تعديل الإعداد. يبقى « {setting_label} » على {old_value}.",
+        "missing_param": "يرجى تحديد الإعداد والقيمة الجديدة (مثال: « ضبط عتبة تنبيه الحرارة على 39.5 » أو « تفعيل تذكير الحلب »).",
+        "invalid_value": "قيمة غير صالحة ({value}) لـ « {setting_label} » (النطاق المسموح: من {min_val} إلى {max_val})."
+      }
+    },
+    "cow_lookup": {
+      "templates": {
+        "ok": "البقرة {number} ({race}): الحالة {phase_label}، موسم الحلب {lactation_no}، أيام منذ الولادة: {days_since_calving}، التنبيهات: {alerts_text}.",
+        "not_found": "لم يتم العثور على بقرة بالرقم {cow_id}.",
+        "missing_id": "يرجى إدخال رقم البقرة (مثال: « البقرة 104 »)."
+      }
+    }
+  },
+  "group_labels": {
+    "printable_report": "التقارير القابلة للطباعة",
+    "navigate_app": "التنقل في التطبيق",
+    "update_setting": "تعديل الإعدادات",
+    "cow_lookup": "البحث عن بقرة"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "group": "science_advisory",
+  "intents": [
+    {
+      "intent_id": "evaluate_farm_operations",
+      "group": "science_advisory",
+      "type": "report",
+      "action_id": "evaluate_farm_operations",
+      "nav_target": "#/reports",
+      "required_params": [],
+      "report_template": "farm_audit_report",
+      "thresholds": {
+        "milk_drop_pct": 15.0,
+        "sara_ratio_critical": 0.55,
+        "open_days_warning": 100,
+        "open_days_critical": 120,
+        "scc_warning": 200000,
+        "scc_critical": 400000,
+        "feed_cost_share_warning_pct": 60.0
+      },
+      "group_label": {
+        "en": "Scientific Farm Audit",
+        "fr": "Audit scientifique de la ferme",
+        "ar": "التقييم العلمي للمزرعة"
+      }
+    },
+    {
+      "intent_id": "science_advisory",
+      "group": "science_advisory",
+      "type": "action",
+      "action_id": "science_advisory",
+      "nav_target": "#/ration",
+      "required_params": [],
+      "group_label": {
+        "en": "Scientific Dairy Advisory",
+        "fr": "Conseil scientifique et élevage",
+        "ar": "الاستشارة العلمية لتربية الأبقار"
+      }
+    }
+  ]
+}

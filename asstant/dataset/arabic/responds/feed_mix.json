@@ -1,0 +1,40 @@
+{
+  "language": "arabic",
+  "group": "feed_mix",
+  "intents": {
+    "feed_cost": {
+      "templates": {
+        "ok": "تكلفة الأعلاف التقديرية لـ {cow_count} بقرة لمدة {days} يومًا: {period_cost} دج إجمالًا ({daily_cost} دج/يوم، أي {per_cow_daily} دج/بقرة/يوم). قيمة المخزون الحالي: {stock_value} دج.",
+        "no_feeds": "لم يتم العثور على أعلاف مسعّرة في قاعدة البيانات لحساب التكلفة."
+      }
+    },
+    "best_feed_mix": {
+      "templates": {
+        "ok": "الخلطة المثلى لـ {group} (الهدف {milk_target} ل/بقرة/يوم):\n{mix_lines}\n\nإجمالي المادة الجافة: {total_ms} كغ/بقرة/يوم · التكلفة: {cost} دج/بقرة/يوم ({cost_per_litre} دج/ل).\nالعنصر المحدد: {limiting}. {status_note}",
+        "infeasible": "تعذّر حساب خلطة مثلى لـ {group}.\n{reason}\n{mix_lines}",
+        "no_group": "لا توجد مجموعة أبقار محددة بعد. أنشئ مجموعة أولًا في صفحة الحصص الغذائية.",
+        "group_not_found": "المجموعة « {group_id} » غير موجودة. المجموعات المتاحة: {groups}."
+      }
+    },
+    "group_nutrition_needs": {
+      "templates": {
+        "ok": "الاحتياجات الغذائية لـ {group} ({weight} كغ، {milk_target} ل/يوم):\n{needs_lines}\n\nتغطية الحصة الحالية:\n{coverage_lines}\nالحليب المسموح به من الحصة الحالية: {milk_limit} ل/بقرة/يوم (العنصر المحدد: {limiting}). {ration_note}",
+        "no_group": "لا توجد مجموعة أبقار محددة بعد. أنشئ مجموعة أولًا في صفحة الحصص الغذائية.",
+        "group_not_found": "المجموعة « {group_id} » غير موجودة. المجموعات المتاحة: {groups}."
+      }
+    },
+    "feed_stock_forecast": {
+      "templates": {
+        "ok": "توقع مخزون الأعلاف لمدة {horizon} يومًا ({start} → {end}):\n{stock_lines}\n\nتكلفة الشراء التقديرية للنقص: {buy_cost} دج · الأعلاف المعرضة للنفاد: {deficit_count}.",
+        "all_ok": "مخزون الأعلاف يغطي الـ {horizon} يومًا القادمة ({start} → {end}). لا يُتوقع نفاد أي علف. التكلفة التقديرية للمخزون: {buy_cost} دج.",
+        "no_data": "لا توجد بيانات مخزون أعلاف بعد. أضف أعلافًا في مخزون الأعلاف أولًا."
+      }
+    }
+  },
+  "group_labels": {
+    "feed_cost": "تكلفة الأعلاف",
+    "best_feed_mix": "أفضل خلطة علفية",
+    "group_nutrition_needs": "الاحتياجات الغذائية",
+    "feed_stock_forecast": "توقع مخزون الأعلاف"
+  }
+}

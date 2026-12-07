@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body>
+<script>if (location.protocol === "file:") document.write('<script src="qrc:///qtwebchannel/qwebchannel.js"><\/script>');</script>
+<script>
+(function () {
+  function fail(m) { document.title = 'PROBE_FAIL ' + m; }
+  try {
+    new QWebChannel(qt.webChannelTransport, function (ch) {
+      ch.objects.bridge.invoke('ping', '[]', function (raw) {
+        try { var r = JSON.parse(raw); (r.ok && r.data.pong) ? ch.objects.bridge.invoke('probe_ok', '[]', function () {}) : fail('bad reply'); }
+        catch (e) { fail('parse'); }
+      });
+    });
+  } catch (e) { fail(String(e)); }
+})();
+</script></body></html>

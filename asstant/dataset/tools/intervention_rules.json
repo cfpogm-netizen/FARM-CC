@@ -1,0 +1,119 @@
+{
+  "version": "1.0",
+  "trigger_points": [
+    "milk_save",
+    "ration_edit",
+    "expense_save",
+    "health_log",
+    "dashboard_load"
+  ],
+  "modes": [
+    "silent_audit",
+    "inline_banner",
+    "chat_prompt"
+  ],
+  "rules": [
+    {
+      "id": "milk_drop_acute",
+      "enabled": true,
+      "trigger_point": "milk_save",
+      "condition": {
+        "metric": "milk_drop_pct_vs_7d",
+        "op": ">",
+        "value": 15
+      },
+      "mode": "chat_prompt",
+      "severity": "critical",
+      "prompt_fr": "Alerte : baisse brutale du lait détectée (>{val}% vs moyenne 7 j). Lancer un audit mammite / acidose ?",
+      "prompt_ar": "تنبيه: انخفاض حاد في إنتاج الحليب (>{val}% مقارنة بمتوسط 7 أيام). هل تريد تشغيل فحص التهاب الضرع والحماض؟",
+      "ask_query_fr": "évalue ma ferme",
+      "ask_query_ar": "قيّم مزرعتي",
+      "navigate_to": "#/alerts"
+    },
+    {
+      "id": "ration_sara_risk",
+      "enabled": true,
+      "trigger_point": "ration_edit",
+      "condition": {
+        "metric": "concentrate_milk_ratio",
+        "op": ">",
+        "value": 0.55
+      },
+      "mode": "inline_banner",
+      "severity": "warning",
+      "prompt_fr": "Risque d'acidose (SARA) : le ratio concentré/lait dépasse {val} kg/L (> 0,55) ou manque de fibres structurelles.",
+      "prompt_ar": "خطر الحماض الكرشي: نسبة المركز إلى الحليب تتجاوز {val} كغ/لتر (> 0.55) مع نقص الألياف.",
+      "ask_query_fr": "comment éviter l'acidose ruminale SARA",
+      "ask_query_ar": "كيف أتجنب الحماض الكرشي SARA",
+      "navigate_to": "#/ration"
+    },
+    {
+      "id": "ration_dry_vl14_check",
+      "enabled": true,
+      "trigger_point": "ration_edit",
+      "condition": {
+        "metric": "dry_vl14_missing",
+        "op": "==",
+        "value": 1
+      },
+      "mode": "inline_banner",
+      "severity": "warning",
+      "prompt_fr": "Lot tarissement (-60 j) : vérifiez que l'aliment VL 14% est bien inclus dans la ration de préparation au vêlage.",
+      "prompt_ar": "مجموعة التجفيف (-60 يومًا): تأكد من تضمين علف VL 14% في حصة التحضير للولادة.",
+      "ask_query_fr": "alimentation vache tarie avant vêlage",
+      "ask_query_ar": "تغذية البقرة الجافة قبل الولادة",
+      "navigate_to": "#/ration"
+    },
+    {
+      "id": "expense_feed_share_high",
+      "enabled": true,
+      "trigger_point": "expense_save",
+      "condition": {
+        "metric": "feed_cost_share_pct",
+        "op": ">",
+        "value": 60
+      },
+      "mode": "inline_banner",
+      "severity": "warning",
+      "prompt_fr": "La part de l'alimentation atteint {val}% des recettes lait (> 60%). Optimisez la ration ou sécurisez les primes ONIL.",
+      "prompt_ar": "تكلفة التغذية وصلت إلى {val}% من مداخيل الحليب (> 60%). حسّن الحصة أو فعّل منحة الحليب.",
+      "ask_query_fr": "comment réduire le coût alimentaire et calculer IOFC",
+      "ask_query_ar": "كيف أخفض تكلفة العلف وأحسب هامش العلف IOFC",
+      "navigate_to": "#/costs"
+    },
+    {
+      "id": "health_scc_elevated",
+      "enabled": true,
+      "trigger_point": "health_log",
+      "condition": {
+        "metric": "scc_value",
+        "op": ">",
+        "value": 200000
+      },
+      "mode": "chat_prompt",
+      "severity": "warning",
+      "prompt_fr": "Cellules somatiques élevées ({val} /ml > 200 000) : risque de mammite subclinique. Vérifier la traite et la conduite sanitaire.",
+      "prompt_ar": "ارتفاع الخلايا الجسدية ({val} /مل > 200000): خطر التهاب الضرع الخفي. افحص الحلب والنظافة.",
+      "ask_query_fr": "comment maîtriser les cellules somatiques et mammites",
+      "ask_query_ar": "كيف أعالج ارتفاع الخلايا الجسدية والتهاب الضرع",
+      "navigate_to": "#/health"
+    },
+    {
+      "id": "dashboard_weekly_audit",
+      "enabled": true,
+      "trigger_point": "dashboard_load",
+      "condition": {
+        "metric": "critical_flags_count",
+        "op": ">=",
+        "value": 1
+      },
+      "mode": "silent_audit",
+      "severity": "warning",
+      "prompt_fr": "Audit automatique détecté : {val} point(s) critique(s) sur votre exploitation aujourd'hui.",
+      "prompt_ar": "التدقيق التلقائي رصد {val} نقطة حرجة في المزرعة اليوم.",
+      "ask_query_fr": "évalue ma ferme",
+      "ask_query_ar": "قيّم مزرعتي",
+      "navigate_to": "#/alerts"
+    }
+  ]
+}

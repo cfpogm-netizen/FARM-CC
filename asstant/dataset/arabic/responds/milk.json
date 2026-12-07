@@ -1,0 +1,32 @@
+{
+  "language": "arabic",
+  "group": "milk",
+  "intents": {
+    "milk_chart": {
+      "templates": {
+        "cow_ok": "تم إنشاء مخطط إنتاج الحليب للبقرة {cow_id} ({records_count} قياسات، المتوسط {avg_liters} ل/يوم).",
+        "day_ok": "تم إنشاء مخطط الحليب ليوم {target_date}: {records_count} قراءة فردية، المجموع {day_total} ل (إجمالي القطيع: {herd_total} ل).",
+        "herd_ok": "تم إنشاء مخطط إنتاج حليب القطيع خلال آخر {days} يومًا ({records_count} يومًا مسجّلًا، المتوسط {avg_total} ل/يوم).",
+        "no_data": "لا توجد بيانات حليب متاحة لرسم المخطط ({target})."
+      }
+    },
+    "milk_average": {
+      "templates": {
+        "cow_ok": "متوسط إنتاج البقرة {cow_id} هو {avg_liters} ل/يوم خلال آخر {days} يومًا ({records_count} قياسات، الأدنى {min_liters} ل، الأقصى {max_liters} ل).",
+        "herd_ok": "متوسط حليب القطيع خلال آخر {days} يومًا ({records_count} يومًا مسجّلًا): {avg_total} ل/يوم إجمالًا، بمعدل {avg_per_cow} ل/بقرة/يوم.",
+        "no_data": "لم يتم العثور على قراءات حليب لـ {target} خلال آخر {days} يومًا."
+      }
+    },
+    "milk_production": {
+      "templates": {
+        "ok": "إنتاج الحليب ({days} يومًا، {start} → {end}):\n• الإجمالي: {total} ل\n• المسلّم: {delivered} ل\n• العجول: {calves} ل\n• الاستهلاك الذاتي: {self} ل\n• المتوسط لكل بقرة حلوب: {per_cow} ل/يوم\n• الأبقار الحلوب (آخر سجل): {lactating}",
+        "no_data": "لا توجد سجلات حليب متاحة لهذه الفترة."
+      }
+    }
+  },
+  "group_labels": {
+    "milk_chart": "مخططات الحليب",
+    "milk_average": "متوسط الحليب",
+    "milk_production": "إنتاج الحليب"
+  }
+}

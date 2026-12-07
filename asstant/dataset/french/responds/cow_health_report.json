@@ -1,0 +1,21 @@
+{
+  "language": "french",
+  "group": "cow_health_report",
+  "intents": {
+    "farm_report": {
+      "templates": {
+        "ok": "Rapport de la ferme ({today}) :\n• Effectif : {cows} vaches, {heifers} génisses, {calves} veaux\n• Gestantes : {pregnant_cows} | Taries : {dry_cows} | Vêlages proches : {calving_alerts}\n• Santé / délai d’attente lait actif : {sick_or_withdrawal} animal(aux)\n• Alertes faible rendement (< {low_threshold} L/j) : {low_yield_count} ({low_yield_list})\n• Suivi : {open_tasks} tâche(s) ouverte(s), {total_alerts} alerte(s) troupeau"
+      }
+    },
+    "cow_health_report": {
+      "templates": {
+        "ok": "Rapport de santé du troupeau ({today}) : statut {status} — {sick_count} animal(aux) concerné(s) sur {total_cows} ({sick_pct} %). {sick_lines}{vaccine_note}",
+        "no_data": "Aucune donnée sanitaire disponible pour ce rapport. Enregistrez des événements de santé (maladie, traitement, vaccination) dans la page Santé."
+      }
+    }
+  },
+  "group_labels": {
+    "farm_report": "Rapport de la ferme",
+    "cow_health_report": "cow_health_report"
+  }
+}

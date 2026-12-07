@@ -1,0 +1,2012 @@
+"""Habitats, vue d'ensemble, liens alimentaires, réglages & production — extrait de services/farm_expansion.py (comportement inchangé).
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import date
+
+from preload.default_values import (
+    BASE_MENU_ITEMS,
+    BASE_MENU_KEYS,
+    DEFAULT_BIOLOGY_BY_SPECIES,
+    DEFAULT_PRODUCTION_BY_SPECIES,
+    PRODUCTION_DISPOSITIONS,
+    default_sheep_program as _preload_default_sheep_program,
+    get_animal_default_profile,
+)
+from preload.backend import (
+    apply_template_patch,
+    build_neutral_settings,
+    build_pedigree_tree,
+    build_template_metadata,
+    calculate_production_metrics,
+    compute_habitat_volume,
+    deep_merge,
+    default_characteristics,
+    entity_matches_criteria,
+    evaluate_entity_groups,
+    normalize_characteristics,
+    normalize_custom_sections,
+    normalize_custom_types,
+    normalize_group_criteria,
+    normalize_item_prefs,
+    normalize_menu_config,
+    normalize_traits,
+    opt_num,
+    opt_str,
+    parse_age_range_days,
+    parse_iso_date,
+    slug_hash,
+    summarize_characteristics,
+    summarize_growth,
+    unique_key,
+)
+
+from ._base import (
+    HABITAT_TYPES, HABITAT_SHAPES, PRODUCTION_TYPES_CATALOG,
+    PRODUCTION_TYPE_KEYS, PRODUCTION_CALCULATION_METHODS,
+    PRODUCTION_CALCULATION_KEYS, ANIMAL_MODULE_CATALOG, ANIMAL_MODULE_KEYS,
+    ANIMAL_MODULE_DEFAULT, SPECIES_TEMPLATES, SPECIES_TEMPLATE_KEYS,
+    _slugify, _f, _pos
+)
+
+from .warehouse import adjust_warehouse_item
+
+
+# ------------------------------------------------------------ habitats & species
+def habitats_for_species(db, code: str) -> list[dict]:
+    code = str(code or "cows").strip()
+    pens = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT * FROM pens WHERE COALESCE(animal_type_code,'cows')=? ORDER BY code, id",
+            (code,),
+        ).fetchall()
+    ]
+    for p in pens:
+        if code == "cows":
+            occ = db.con.execute(
+                "SELECT COUNT(*) FROM animals WHERE current_pen_id=?", (p["id"],)
+            ).fetchone()[0]
+        else:
+            occ = db.con.execute(
+                "SELECT COALESCE(SUM(count), 0) FROM species_animals WHERE pen_id=? AND status='active'",
+                (p["id"],),
+            ).fetchone()[0]
+        p["occupied"] = int(occ or 0)
+        cap = int(p.get("capacity") or 0)
+        p["occupancy_pct"] = round(min(100.0, (p["occupied"] / cap) * 100.0), 1) if cap > 0 else 0.0
+        # Compute volume automatically if rectangle/square/pond dimensions present and volume unset
+        if p.get("volume_m3") in (None, ""):
+            vol = compute_habitat_volume(
+                p.get("length_m"), p.get("width_m"), p.get("depth_m"),
+                str(p.get("shape") or "rectangle"),
+            )
+            if vol is not None:
+                p["volume_m3"] = vol
+    return pens
+
+
+def save_habitat(db, data: dict) -> dict:
+    animal_type_code = str(data.get("animal_type_code") or "cows").strip()
+    atype = db.con.execute("SELECT * FROM animal_types WHERE code=?", (animal_type_code,)).fetchone()
+    if not atype:
+        raise ValueError(f"Type d'animal inconnu : {animal_type_code}")
+
+    code_val = str(data.get("code") or "").strip()
+    name = str(data.get("name") or "").strip()
+    if not code_val:
+        raise ValueError("Le code de l'enclos / bassin est obligatoire.")
+
+    habitat_type = str(data.get("habitat_type") or atype["habitat_type"] or "pen").strip().lower()
+    if animal_type_code == "fish":
+        habitat_type = "pond"
+    elif habitat_type not in HABITAT_TYPES:
+        habitat_type = "pen"
+
+    shape = str(data.get("shape") or atype["default_shape"] or "rectangle").strip().lower()
+    if shape not in HABITAT_SHAPES:
+        shape = "rectangle"
+
+    capacity = int(_pos(data.get("capacity"), "Capacité", 0))
+    status = str(data.get("status") or "available").strip()
+    if status not in ("available", "maintenance", "closed"):
+        status = "available"
+    category_code = str(data.get("category_code") or "").strip()
+
+    length_m = _pos(data.get("length_m"), "Longueur", 0.0) if data.get("length_m") not in (None, "") else None
+    width_m = _pos(data.get("width_m"), "Largeur", 0.0) if data.get("width_m") not in (None, "") else None
+    depth_m = _pos(data.get("depth_m"), "Profondeur", 0.0) if data.get("depth_m") not in (None, "") else None
+    volume_m3 = _pos(data.get("volume_m3"), "Volume m³", 0.0) if data.get("volume_m3") not in (None, "") else None
+    if volume_m3 is None:
+        volume_m3 = compute_habitat_volume(length_m, width_m, depth_m, shape)
+
+    water_temp = _f(data.get("water_temp_c")) if data.get("water_temp_c") not in (None, "") else None
+    water_ph = _f(data.get("water_ph")) if data.get("water_ph") not in (None, "") else None
+    oxygen = _f(data.get("dissolved_oxygen")) if data.get("dissolved_oxygen") not in (None, "") else None
+    notes = str(data.get("notes") or "").strip() or None
+
+    row_id = data.get("id")
+    if row_id not in (None, "", 0, "0"):
+        dup = db.con.execute("SELECT id FROM pens WHERE code=? AND id!=?", (code_val, int(row_id))).fetchone()
+        if dup:
+            raise ValueError(f"Un enclos avec le code « {code_val} » existe déjà.")
+        db.con.execute(
+            """UPDATE pens SET code=?, name=?, category_code=?, capacity=?, status=?,
+               animal_type_code=?, habitat_type=?, shape=?, length_m=?, width_m=?, depth_m=?,
+               volume_m3=?, water_temp_c=?, water_ph=?, dissolved_oxygen=?, notes=? WHERE id=?""",
+            (
+                code_val, name, category_code, capacity, status,
+                animal_type_code, habitat_type, shape, length_m, width_m, depth_m,
+                volume_m3, water_temp, water_ph, oxygen, notes, int(row_id),
+            ),
+        )
+        new_id = int(row_id)
+    else:
+        dup = db.con.execute("SELECT id FROM pens WHERE code=?", (code_val,)).fetchone()
+        if dup:
+            raise ValueError(f"Un enclos avec le code « {code_val} » existe déjà.")
+        cur = db.con.execute(
+            """INSERT INTO pens(
+                code, name, category_code, capacity, status,
+                animal_type_code, habitat_type, shape, length_m, width_m, depth_m,
+                volume_m3, water_temp_c, water_ph, dissolved_oxygen, notes
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                code_val, name, category_code, capacity, status,
+                animal_type_code, habitat_type, shape, length_m, width_m, depth_m,
+                volume_m3, water_temp, water_ph, oxygen, notes,
+            ),
+        )
+        new_id = int(cur.lastrowid)
+    db.con.commit()
+    return dict(db.con.execute("SELECT * FROM pens WHERE id=?", (new_id,)).fetchone())
+
+
+def _legacy_cattle_projection(db, hab_map: dict | None = None) -> list[dict]:
+    """Read-only projection of cows/heifers/calves for unified modular views (overview, groups, resting_place, genealogy, growth)."""
+    animals_by_num: dict[str, dict] = {}
+    try:
+        for r in db.con.execute("SELECT * FROM animals").fetchall():
+            num = str(r["number"] or "").strip()
+            if num:
+                animals_by_num[num] = dict(r)
+    except Exception:  # noqa: BLE001
+        animals_by_num = {}
+
+    group_names: dict[int, str] = {}
+    try:
+        for r in db.con.execute("SELECT id, name FROM cow_groups").fetchall():
+            group_names[int(r["id"])] = str(r["name"] or "")
+    except Exception:  # noqa: BLE001
+        group_names = {}
+
+    latest_weights: dict[tuple[str, int], float] = {}
+    try:
+        for r in db.con.execute(
+            "SELECT animal_type, animal_id, weight FROM weights WHERE animal_type IN ('cow','heifer','calf') ORDER BY day DESC, id DESC"
+        ).fetchall():
+            key = (str(r["animal_type"]), int(r["animal_id"]))
+            if key not in latest_weights and r["weight"] is not None:
+                latest_weights[key] = float(r["weight"])
+    except Exception:  # noqa: BLE001
+        latest_weights = {}
+
+    out: list[dict] = []
+    # 1. Cows
+    for r in db.con.execute("SELECT * FROM cows ORDER BY id DESC").fetchall():
+        c = dict(r)
+        num = str(c.get("number") or "").strip()
+        a_row = animals_by_num.get(num) or {}
+        pen_id = a_row.get("current_pen_id")
+        gid = c.get("group_id")
+        syn_id = -100000 - int(c["id"])
+        out.append({
+            "id": syn_id,
+            "is_legacy_cattle": True,
+            "legacy_kind": "cow",
+            "legacy_id": int(c["id"]),
+            "animals_row_id": a_row.get("id"),
+            "dam_animals_id": a_row.get("dam_id"),
+            "sire_animals_id": a_row.get("sire_id"),
+            "animal_type_code": "cows",
+            "tag_or_batch": num or f"COW-{c['id']}",
+            "name": c.get("race") or "",
+            "breed": c.get("race") or "",
+            "sex": "Femelle",
+            "count": 1,
+            "avg_weight_kg": latest_weights.get(("cow", int(c["id"]))),
+            "pen_id": pen_id,
+            "habitat_label": (hab_map or {}).get(pen_id, "—") if pen_id is not None else "—",
+            "status": "active",
+            "birth_or_stock_date": a_row.get("birth_date") or c.get("last_calving") or None,
+            "group_name": group_names.get(int(gid), "") if gid is not None else "",
+            "sire_ref": a_row.get("sire_or_semen") or "",
+            "dam_ref": "",
+            "notes": c.get("notes") or "",
+        })
+    # 2. Heifers
+    for r in db.con.execute("SELECT * FROM heifers ORDER BY id DESC").fetchall():
+        h = dict(r)
+        num = str(h.get("number") or "").strip()
+        a_row = animals_by_num.get(num) or {}
+        pen_id = a_row.get("current_pen_id")
+        syn_id = -200000 - int(h["id"])
+        out.append({
+            "id": syn_id,
+            "is_legacy_cattle": True,
+            "legacy_kind": "heifer",
+            "legacy_id": int(h["id"]),
+            "animals_row_id": a_row.get("id"),
+            "dam_animals_id": a_row.get("dam_id"),
+            "sire_animals_id": a_row.get("sire_id"),
+            "animal_type_code": "cows",
+            "tag_or_batch": num or f"GEN-{h['id']}",
+            "name": "Génisse",
+            "breed": "",
+            "sex": "Femelle",
+            "count": 1,
+            "avg_weight_kg": latest_weights.get(("heifer", int(h["id"]))),
+            "pen_id": pen_id,
+            "habitat_label": (hab_map or {}).get(pen_id, "—") if pen_id is not None else "—",
+            "status": "active",
+            "birth_or_stock_date": h.get("birth") or a_row.get("birth_date") or None,
+            "group_name": "Génisses",
+            "sire_ref": a_row.get("sire_or_semen") or "",
+            "dam_ref": "",
+            "notes": h.get("notes") or "",
+        })
+    # 3. Calves
+    for r in db.con.execute("SELECT * FROM calves ORDER BY id DESC").fetchall():
+        v = dict(r)
+        num = str(v.get("number") or "").strip()
+        a_row = animals_by_num.get(num) or {}
+        pen_id = a_row.get("current_pen_id")
+        syn_id = -300000 - int(v["id"])
+        raw_sex = str(v.get("sex") or "").strip()
+        sex_lbl = "Femelle" if raw_sex.upper().startswith("F") else ("Mâle" if raw_sex.upper().startswith("M") else raw_sex)
+        out.append({
+            "id": syn_id,
+            "is_legacy_cattle": True,
+            "legacy_kind": "calf",
+            "legacy_id": int(v["id"]),
+            "animals_row_id": a_row.get("id"),
+            "dam_animals_id": a_row.get("dam_id"),
+            "sire_animals_id": a_row.get("sire_id"),
+            "animal_type_code": "cows",
+            "tag_or_batch": num or f"VEAU-{v['id']}",
+            "name": "Veau",
+            "breed": "",
+            "sex": sex_lbl,
+            "count": 1,
+            "avg_weight_kg": latest_weights.get(("calf", int(v["id"]))),
+            "pen_id": pen_id,
+            "habitat_label": (hab_map or {}).get(pen_id, "—") if pen_id is not None else "—",
+            "status": "active",
+            "birth_or_stock_date": v.get("birth") or a_row.get("birth_date") or None,
+            "group_name": "NURSRIE",
+            "sire_ref": a_row.get("sire_or_semen") or "",
+            "dam_ref": str(v.get("mother") or "").strip(),
+            "notes": v.get("notes") or "",
+        })
+    return out
+
+
+def species_overview(db, code: str) -> dict:
+    atype_row = db.con.execute("SELECT * FROM animal_types WHERE code=?", (code,)).fetchone()
+    if not atype_row:
+        raise ValueError(f"Espèce introuvable : {code}")
+    atype = dict(atype_row)
+
+    habitats = habitats_for_species(db, code)
+    hab_map = {h["id"]: h["code"] + (f" — {h['name']}" if h.get("name") else "") for h in habitats}
+
+    animals = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT * FROM species_animals WHERE animal_type_code=? ORDER BY status='active' DESC, id DESC",
+            (code,),
+        ).fetchall()
+    ]
+    for a in animals:
+        a["habitat_label"] = hab_map.get(a.get("pen_id"), "—")
+    if code == "cows":
+        cattle_proj = _legacy_cattle_projection(db, hab_map)
+        if cattle_proj:
+            animals = animals + cattle_proj
+
+    nutrition_logs = [
+        dict(r)
+        for r in db.con.execute(
+            """SELECT n.*, w.name AS warehouse_item_name
+               FROM species_nutrition_logs n
+               LEFT JOIN warehouse_items w ON w.id = n.warehouse_item_id
+               WHERE n.animal_type_code=? ORDER BY n.log_date DESC, n.id DESC LIMIT 120""",
+            (code,),
+        ).fetchall()
+    ]
+    health_logs = [
+        dict(r)
+        for r in db.con.execute(
+            """SELECT h.*, w.name AS warehouse_item_name
+               FROM species_health_logs h
+               LEFT JOIN warehouse_items w ON w.id = h.warehouse_item_id
+               WHERE h.animal_type_code=? ORDER BY h.event_date DESC, h.id DESC LIMIT 120""",
+            (code,),
+        ).fetchall()
+    ]
+    production_logs = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT * FROM species_production_logs WHERE animal_type_code=? ORDER BY log_date DESC, id DESC LIMIT 120",
+            (code,),
+        ).fetchall()
+    ]
+    if code == "cows":
+        tasks = [
+            dict(r)
+            for r in db.con.execute(
+                "SELECT * FROM care_tasks WHERE animal_type IN ('cows','cow','heifer','calf','herd') ORDER BY completed, due_date, id"
+            ).fetchall()
+        ]
+    else:
+        tasks = [
+            dict(r)
+            for r in db.con.execute(
+                "SELECT * FROM care_tasks WHERE animal_type=? ORDER BY completed, due_date, id",
+                (code,),
+            ).fetchall()
+        ]
+
+    total_head = sum(int(a.get("count") or 0) for a in animals if a.get("status") == "active")
+    total_capacity = sum(int(h.get("capacity") or 0) for h in habitats)
+    total_occ = sum(int(h.get("occupied") or 0) for h in habitats)
+    occ_rate = round(min(100.0, (total_occ / total_capacity) * 100.0), 1) if total_capacity > 0 else 0.0
+
+    wh_feeds = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT id, batch_id, name, category, quantity, unit, min_stock_threshold, unit_cost, location, expiry_date FROM warehouse_items WHERE category IN ('harvested_crop', 'feed', 'supplement') AND quantity > 0 ORDER BY name"
+        ).fetchall()
+    ]
+    wh_meds = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT id, batch_id, name, category, quantity, unit, unit_cost FROM warehouse_items WHERE category IN ('medicine', 'supplement') AND quantity > 0 ORDER BY name"
+        ).fetchall()
+    ]
+    feed_links = list_species_feeds(db, code)
+    sp_settings = get_species_settings(db, code)
+    char_summary = species_characteristics_summary(sp_settings)
+    try:
+        groups_summary = evaluate_animal_groups(db, code, apply_assignments=False)
+    except Exception:  # noqa: BLE001
+        groups_summary = {"groups": [], "ungrouped_animals": [], "legacy_cow_groups": []}
+
+    return {
+        "species": atype,
+        "habitats": habitats,
+        "animals": animals,
+        "nutrition_logs": nutrition_logs,
+        "health_logs": health_logs,
+        "production_logs": production_logs,
+        "tasks": tasks,
+        "warehouse_feeds": wh_feeds,
+        "linked_feeds": feed_links["linked_feeds"],
+        "available_warehouse_feeds": feed_links["available_warehouse_feeds"],
+        "species_settings": sp_settings,
+        "characteristics_summary": char_summary,
+        "groups_summary": groups_summary,
+        "production_catalog": PRODUCTION_TYPES_CATALOG,
+        "production_calculation_methods": PRODUCTION_CALCULATION_METHODS,
+        "module_catalog": ANIMAL_MODULE_CATALOG,
+        "warehouse_meds": wh_meds,
+        "kpis": {
+            "total_count": total_head,
+            "batches_count": len([a for a in animals if a.get("status") == "active"]),
+            "habitats_count": len(habitats),
+            "occupancy_rate": occ_rate,
+            "total_capacity": total_capacity,
+            "total_revenue": round(sum(float(p.get("revenue_amount") or 0) for p in production_logs), 2),
+            "feed_cost": round(sum(float(n.get("cost") or 0) for n in nutrition_logs), 2),
+            "health_cost": round(sum(float(h.get("cost") or 0) for h in health_logs), 2),
+            "linked_feeds_count": len(feed_links["linked_feeds"]),
+        },
+    }
+
+
+# ------------------------------------------------------------ per-animal feed links
+def list_species_feeds(db, code: str) -> dict:
+    code = str(code or "cows").strip()
+    if not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    linked_rows = db.con.execute(
+        """SELECT l.id AS link_id, l.animal_type_code, l.warehouse_item_id, l.custom_name,
+                  l.ration_share_note, l.is_active, l.created_at AS linked_at,
+                  w.batch_id, w.name, w.category, w.quantity, w.unit, w.min_stock_threshold,
+                  w.unit_cost, w.harvest_date, w.expiry_date, w.location, w.notes
+           FROM species_feed_links l
+           JOIN warehouse_items w ON w.id = l.warehouse_item_id
+           WHERE l.animal_type_code=? AND l.is_active=1
+           ORDER BY w.name, l.id""",
+        (code,),
+    ).fetchall()
+    linked_feeds: list[dict] = []
+    linked_wh_ids: set[int] = set()
+    for r in linked_rows:
+        item = dict(r)
+        q = float(item.get("quantity") or 0)
+        th = float(item.get("min_stock_threshold") or 0)
+        item["is_low"] = bool(th > 0 and q <= th)
+        item["display_name"] = item.get("custom_name") or item["name"]
+        linked_wh_ids.add(int(item["warehouse_item_id"]))
+        linked_feeds.append(item)
+
+    all_wh_feeds = [
+        dict(r)
+        for r in db.con.execute(
+            """SELECT id, batch_id, name, category, quantity, unit, min_stock_threshold,
+                      unit_cost, harvest_date, expiry_date, location
+               FROM warehouse_items
+               WHERE category IN ('feed', 'supplement', 'harvested_crop') AND quantity > 0
+               ORDER BY name, id DESC"""
+        ).fetchall()
+    ]
+    available = [w for w in all_wh_feeds if int(w["id"]) not in linked_wh_ids]
+    return {
+        "animal_type_code": code,
+        "linked_feeds": linked_feeds,
+        "available_warehouse_feeds": available,
+    }
+
+
+def link_species_feed(
+    db,
+    code: str,
+    warehouse_item_id: int,
+    custom_name: str = "",
+    ration_share_note: str = "",
+) -> dict:
+    code = str(code or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    wh_id = int(warehouse_item_id)
+    wh = db.con.execute("SELECT * FROM warehouse_items WHERE id=?", (wh_id,)).fetchone()
+    if not wh:
+        raise ValueError("Article d'entrepôt introuvable.")
+    if str(wh["category"] or "") not in ("feed", "supplement", "harvested_crop", "other"):
+        raise ValueError("Seuls les aliments, suppléments ou récoltes de l'entrepôt peuvent être liés à la nutrition.")
+    cname = str(custom_name or "").strip() or None
+    note = str(ration_share_note or "").strip() or None
+    db.con.execute(
+        """INSERT INTO species_feed_links(animal_type_code, warehouse_item_id, custom_name, ration_share_note, is_active)
+           VALUES(?,?,?,?,1)
+           ON CONFLICT(animal_type_code, warehouse_item_id)
+           DO UPDATE SET custom_name=COALESCE(excluded.custom_name, species_feed_links.custom_name),
+                         ration_share_note=COALESCE(excluded.ration_share_note, species_feed_links.ration_share_note),
+                         is_active=1""",
+        (code, wh_id, cname, note),
+    )
+    db.con.commit()
+    return list_species_feeds(db, code)
+
+
+def unlink_species_feed(db, code: str, link_or_wh_id: int) -> dict:
+    code = str(code or "").strip()
+    target = int(link_or_wh_id)
+    db.con.execute(
+        "DELETE FROM species_feed_links WHERE animal_type_code=? AND (id=? OR warehouse_item_id=?)",
+        (code, target, target),
+    )
+    db.con.commit()
+    return list_species_feeds(db, code)
+
+
+# ------------------------------------------------------------ per-animal settings & 8 production types
+_DEFAULT_PRODUCTION_BY_SPECIES = DEFAULT_PRODUCTION_BY_SPECIES
+_DEFAULT_BIOLOGY_BY_SPECIES = DEFAULT_BIOLOGY_BY_SPECIES
+
+
+def _default_menu_config(code: str, animal_type: dict | None = None) -> dict:
+    """Menu par défaut : 6 entrées de base (avec Bassins pour les milieux aquatiques)."""
+    c = str(code or "cows").strip()
+    profile = get_animal_default_profile(c, animal_type)
+    items = [dict(item) for item in BASE_MENU_ITEMS]
+    menu_overrides = profile.get("menu_overrides") or {}
+    for item in items:
+        ov = menu_overrides.get(item.get("key"))
+        if isinstance(ov, dict):
+            item.update(ov)
+    items.sort(key=lambda x: (x.get("order", 50), x["key"]))
+    return {"base_items": items, "custom_sections": []}
+
+
+_slug_hash = slug_hash
+_unique_key = unique_key
+
+
+def _normalize_custom_sections(raw_sections) -> list[dict]:
+    return normalize_custom_sections(raw_sections, BASE_MENU_KEYS)
+
+
+def _normalize_menu_config(default_cfg: dict, raw_cfg) -> dict:
+    return normalize_menu_config(default_cfg, raw_cfg, BASE_MENU_KEYS)
+
+
+def _default_sheep_program() -> dict:
+    """Programme ovin par défaut : 3 agnelages en 2 ans (cycle 243 j, lots décalés de 81 j)."""
+    return _preload_default_sheep_program()
+
+
+def _default_modules(code: str) -> dict:
+    """Modules optionnels : tous désactivés par défaut, aucun silo codé en dur."""
+    return dict(ANIMAL_MODULE_DEFAULT)
+
+
+def _default_characteristics(code: str) -> dict:
+    """Caractéristiques biologiques / saisonnalité, toutes facultatives."""
+    return default_characteristics()
+
+
+def default_species_settings(code: str, animal_type: dict | None = None) -> dict:
+    c = str(code or "cows").strip()
+    profile = get_animal_default_profile(c, animal_type)
+    return build_neutral_settings(
+        c,
+        biology=profile["biology"],
+        alert_thresholds=profile["alert_thresholds"],
+        feed_rations=profile["feed_rations"],
+        health_stages=profile["health_stages"],
+        enabled_production=profile["enabled_production_types"],
+        production_catalog=PRODUCTION_TYPES_CATALOG,
+        menu_items=BASE_MENU_ITEMS,
+        menu_overrides=profile.get("menu_overrides"),
+        module_defaults=_default_modules(c),
+        characteristics=_default_characteristics(c),
+        cycle_program=profile.get("cycle_program"),
+    )
+
+
+_deep_merge = deep_merge
+
+
+def get_species_settings(db, code: str) -> dict:
+    code = str(code or "cows").strip()
+    row_sp = db.con.execute("SELECT * FROM animal_types WHERE code=?", (code,)).fetchone()
+    if not row_sp:
+        raise ValueError(f"Espèce introuvable : {code}")
+    sp = dict(row_sp)
+    defaults = default_species_settings(code, sp)
+
+    saved_raw = db.con.execute(
+        "SELECT settings_json FROM species_settings WHERE animal_type_code=?", (code,)
+    ).fetchone()
+    stored: dict = {}
+    if saved_raw and saved_raw["settings_json"]:
+        try:
+            stored = json.loads(saved_raw["settings_json"])
+        except Exception:  # noqa: BLE001
+            stored = {}
+
+    merged = _deep_merge(defaults, stored)
+
+    # For cows, synchronize with authoritative `settings` and `inra_requirements`
+    if code == "cows":
+        cfg = db.settings()
+        merged["cow_settings"] = {
+            "gest_H": cfg.get("gest_H", 282),
+            "gest_M": cfg.get("gest_M", 288),
+            "gest_F": cfg.get("gest_F", 290),
+            "gest_B A": cfg.get("gest_B A", 289),
+            "default_gestation": cfg.get("default_gestation", 282),
+            "dry_before_calving": cfg.get("dry_before_calving", 60),
+            "weaning_age": cfg.get("weaning_age", 90),
+            "nursrie_max_age_days": cfg.get("nursrie_max_age_days", 90),
+            "dry_alert_days": cfg.get("dry_alert_days", 15),
+            "calving_alert_before": cfg.get("calving_alert_before", 21),
+            "calving_alert_after": cfg.get("calving_alert_after", 10),
+            "ia_alert_days": cfg.get("ia_alert_days", 50),
+            "dg_days": cfg.get("dg_days", 44),
+            "weaning_alert_days": cfg.get("weaning_alert_days", 15),
+            "temp_alert_threshold": cfg.get("temp_alert_threshold", 39.2),
+            "lactation_days": cfg.get("lactation_days", 305),
+            "kg_per_litre": cfg.get("kg_per_litre", 1.03),
+            "milk_price": cfg.get("milk_price", 0.0),
+            "maint_ufl": cfg.get("maint_ufl", 5.2),
+            "maint_pdin": cfg.get("maint_pdin", 375),
+            "maint_pdie": cfg.get("maint_pdie", 375),
+            "maint_p": cfg.get("maint_p", 30),
+            "maint_ca": cfg.get("maint_ca", 40),
+            "litre_ufl": cfg.get("litre_ufl", 0.44),
+            "litre_pdin": cfg.get("litre_pdin", 48),
+            "litre_pdie": cfg.get("litre_pdie", 48),
+            "litre_p": cfg.get("litre_p", 1.7),
+            "litre_ca": cfg.get("litre_ca", 3.5),
+            "ration_cb_min": cfg.get("ration_cb_min", 17),
+            "vl14_min_inclusion_dm": cfg.get("vl14_min_inclusion_dm", 0.05),
+            "over_coverage_pct": cfg.get("over_coverage_pct", 105.0),
+            "dry_mandatory_vl14": bool(int(cfg.get("dry_mandatory_vl14", 1) or 0)),
+        }
+        try:
+            from services.ration_rules import DEFAULT_PHASE_RULES, normalize_rules
+            merged["cow_phase_rules"] = normalize_rules(db.inra_requirements(), cfg)
+            merged["cow_phase_defaults"] = DEFAULT_PHASE_RULES
+        except Exception:  # noqa: BLE001
+            pass
+
+    # Normalize enabled production types + type preferences + custom types
+    prod = merged.setdefault("production", {})
+    enabled_keys = [k for k in (prod.get("enabled_types") or []) if k in PRODUCTION_TYPE_KEYS]
+    # Never re-inject species defaults here: an empty list is a deliberate
+    # choice (a freshly added animal starts with no production in its menu).
+    prod["enabled_types"] = enabled_keys
+    prod["type_prefs"] = normalize_item_prefs(
+        prod.get("type_prefs"),
+        PRODUCTION_TYPES_CATALOG,
+        PRODUCTION_CALCULATION_KEYS,
+        "manual",
+    )
+    prod["custom_types"] = normalize_custom_types(
+        prod.get("custom_types"),
+        PRODUCTION_CALCULATION_KEYS,
+        fallback_key="custom",
+        default_method="manual",
+        round_values=False,
+    )
+
+    # Caractéristiques (saisonnalité + traits libres) — champs facultatifs.
+    merged["characteristics"] = normalize_characteristics(
+        merged.get("characteristics"), _default_characteristics(code)
+    )
+
+    # Modules optionnels : booléens, avec repli sur les valeurs par défaut.
+    raw_mods = merged.get("modules") if isinstance(merged.get("modules"), dict) else {}
+    default_mods = _default_modules(code)
+    merged["modules"] = {
+        key: bool(raw_mods.get(key, default_mods.get(key, False)))
+        for key in ANIMAL_MODULE_KEYS
+    }
+
+    merged["menu_config"] = _normalize_menu_config(
+        _default_menu_config(code, sp), merged.get("menu_config")
+    )
+    merged["production_catalog"] = PRODUCTION_TYPES_CATALOG
+    merged["production_calculation_methods"] = PRODUCTION_CALCULATION_METHODS
+    merged["module_catalog"] = ANIMAL_MODULE_CATALOG
+    merged["species"] = sp
+    return merged
+
+
+#: Routage par espèce : les vaches conservent leurs pages spécialisées
+#: (effectif, enclos, ration, santé, tâches) au lieu des vues génériques.
+_COW_ROUTE_BY_KEY = {
+    "overview": "species/cows/overview",
+    "habitats": "herd",
+    "nutrition": "fodder",
+    "health": "health",
+    "tasks": "species/cows/production",
+    "settings": "species/cows/settings",
+}
+
+
+def _species_route(code: str, key: str) -> str:
+    """Route d'une entrée de base : les 6 onglets standard.
+
+    Les clés historiques (overview, habitats, nutrition, health, tasks) sont
+    conservées pour la compatibilité des réglages et des tests, mais elles
+    pointent désormais vers les onglets normalisés : tableau de bord, liste,
+    santé, alimentation, revenus/consommation et paramètres.
+    """
+    if code == "cows":
+        return _COW_ROUTE_BY_KEY.get(key, f"species/cows/{key}")
+    if key == "sheep_program":
+        return "sheep_program"
+    tab_key = {
+        "overview": "overview",
+        "habitats": "list",
+        "nutrition": "nutrition",
+        "health": "health",
+        "tasks": "production",
+        "settings": "settings",
+    }.get(key, key)
+    return f"species/{code}/{tab_key}"
+
+
+def _species_tab_route(code: str, tab: str) -> str:
+    """Route de l'onglet standard (dashboard/list/health/food/incomes/settings).
+
+    Les vaches conservent leurs écrans riches (herd, fodder, health…) pour les
+    onglets équivalents ; les autres animaux utilisent la vue unifiée.
+    """
+    if code == "cows":
+        return {
+            "dashboard": "species/cows/overview",
+            "list": "herd",
+            "health": "health",
+            "food": "fodder",
+            "incomes_consumption": "species/cows/production",
+            "settings": "species/cows/settings",
+        }.get(tab, f"species/cows/{tab}")
+    return {
+        "dashboard": f"species/{code}/overview",
+        "list": f"species/{code}/list",
+        "health": f"species/{code}/health",
+        "food": f"species/{code}/nutrition",
+        "incomes_consumption": f"species/{code}/production",
+        "settings": f"species/{code}/settings",
+    }.get(tab, f"species/{code}/{tab}")
+
+
+def _production_route(code: str, prod_key: str) -> str:
+    """Route d'un type de production : le lait vache garde son écran dédié ``#/milk``."""
+    if code == "cows" and str(prod_key) == "milk":
+        return "milk"
+    return f"species/{code}/production/{prod_key}"
+
+
+def _module_route(code: str, module_key: str) -> str:
+    """Route d'un module optionnel activé pour un animal."""
+    if module_key == "sheep_program":
+        return "sheep_program"
+    if code == "cows":
+        return {
+            "resting_place": "species/cows/resting_place",
+            "habitats": "pens",
+            "groups": "species/cows/groups",
+            "genealogy": "herd/genealogy",
+            "growth": "milk/growth",
+            "rations": "ration",
+            "tasks": "herd/tasks",
+            "phase_rules": "species/cows/settings",
+        }.get(module_key, f"species/cows/{module_key}")
+    return {
+        "resting_place": f"species/{code}/resting_place",
+        "habitats": f"species/{code}/habitats",
+        "groups": f"species/{code}/groups",
+        "genealogy": f"species/{code}/genealogy",
+        "growth": f"species/{code}/growth",
+        "rations": f"species/{code}/nutrition",
+        "tasks": f"species/{code}/tasks",
+        "phase_rules": f"species/{code}/health",
+    }.get(module_key, f"species/{code}/{module_key}")
+
+
+def resolve_species_menu(db, species_row, settings_doc: dict | None = None) -> list[dict]:
+    """Menu latéral effectif d'une espèce (base personnalisée + productions + sections).
+
+    Chaque entrée porte ``key``, ``kind``, ``label_fr``/``label_ar``, ``icon`` et
+    ``route``. C'est ce que ``list_animal_types()`` attache à ``menu_items`` pour
+    que le menu latéral (nav.js) reste toujours synchronisé avec les réglages.
+    """
+    row = dict(species_row or {})
+    code = str(row.get("code") or "").strip()
+    if not code:
+        return []
+    if isinstance(settings_doc, dict):
+        settings = settings_doc
+    else:
+        try:
+            settings = get_species_settings(db, code)
+        except Exception:  # noqa: BLE001 - menu de secours si la config est illisible
+            settings = default_species_settings(code, row)
+    prod = settings.get("production") or {}
+    type_prefs = prod.get("type_prefs") or {}
+    enabled = list(prod.get("enabled_types") or [])
+    custom_types = [ct for ct in (prod.get("custom_types") or []) if isinstance(ct, dict)]
+    menu_cfg = settings.get("menu_config") or _default_menu_config(code, row)
+
+    tab_order = {"dashboard": 10, "list": 20, "health": 30, "food": 40,
+                 "incomes_consumption": 50, "settings": 900}
+    items: list[dict] = []
+    seen_routes: set[str] = set()
+    settings_base = None
+    for base in sorted(menu_cfg.get("base_items") or [],
+                       key=lambda x: (x.get("order", 50), str(x.get("key")))):
+        key = str(base.get("key") or "").strip()
+        if key == "settings":
+            settings_base = base
+            continue
+        if key not in BASE_MENU_KEYS or not base.get("visible", True):
+            continue
+        tab = str(base.get("tab") or {
+            "overview": "dashboard", "habitats": "list", "nutrition": "food",
+            "health": "health", "tasks": "incomes_consumption",
+        }.get(key, key))
+        lbl_fr = base.get("label_fr") or key
+        lbl_ar = base.get("label_ar") or lbl_fr
+        default_base = next((b for b in BASE_MENU_ITEMS if b.get("key") == key), {})
+        is_custom_label = (
+            str(lbl_fr) != str(default_base.get("label_fr") or "")
+            or str(lbl_ar) != str(default_base.get("label_ar") or "")
+        )
+        if tab == "dashboard" and not is_custom_label:
+            lbl_fr, lbl_ar = "Tableau de bord", "لوحة القيادة"
+        elif tab == "list" and not is_custom_label:
+            lbl_fr, lbl_ar = "Liste", "القائمة"
+        route = _species_route(code, key)
+        if route in seen_routes:
+            continue
+        seen_routes.add(route)
+        items.append({
+            "key": key, "kind": "base", "tab": tab,
+            "tab_order": int(base.get("tab_order", tab_order.get(tab, 50))),
+            "label_fr": lbl_fr,
+            "label_ar": lbl_ar,
+            "icon": base.get("icon") or "paw",
+            # ``route`` reste la route historique ; ``tab_route`` est la route
+            # normalisée utilisée par la navigation unifiée.
+            "route": route,
+            "tab_route": _species_tab_route(code, tab),
+        })
+    # Production types enabled for this species, each with its own name/icon.
+    for p in PRODUCTION_TYPES_CATALOG:
+        key = p["key"]
+        if key == "other" or key not in enabled:
+            continue
+        pref = type_prefs.get(key) or {}
+        if not pref.get("show_in_menu", True):
+            continue
+        lbl_fr = pref.get("label_fr") or p["name_fr"]
+        lbl_ar = pref.get("label_ar") or p["name_ar"]
+        icon = pref.get("icon") or p.get("icon") or "other"
+        if code == "cows" and key == "milk":
+            # Le lait vache garde son libellé et son icône emblématiques tant
+            # que l'utilisateur ne les a pas personnalisés.
+            lbl_fr = pref.get("label_fr") or "Lait"
+            lbl_ar = pref.get("label_ar") or "الحليب"
+            icon = pref.get("icon") or "milk"
+        route = _production_route(code, key)
+        if route in seen_routes:
+            continue
+        seen_routes.add(route)
+        items.append({
+            "key": f"prod_{key}", "kind": "production", "prod_key": key,
+            "tab": "incomes_consumption", "tab_order": 60,
+            "label_fr": lbl_fr,
+            "label_ar": lbl_ar,
+            "icon": icon,
+            "route": route,
+            "tab_route": route,
+        })
+    for ct in custom_types:
+        if not ct.get("show_in_menu", True):
+            continue
+        ckey = str(ct.get("key") or "").strip()
+        if not ckey:
+            continue
+        lbl_fr = ct.get("label_fr") or ct.get("label_ar") or ckey
+        route = _production_route(code, ckey)
+        if route in seen_routes:
+            continue
+        seen_routes.add(route)
+        items.append({
+            "key": f"cprod_{ckey}", "kind": "production", "prod_key": ckey,
+            "tab": "incomes_consumption", "tab_order": 61,
+            "metric_label": lbl_fr,
+            "label_fr": lbl_fr,
+            "label_ar": ct.get("label_ar") or lbl_fr,
+            "icon": ct.get("icon") or "other",
+            "route": route,
+            "tab_route": route,
+        })
+    # User-defined custom tracking sections (فحص الخلايا, جودة المياه, الجز…).
+    for sec in menu_cfg.get("custom_sections") or []:
+        if not sec.get("show_in_menu", True):
+            continue
+        skey = str(sec.get("key") or "").strip()
+        if not skey:
+            continue
+        lbl_fr = sec.get("label_fr") or sec.get("label_ar") or skey
+        route = f"species/{code}/custom/{skey}"
+        if route in seen_routes:
+            continue
+        seen_routes.add(route)
+        items.append({
+            "key": f"sec_{skey}", "kind": "custom_section", "section_key": skey,
+            "tab": "custom", "tab_order": 200,
+            "label_fr": lbl_fr,
+            "label_ar": sec.get("label_ar") or lbl_fr,
+            "icon": sec.get("icon") or "tag",
+            "unit": sec.get("unit") or "",
+            "route": route,
+            "tab_route": route,
+        })
+    # Optional Lego modules enabled for this species (only dedicated view modules).
+    mods = settings.get("modules") or {}
+    is_pond = row.get("habitat_type") == "pond" or code == "fish"
+    module_menu_defs = (
+        ("resting_place", "Lieux de repos", "أماكن الراحة", "pens"),
+        ("groups", "Groupes", "المجموعات", "pens"),
+        ("genealogy", "Généalogie", "النسب", "tag"),
+        ("growth", "Croissance & GMQ", "النمو", "scale"),
+        ("habitats", "Bassins" if is_pond else "Habitats", "الأحواض" if is_pond else "الموائل", "pond" if is_pond else "pens"),
+        ("tasks", "Tâches", "المهام", "tasks"),
+        ("sheep_program", "Programme reproduction", "برنامج التكاثر", "calendar"),
+    )
+    for m_idx, (mkey, mlbl_fr, mlbl_ar, mic) in enumerate(module_menu_defs):
+        if not mods.get(mkey):
+            continue
+        route = _module_route(code, mkey)
+        if route in seen_routes:
+            continue
+        seen_routes.add(route)
+        items.append({
+            "key": f"mod_{mkey}", "kind": "module", "module_key": mkey,
+            "tab": mkey, "tab_order": 120 + m_idx,
+            "label_fr": mlbl_fr,
+            "label_ar": mlbl_ar,
+            "icon": mic,
+            "route": route,
+            "tab_route": route,
+        })
+    # Routes historiques des vaches : conservées dans le menu pour les liens
+    # profonds / favoris si aucun module visible ne porte déjà la route.
+    if code == "cows":
+        for key, route, lbl_fr, lbl_ar, ic in (
+            ("legacy_pens", "pens", "Enclos", "الحظائر", "pens"),
+            ("legacy_tasks", "herd/tasks", "Tâches", "المهام", "tasks"),
+        ):
+            if route in seen_routes:
+                continue
+            items.append({
+                "key": key, "kind": "legacy", "route": route,
+                "label_fr": lbl_fr, "label_ar": lbl_ar, "icon": ic,
+            })
+    settings_base = settings_base or {"label_fr": "Paramètres de l’animal",
+                                      "label_ar": "إعدادات الحيوان", "icon": "settings"}
+    items.append({
+        "key": "settings", "kind": "base", "tab": "settings", "tab_order": 900,
+        "label_fr": settings_base.get("label_fr") or "Paramètres de l’animal",
+        "label_ar": settings_base.get("label_ar") or "إعدادات الحيوان",
+        "icon": settings_base.get("icon") or "settings",
+        "route": _species_route(code, "settings"),
+        "tab_route": _species_tab_route(code, "settings"),
+    })
+    return items
+
+
+# ------------------------------------------------------------ custom sections logs
+def list_species_custom_logs(db, code: str, section_key: str = "") -> list[dict]:
+    code = str(code or "").strip()
+    if not code:
+        raise ValueError("Espèce obligatoire.")
+    sql = "SELECT * FROM species_custom_logs WHERE animal_type_code=?"
+    params: list = [code]
+    if str(section_key or "").strip():
+        sql += " AND section_key=?"
+        params.append(_slugify(section_key, "section"))
+    sql += " ORDER BY log_date DESC, id DESC LIMIT 300"
+    return [dict(r) for r in db.con.execute(sql, params).fetchall()]
+
+
+def save_species_custom_log(db, data: dict) -> dict:
+    code = str(data.get("animal_type_code") or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError("Espèce invalide.")
+    section_key = _slugify(data.get("section_key") or "section", "section")
+    log_date = str(data.get("log_date") or date.today().isoformat()).strip()
+    values = {
+        "animal_type_code": code,
+        "section_key": section_key,
+        "log_date": log_date,
+        "title": str(data.get("title") or "").strip() or None,
+        "value_num": round(_pos(data.get("value_num"), "Valeur", 0.0), 3),
+        "unit": str(data.get("unit") or "").strip(),
+        "status": str(data.get("status") or "").strip(),
+        "cost": round(_pos(data.get("cost"), "Coût", 0.0), 2),
+        "revenue": round(_pos(data.get("revenue"), "Recette", 0.0), 2),
+        "notes": str(data.get("notes") or "").strip() or None,
+    }
+    row_id = data.get("id")
+    if row_id not in (None, "", 0, "0"):
+        rid = int(row_id)
+        if not db.con.execute("SELECT 1 FROM species_custom_logs WHERE id=?", (rid,)).fetchone():
+            raise ValueError("Fiche de suivi introuvable.")
+        db.update("species_custom_logs", rid, values)
+        new_id = rid
+    else:
+        new_id = db.insert("species_custom_logs", values)
+    return dict(db.con.execute("SELECT * FROM species_custom_logs WHERE id=?", (new_id,)).fetchone())
+
+
+def delete_species_custom_log(db, row_id: int) -> bool:
+    rid = int(row_id)
+    if not db.con.execute("SELECT 1 FROM species_custom_logs WHERE id=?", (rid,)).fetchone():
+        raise ValueError("Fiche de suivi introuvable.")
+    db.delete("species_custom_logs", rid)
+    return True
+
+
+def save_species_settings(db, code: str, data: dict) -> dict:
+    code = str(code or "").strip()
+    row_sp = db.con.execute("SELECT * FROM animal_types WHERE code=?", (code,)).fetchone()
+    if not row_sp:
+        raise ValueError(f"Espèce introuvable : {code}")
+    data = dict(data or {})
+    current = get_species_settings(db, code)
+
+    # Validate & normalize general_breeding
+    gb = dict(current.get("general_breeding") or {})
+    if isinstance(data.get("general_breeding"), dict):
+        in_gb = data["general_breeding"]
+        for k in ("gestation_or_incubation_days", "breeding_min_age_days", "breeding_interval_days", "weaning_or_brooding_days", "productive_cycle_days"):
+            if k in in_gb and in_gb[k] not in (None, ""):
+                gb[k] = int(_pos(in_gb[k], k, gb.get(k, 0)))
+        if "avg_offspring_or_clutch" in in_gb and in_gb["avg_offspring_or_clutch"] not in (None, ""):
+            gb["avg_offspring_or_clutch"] = round(_pos(in_gb["avg_offspring_or_clutch"], "avg_offspring_or_clutch", 1.0), 2)
+        if "notes" in in_gb:
+            gb["notes"] = str(in_gb.get("notes") or "").strip()
+
+    # Validate & normalize alert_thresholds
+    at = dict(current.get("alert_thresholds") or {})
+    if isinstance(data.get("alert_thresholds"), dict):
+        in_at = data["alert_thresholds"]
+        for k in ("temp_alert_min", "temp_alert_max", "mortality_alert_pct", "stocking_density_alert_pct", "water_ph_min", "water_ph_max", "min_dissolved_oxygen"):
+            if k in in_at:
+                at[k] = None if in_at[k] in (None, "") else _f(in_at[k])
+        for k in ("low_feed_alert_days", "withdrawal_alert_days"):
+            if k in in_at and in_at[k] not in (None, ""):
+                at[k] = int(_pos(in_at[k], k, 0))
+
+    # Validate & normalize production + 8 production types + custom "other"
+    pr = dict(current.get("production") or {})
+    if isinstance(data.get("production"), dict):
+        in_pr = data["production"]
+        if "enabled_types" in in_pr:
+            raw_types = in_pr.get("enabled_types") or []
+            pr["enabled_types"] = [str(x).strip() for x in raw_types if str(x).strip() in PRODUCTION_TYPE_KEYS]
+        if "custom_types" in in_pr:
+            cleaned_custom = normalize_custom_types(
+                in_pr.get("custom_types"),
+                PRODUCTION_CALCULATION_KEYS,
+                fallback_key="custom",
+                default_method="manual",
+                round_values=True,
+            )
+            pr["custom_types"] = cleaned_custom
+            if cleaned_custom and "other" not in pr.get("enabled_types", []):
+                pr["enabled_types"] = list(pr.get("enabled_types") or []) + ["other"]
+        if isinstance(in_pr.get("type_prefs"), dict):
+            prefs = dict(pr.get("type_prefs") or {})
+            for key, pref in in_pr["type_prefs"].items():
+                if key not in PRODUCTION_TYPE_KEYS or not isinstance(pref, dict):
+                    continue
+                cur_pref = dict(prefs.get(key) or {})
+                if str(pref.get("icon") or "").strip():
+                    cur_pref["icon"] = str(pref["icon"]).strip()
+                if "label_fr" in pref:
+                    cur_pref["label_fr"] = str(pref.get("label_fr") or "").strip()
+                if "label_ar" in pref:
+                    cur_pref["label_ar"] = str(pref.get("label_ar") or "").strip()
+                if "show_in_menu" in pref:
+                    cur_pref["show_in_menu"] = bool(pref.get("show_in_menu"))
+                for k in ("default_price", "daily_target"):
+                    if k in pref:
+                        # Une valeur vide efface le champ (None) au lieu de
+                        # retomber sur un faux 0.
+                        cur_pref[k] = None if pref.get(k) in (None, "") else round(_f(pref.get(k), 0.0), 3)
+                if "quality_standard" in pref:
+                    cur_pref["quality_standard"] = str(pref.get("quality_standard") or "").strip()
+                # Règle de calcul + unité/poids. Une valeur vide efface
+                # proprement le champ (None) sans retomber sur un ancien 0.
+                if "calculation_method" in pref:
+                    calc = str(pref.get("calculation_method") or "manual").strip()
+                    cur_pref["calculation_method"] = calc if calc in PRODUCTION_CALCULATION_KEYS else "manual"
+                if "unit" in pref:
+                    cur_pref["unit"] = str(pref.get("unit") or "kg").strip() or "kg"
+                if "unit_weight" in pref:
+                    cur_pref["unit_weight"] = None if pref.get("unit_weight") in (None, "") else round(_f(pref.get("unit_weight"), 0.0), 3)
+                prefs[key] = cur_pref
+            pr["type_prefs"] = prefs
+        for k in ("default_price_per_unit", "daily_target_qty"):
+            if k in in_pr:
+                # Champs numériques facultatifs : une valeur vide les efface.
+                pr[k] = None if in_pr[k] in (None, "") else round(_pos(in_pr[k], k, 0.0), 2)
+        if "quality_standard" in in_pr:
+            pr["quality_standard"] = str(in_pr.get("quality_standard") or "").strip()
+
+    # Validate & normalize feed_rations
+    fr = dict(current.get("feed_rations") or {})
+    if isinstance(data.get("feed_rations"), dict):
+        in_fr = data["feed_rations"]
+        for k in ("daily_ration_per_head_kg", "protein_target_pct", "energy_target", "dry_matter_pct", "water_liters_per_day"):
+            if k in in_fr and in_fr[k] not in (None, ""):
+                fr[k] = round(_pos(in_fr[k], k, 0.0), 3)
+        if "feeding_frequency_per_day" in in_fr and in_fr["feeding_frequency_per_day"] not in (None, ""):
+            fr["feeding_frequency_per_day"] = max(1, int(_pos(in_fr["feeding_frequency_per_day"], "feeding_frequency_per_day", 2)))
+        if "notes" in in_fr:
+            fr["notes"] = str(in_fr.get("notes") or "").strip()
+
+    # Validate & normalize health_rules (stage-based)
+    hr = dict(current.get("health_rules") or {})
+    if isinstance(data.get("health_rules"), dict) and "stages" in data["health_rules"]:
+        stages = []
+        for st in data["health_rules"].get("stages") or []:
+            if not isinstance(st, dict):
+                continue
+            st_name = str(st.get("stage") or "").strip()
+            if not st_name:
+                continue
+            stages.append({
+                "stage": st_name,
+                "age_range_days": str(st.get("age_range_days") or "").strip(),
+                "vaccine_or_protocol": str(st.get("vaccine_or_protocol") or "").strip(),
+                "isolation_days": int(_pos(st.get("isolation_days"), "Jours d'isolement", 0)),
+                "withdrawal_days": int(_pos(st.get("withdrawal_days"), "Délai d'attente", 0)),
+                "notes": str(st.get("notes") or "").strip(),
+            })
+        hr["stages"] = stages
+
+    # Validate & normalize sheep program (3 agnelages en 2 ans, GMQ/sélection, tâches sanitaires)
+    spg = dict(current.get("sheep_program") or {})
+    if isinstance(data.get("sheep_program"), dict):
+        in_spg = data["sheep_program"]
+        for k in ("cycle_days", "lots_count", "stagger_days", "flushing_days", "lambing_offset_days", "weaning_offset_days", "ewe_count"):
+            if k in in_spg and in_spg[k] not in (None, ""):
+                spg[k] = int(_pos(in_spg[k], k, spg.get(k, 0)))
+        if "mating_start" in in_spg:
+            spg["mating_start"] = str(in_spg.get("mating_start") or "").strip()
+        for sub in ("kpis", "refs"):
+            if isinstance(in_spg.get(sub), dict):
+                cur_sub = dict(spg.get(sub) or {})
+                for k, v in in_spg[sub].items():
+                    if v not in (None, ""):
+                        cur_sub[k] = int(_pos(v, f"{sub}.{k}", cur_sub.get(k, 0))) if sub == "kpis" else round(_pos(v, f"{sub}.{k}", cur_sub.get(k, 0.0)), 2)
+                spg[sub] = cur_sub
+        if isinstance(in_spg.get("done_tasks"), dict):
+            spg["done_tasks"] = {str(k): bool(v) for k, v in in_spg["done_tasks"].items()}
+
+    # Validate & normalize characteristics (saisonnalité + traits libres)
+    chars = dict(current.get("characteristics") or {})
+    if isinstance(data.get("characteristics"), dict):
+        in_ch = data["characteristics"]
+        for key in ("activity_seasonal", "breeding_seasonal", "production_seasonal"):
+            if key in in_ch:
+                chars[key] = bool(in_ch.get(key))
+        for key in ("activity_season_months", "breeding_season_months", "production_season_months"):
+            if key in in_ch:
+                months = in_ch.get(key) if isinstance(in_ch.get(key), list) else []
+                chars[key] = sorted({int(m) for m in months if str(m).isdigit() and 1 <= int(m) <= 12})
+        if "traits" in in_ch:
+            chars["traits"] = normalize_traits(in_ch.get("traits"))
+        if "notes" in in_ch:
+            chars["notes"] = str(in_ch.get("notes") or "").strip()
+
+    # Validate & normalize optional modules (booleans only).
+    mods = dict(current.get("modules") or _default_modules(code))
+    if isinstance(data.get("modules"), dict):
+        for key in ANIMAL_MODULE_KEYS:
+            if key in data["modules"]:
+                mods[key] = bool(data["modules"].get(key))
+
+    # Validate & normalize menu personalisation (base items + custom sections)
+    menu_cfg = _normalize_menu_config(
+        _default_menu_config(code, dict(row_sp)),
+        data.get("menu_config") if isinstance(data.get("menu_config"), dict)
+        else current.get("menu_config"),
+    )
+
+    doc = {
+        "characteristics": chars,
+        "modules": mods,
+        "general_breeding": gb,
+        "alert_thresholds": at,
+        "production": pr,
+        "feed_rations": fr,
+        "health_rules": hr,
+        "sheep_program": spg,
+        "menu_config": menu_cfg,
+    }
+    db.con.execute(
+        """INSERT INTO species_settings(animal_type_code, settings_json, updated_at)
+           VALUES(?,?,CURRENT_TIMESTAMP)
+           ON CONFLICT(animal_type_code) DO UPDATE SET settings_json=excluded.settings_json, updated_at=CURRENT_TIMESTAMP""",
+        (code, json.dumps(doc, ensure_ascii=False)),
+    )
+    db.con.commit()
+    return get_species_settings(db, code)
+
+
+def reset_species_settings(db, code: str) -> dict:
+    code = str(code or "").strip()
+    if not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    db.con.execute("DELETE FROM species_settings WHERE animal_type_code=?", (code,))
+    db.con.commit()
+    return get_species_settings(db, code)
+
+
+_opt_num = opt_num
+_opt_str = opt_str
+
+
+def save_species_animal(db, data: dict) -> dict:
+    code = str(data.get("animal_type_code") or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError("Espèce invalide.")
+    tag = str(data.get("tag_or_batch") or "").strip()
+    if not tag:
+        raise ValueError("Le numéro de lot / boucle est obligatoire.")
+    count = int(_pos(data.get("count"), "Effectif / quantité", 1))
+    avg_w = _pos(data.get("avg_weight_kg"), "Poids moyen", 0.0) if data.get("avg_weight_kg") not in (None, "") else None
+    pen_id = int(data["pen_id"]) if data.get("pen_id") not in (None, "", 0, "0") else None
+    status = str(data.get("status") or "active").strip()
+    # Attributs optionnels (programme ovin : lot, poids croissance, lait, filiation, couleur)
+    ext = {
+        "lot": _opt_str(data.get("lot")),
+        "bw_kg": _opt_num(data.get("bw_kg"), "Poids naissance"),
+        "w30_kg": _opt_num(data.get("w30_kg"), "Poids 30 j"),
+        "w90_kg": _opt_num(data.get("w90_kg"), "Poids 90 j"),
+        "milk_yield": _opt_num(data.get("milk_yield"), "Lait de la mère (kg/j)"),
+        "sire_ref": _opt_str(data.get("sire_ref")),
+        "dam_ref": _opt_str(data.get("dam_ref")),
+        "color": _opt_str(data.get("color")),
+        "group_name": _opt_str(data.get("group_name")),
+        "dam_id": int(data["dam_id"]) if data.get("dam_id") not in (None, "", 0, "0") else None,
+        "sire_id": int(data["sire_id"]) if data.get("sire_id") not in (None, "", 0, "0") else None,
+    }
+    row_id = data.get("id")
+    if row_id not in (None, "", 0, "0"):
+        db.con.execute(
+            """UPDATE species_animals SET tag_or_batch=?, name=?, breed=?, pen_id=?, sex=?,
+               birth_or_stock_date=?, count=?, avg_weight_kg=?, status=?, notes=?,
+               lot=?, bw_kg=?, w30_kg=?, w90_kg=?, milk_yield=?, sire_ref=?, dam_ref=?, color=?,
+               group_name=?, dam_id=?, sire_id=?
+               WHERE id=?""",
+            (
+                tag, data.get("name") or "", data.get("breed") or "", pen_id, data.get("sex") or "",
+                data.get("birth_or_stock_date") or None, count, avg_w, status, data.get("notes") or "",
+                ext["lot"], ext["bw_kg"], ext["w30_kg"], ext["w90_kg"], ext["milk_yield"],
+                ext["sire_ref"], ext["dam_ref"], ext["color"],
+                ext["group_name"], ext["dam_id"], ext["sire_id"], int(row_id),
+            ),
+        )
+        new_id = int(row_id)
+    else:
+        cur = db.con.execute(
+            """INSERT INTO species_animals(
+                animal_type_code, tag_or_batch, name, breed, pen_id, sex,
+                birth_or_stock_date, count, avg_weight_kg, status, notes,
+                lot, bw_kg, w30_kg, w90_kg, milk_yield, sire_ref, dam_ref, color,
+                group_name, dam_id, sire_id
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                code, tag, data.get("name") or "", data.get("breed") or "", pen_id, data.get("sex") or "",
+                data.get("birth_or_stock_date") or None, count, avg_w, status, data.get("notes") or "",
+                ext["lot"], ext["bw_kg"], ext["w30_kg"], ext["w90_kg"], ext["milk_yield"],
+                ext["sire_ref"], ext["dam_ref"], ext["color"],
+                ext["group_name"], ext["dam_id"], ext["sire_id"],
+            ),
+        )
+        new_id = int(cur.lastrowid)
+    db.con.commit()
+    return dict(db.con.execute("SELECT * FROM species_animals WHERE id=?", (new_id,)).fetchone())
+
+
+def save_species_nutrition(db, data: dict) -> dict:
+    code = str(data.get("animal_type_code") or "").strip()
+    if not code:
+        raise ValueError("Espèce obligatoire.")
+    log_date = str(data.get("log_date") or date.today().isoformat()).strip()
+    qty = _pos(data.get("quantity"), "Quantité", 0.0)
+    if qty <= 0:
+        raise ValueError("La quantité distribuée doit être supérieure à 0.")
+    pen_id = int(data["pen_id"]) if data.get("pen_id") not in (None, "", 0, "0") else None
+    wh_id = int(data["warehouse_item_id"]) if data.get("warehouse_item_id") not in (None, "", 0, "0") else None
+    deduct = 1 if data.get("deduct_stock") and wh_id else 0
+
+    feed_name = str(data.get("feed_name") or "").strip()
+    unit = str(data.get("unit") or "kg").strip() or "kg"
+    cost = _pos(data.get("cost"), "Coût", 0.0)
+
+    if wh_id:
+        item = db.con.execute("SELECT * FROM warehouse_items WHERE id=?", (wh_id,)).fetchone()
+        if not item:
+            raise ValueError("Article d'entrepôt introuvable.")
+        if not feed_name:
+            feed_name = item["name"]
+        if not data.get("unit"):
+            unit = item["unit"] or unit
+        if cost == 0 and float(item["unit_cost"] or 0) > 0:
+            cost = round(qty * float(item["unit_cost"]), 2)
+    if not feed_name:
+        raise ValueError("Le nom de l'aliment est obligatoire.")
+
+    cur = db.con.execute(
+        """INSERT INTO species_nutrition_logs(
+            animal_type_code, pen_id, log_date, feed_name, warehouse_item_id,
+            quantity, unit, cost, deduct_stock, notes
+        ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+        (code, pen_id, log_date, feed_name, wh_id, qty, unit, cost, deduct, data.get("notes") or ""),
+    )
+    new_id = int(cur.lastrowid)
+    if deduct and wh_id:
+        adjust_warehouse_item(
+            db, wh_id, -qty, "feeding",
+            reason=f"Distribution alimentation ({code})",
+            ref_type="species_nutrition_logs", ref_id=new_id, movement_date=log_date,
+        )
+    if cost > 0:
+        db.con.execute(
+            """INSERT INTO transactions(day, category, animal_type, animal_id, description, amount, tx_type, scope, animal_type_code)
+               VALUES(?,?,?,?,?,?, 'expense', 'species', ?)""",
+            (log_date, "Aliment", "herd", 0, f"Nutrition {code} — {feed_name}", cost, code),
+        )
+    db.con.commit()
+    return dict(db.con.execute("SELECT * FROM species_nutrition_logs WHERE id=?", (new_id,)).fetchone())
+
+
+def save_species_health(db, data: dict) -> dict:
+    code = str(data.get("animal_type_code") or "").strip()
+    if not code:
+        raise ValueError("Espèce obligatoire.")
+    title = str(data.get("title") or "").strip()
+    if not title:
+        raise ValueError("Le libellé du soin / événement sanitaire est obligatoire.")
+    event_date = str(data.get("event_date") or date.today().isoformat()).strip()
+    event_type = str(data.get("event_type") or "treatment").strip()
+    pen_id = int(data["pen_id"]) if data.get("pen_id") not in (None, "", 0, "0") else None
+    animal_ref_id = int(data["animal_ref_id"]) if data.get("animal_ref_id") not in (None, "", 0, "0") else None
+    wh_id = int(data["warehouse_item_id"]) if data.get("warehouse_item_id") not in (None, "", 0, "0") else None
+    dosage = _pos(data.get("dosage_qty"), "Quantité / dose", 0.0)
+    unit = str(data.get("unit") or "dose").strip() or "dose"
+    cost = _pos(data.get("cost"), "Coût", 0.0)
+    deduct = 1 if data.get("deduct_stock") and wh_id and dosage > 0 else 0
+    treatment = str(data.get("treatment") or "").strip()
+    withdrawal = str(data.get("withdrawal_until") or "").strip() or None
+    vet_name = str(data.get("vet_name") or "").strip() or None
+    notes = str(data.get("notes") or "").strip() or None
+
+    if wh_id:
+        item = db.con.execute("SELECT * FROM warehouse_items WHERE id=?", (wh_id,)).fetchone()
+        if not item:
+            raise ValueError("Produit / médicament introuvable dans l'entrepôt.")
+        if not treatment:
+            treatment = item["name"]
+        if cost == 0 and dosage > 0 and float(item["unit_cost"] or 0) > 0:
+            cost = round(dosage * float(item["unit_cost"]), 2)
+
+    cur = db.con.execute(
+        """INSERT INTO species_health_logs(
+            animal_type_code, animal_ref_id, pen_id, event_type, event_date, title, treatment,
+            warehouse_item_id, dosage_qty, unit, cost, deduct_stock, withdrawal_until, vet_name, notes
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (
+            code, animal_ref_id, pen_id, event_type, event_date, title, treatment,
+            wh_id, dosage, unit, cost, deduct, withdrawal, vet_name, notes,
+        ),
+    )
+    new_id = int(cur.lastrowid)
+    if deduct and wh_id and dosage > 0:
+        adjust_warehouse_item(
+            db, wh_id, -dosage, "treatment",
+            reason=f"Soin vétérinaire ({code}) : {title}",
+            ref_type="species_health_logs", ref_id=new_id, movement_date=event_date,
+        )
+    if cost > 0:
+        db.con.execute(
+            """INSERT INTO transactions(day, category, animal_type, animal_id, description, amount, tx_type, scope, animal_type_code)
+               VALUES(?,?,?,?,?,?, 'expense', 'species', ?)""",
+            (event_date, "Vétérinaire", "herd", 0, f"Santé {code} — {title}", cost, code),
+        )
+    db.con.commit()
+    return dict(db.con.execute("SELECT * FROM species_health_logs WHERE id=?", (new_id,)).fetchone())
+
+
+def _allowed_production_labels(db, code: str) -> set[str]:
+    """Valeurs de metric_type acceptées = clés du catalogue activées, leurs libellés FR/AR, et libellés des types personnalisés."""
+    prod = get_species_settings(db, code)["production"]
+    enabled = set(prod.get("enabled_types") or [])
+    allowed: set[str] = set()
+    prefs = prod.get("type_prefs") or {}
+    for p in PRODUCTION_TYPES_CATALOG:
+        if p["key"] in enabled:
+            allowed.add(p["key"])
+            allowed.add(p["name_fr"])
+            allowed.add(p["name_ar"])
+            pref = prefs.get(p["key"]) or {}
+            # Libellés personnalisés : « Lait » / « الحليب » restent acceptés.
+            for lbl in (pref.get("label_fr"), pref.get("label_ar")):
+                if str(lbl or "").strip():
+                    allowed.add(str(lbl).strip())
+    for ct in prod.get("custom_types") or []:
+        for lbl in (ct.get("label_fr"), ct.get("label_ar"), ct.get("key")):
+            if str(lbl or "").strip():
+                allowed.add(str(lbl).strip())
+    return allowed
+
+
+PRODUCTION_DISPOSITIONS = ("sold", "stored", "used")
+
+
+def _disposition(value) -> str:
+    """Destination d'un relevé : ``sold`` (défaut), ``stored`` ou ``used``."""
+    d = str(value or "sold").strip().lower()
+    if d not in PRODUCTION_DISPOSITIONS:
+        raise ValueError(
+            "Destination invalide : " + d + " (attendu : " + ", ".join(PRODUCTION_DISPOSITIONS) + ")."
+        )
+    return d
+
+
+def _production_label(db, code: str, metric_type: str) -> str:
+    """Libellé FR d'un type de production (catalogue, préférences, types perso)."""
+    prod = get_species_settings(db, code).get("production") or {}
+    prefs = prod.get("type_prefs") or {}
+    for p in PRODUCTION_TYPES_CATALOG:
+        if p["key"] == metric_type:
+            return str((prefs.get(p["key"]) or {}).get("label_fr") or p["name_fr"])
+    for ct in prod.get("custom_types") or []:
+        if metric_type in (ct.get("key"), ct.get("label_fr"), ct.get("label_ar")):
+            return str(ct.get("label_fr") or ct.get("label_ar") or metric_type)
+    return metric_type
+
+
+def _sync_production_transaction(db, log: dict, code: str, qty: float, unit: str, rev: float) -> None:
+    """Crée / met à jour / supprime la transaction liée à un relevé de production.
+
+    Le lien est stocké dans ``species_production_logs.transaction_id`` : une
+    seule source de vérité, jamais de transaction orpheline.
+    """
+    con = db.con
+    old_id = log.get("transaction_id")
+    label = _production_label(db, code, str(log.get("metric_type") or ""))
+    desc = f"Production {code} ({label} : {qty:g} {unit})"
+    if rev > 0:
+        if old_id:
+            con.execute(
+                """UPDATE transactions SET day=?, category='Autre', animal_type='herd', animal_id=0,
+                       description=?, amount=?, animal_type_code=? WHERE id=?""",
+                (log.get("log_date"), desc, rev, code, int(old_id)),
+            )
+            return
+        cur = con.execute(
+            """INSERT INTO transactions(day, category, animal_type, animal_id, description, amount, tx_type, scope, animal_type_code)
+               VALUES(?,?,?,?,?,?, 'income', 'species', ?)""",
+            (log.get("log_date"), "Autre", "herd", 0, desc, rev, code),
+        )
+        con.execute(
+            "UPDATE species_production_logs SET transaction_id=? WHERE id=?",
+            (int(cur.lastrowid), int(log["id"])),
+        )
+        return
+    if old_id:
+        con.execute("DELETE FROM transactions WHERE id=?", (int(old_id),))
+        con.execute(
+            "UPDATE species_production_logs SET transaction_id=NULL WHERE id=?", (int(log["id"]),)
+        )
+
+
+def save_species_production(db, data: dict) -> dict:
+    data = dict(data or {})
+    code = str(data.get("animal_type_code") or "").strip()
+    if not code:
+        raise ValueError("Espèce obligatoire.")
+    log_date = str(data.get("log_date") or date.today().isoformat()).strip()
+    metric_type = str(data.get("metric_type") or "production").strip()
+    # S'assurer que le type est un type actif (catalogue activé ou personnalisé) — pas de type arbitraire
+    allowed = _allowed_production_labels(db, code)
+    if metric_type not in allowed:
+        actives = " / ".join(sorted(allowed)) or "aucun"
+        raise ValueError(f"Type de production « {metric_type} » non activé pour {code}. Types actifs : {actives}.")
+    qty = _pos(data.get("quantity"), "Quantité", 0.0)
+    unit = str(data.get("unit") or "kg").strip() or "kg"
+    pen_id = int(data["pen_id"]) if data.get("pen_id") not in (None, "", 0, "0") else None
+    disposition = _disposition(data.get("disposition"))
+    lot_or_batch = str(data.get("lot_or_batch") or "").strip() or None
+    quality = str(data.get("quality_notes") or "").strip() or None
+    notes = str(data.get("notes") or "").strip() or None
+    wh_id = int(data["warehouse_item_id"]) if data.get("warehouse_item_id") not in (None, "", 0, "0") else None
+    # Règle de calcul + poids/unité : déléguée à preload.backend.calculate_production_metrics.
+    calc = calculate_production_metrics(
+        data.get("quantity"),
+        method=data.get("calculation_method"),
+        unit_weight=data.get("unit_weight"),
+        head_count=data.get("head_count"),
+        unit_price=data.get("unit_price"),
+        revenue_amount=data.get("revenue_amount"),
+        disposition=disposition,
+        allowed_methods=PRODUCTION_CALCULATION_KEYS,
+    )
+    qty = calc["quantity"]
+    head_count = calc["head_count"]
+    unit_price = calc["unit_price"]
+    calc_method = calc["calculation_method"]
+    unit_weight = calc["unit_weight"]
+    computed_value = calc["computed_value"]
+    rev = calc["revenue_amount"]
+
+    row_id = data.get("id")
+    if row_id not in (None, "", 0, "0"):
+        existing = db.con.execute(
+            "SELECT * FROM species_production_logs WHERE id=?", (int(row_id),)
+        ).fetchone()
+        if not existing:
+            raise ValueError("Relevé de production introuvable.")
+        db.con.execute(
+            """UPDATE species_production_logs SET animal_type_code=?, pen_id=?, log_date=?, metric_type=?,
+                   quantity=?, unit=?, quality_notes=?, revenue_amount=?, notes=?, head_count=?,
+                   unit_price=?, disposition=?, lot_or_batch=?, warehouse_item_id=?,
+                   calculation_method=?, unit_weight=?, computed_value=?
+               WHERE id=?""",
+            (code, pen_id, log_date, metric_type, qty, unit, quality, rev, notes, head_count,
+             unit_price, disposition, lot_or_batch, wh_id,
+             calc_method, unit_weight, computed_value, int(row_id)),
+        )
+        log = dict(db.con.execute(
+            "SELECT * FROM species_production_logs WHERE id=?", (int(row_id),)
+        ).fetchone())
+    else:
+        cur = db.con.execute(
+            """INSERT INTO species_production_logs(
+                animal_type_code, pen_id, log_date, metric_type, quantity, unit, quality_notes,
+                revenue_amount, notes, head_count, unit_price, disposition, lot_or_batch, warehouse_item_id,
+                calculation_method, unit_weight, computed_value
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (code, pen_id, log_date, metric_type, qty, unit, quality, rev, notes, head_count,
+             unit_price, disposition, lot_or_batch, wh_id,
+             calc_method, unit_weight, computed_value),
+        )
+        new_id = int(cur.lastrowid)
+        log = dict(db.con.execute(
+            "SELECT * FROM species_production_logs WHERE id=?", (new_id,)
+        ).fetchone())
+
+    _sync_production_transaction(db, log, code, qty, unit, rev)
+    db.con.commit()
+    return dict(db.con.execute("SELECT * FROM species_production_logs WHERE id=?", (int(log["id"]),)).fetchone())
+
+
+def delete_species_production(db, row_id: int) -> bool:
+    """Supprime un relevé et sa transaction liée (pas d'orphelin financier)."""
+    rid = int(row_id)
+    row = db.con.execute("SELECT * FROM species_production_logs WHERE id=?", (rid,)).fetchone()
+    if not row:
+        raise ValueError("Relevé de production introuvable.")
+    tx_id = row["transaction_id"] if "transaction_id" in row.keys() else None
+    if tx_id:
+        db.con.execute("DELETE FROM transactions WHERE id=?", (int(tx_id),))
+    db.con.execute("DELETE FROM species_production_logs WHERE id=?", (rid,))
+    db.con.commit()
+    return True
+
+
+def export_species_production_to_warehouse(db, log_id: int, location: str = "",
+                                           min_stock_threshold: float = 0.0) -> dict:
+    """Envoie un lot « stocké » vers ``warehouse_items`` et marque le relevé.
+
+    Une seule exportation par relevé (``warehouse_item_id``) : un second appel
+    échoue au lieu de dupliquer le stock.
+    """
+    rid = int(log_id)
+    row = db.con.execute("SELECT * FROM species_production_logs WHERE id=?", (rid,)).fetchone()
+    if not row:
+        raise ValueError("Relevé de production introuvable.")
+    if row["warehouse_item_id"]:
+        raise ValueError("Ce relevé a déjà été envoyé à l'entrepôt.")
+    qty = _f(row["quantity"], 0.0)
+    if qty <= 0:
+        raise ValueError("Quantité nulle : rien à envoyer à l'entrepôt.")
+    code = str(row["animal_type_code"] or "").strip()
+    label = _production_label(db, code, str(row["metric_type"] or ""))
+    name = f"{label} — {row['log_date']}"
+    if row["lot_or_batch"]:
+        name = f"{label} — {row['lot_or_batch']}"
+    cur = db.con.execute(
+        """INSERT INTO warehouse_items(name, category, animal_type_code, quantity, unit,
+               min_stock_threshold, location, notes)
+           VALUES(?,?,?,?,?,?,?,?)""",
+        (name, "other", code, qty, str(row["unit"] or "kg"),
+         _f(min_stock_threshold, 0.0), str(location or "").strip() or None,
+         f"Export depuis le relevé de production #{rid}"),
+    )
+    wh_id = int(cur.lastrowid)
+    db.con.execute(
+        "UPDATE species_production_logs SET warehouse_item_id=?, disposition='stored' WHERE id=?",
+        (wh_id, rid),
+    )
+    db.con.commit()
+    return dict(db.con.execute("SELECT * FROM warehouse_items WHERE id=?", (wh_id,)).fetchone())
+
+
+# ------------------------------------------------------------ characteristics, templates & Lego modules
+def species_characteristics_summary(ss_or_chars: dict | None, today: date | None = None) -> dict:
+    """Summarize seasonality badges (active vs current month) and custom traits."""
+    return summarize_characteristics(ss_or_chars, today=today)
+
+
+def list_species_templates() -> list[dict]:
+    """Return metadata for built-in Lego species configuration templates."""
+    return build_template_metadata(SPECIES_TEMPLATES)
+
+
+def apply_species_template(
+    db,
+    code: str,
+    template_key: str | None = None,
+    mode: str = "replace",
+    source_code: str | None = None,
+) -> dict:
+    """Apply a built-in template or clone another species' configuration onto ``code``."""
+    code = str(code or "").strip()
+    row_sp = db.con.execute("SELECT * FROM animal_types WHERE code=?", (code,)).fetchone()
+    if not row_sp:
+        raise ValueError(f"Espèce introuvable : {code}")
+    sp = dict(row_sp)
+
+    patch: dict = {}
+    if source_code:
+        src = str(source_code).strip()
+        src_settings = get_species_settings(db, src)
+        patch = {
+            "characteristics": src_settings.get("characteristics") or {},
+            "modules": src_settings.get("modules") or {},
+            "general_breeding": src_settings.get("general_breeding") or {},
+            "alert_thresholds": src_settings.get("alert_thresholds") or {},
+            "production": src_settings.get("production") or {},
+            "feed_rations": src_settings.get("feed_rations") or {},
+            "health_rules": src_settings.get("health_rules") or {},
+            "sheep_program": src_settings.get("sheep_program") or {},
+            "menu_config": {
+                "custom_sections": (src_settings.get("menu_config") or {}).get("custom_sections") or [],
+            },
+        }
+    else:
+        tkey = str(template_key or "").strip()
+        if tkey not in SPECIES_TEMPLATE_KEYS:
+            raise ValueError(f"Modèle inconnu : {tkey or '(vide)'}")
+        tp = next(x for x in SPECIES_TEMPLATES if x["key"] == tkey)
+        patch = json.loads(json.dumps(tp.get("patch") or {}))
+
+    mode_clean = str(mode or "replace").strip().lower()
+    base = default_species_settings(code, sp)
+    current = get_species_settings(db, code) if mode_clean == "merge" else base
+    patched = apply_template_patch(
+        base,
+        current,
+        patch,
+        mode=mode_clean,
+        module_defaults=ANIMAL_MODULE_DEFAULT,
+        default_menu=_default_menu_config(code, sp),
+    )
+    return save_species_settings(db, code, patched)
+
+
+_normalize_group_criteria = normalize_group_criteria
+
+
+def list_animal_groups(db, code: str) -> list[dict]:
+    code = str(code or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    rows = db.con.execute(
+        "SELECT * FROM animal_groups WHERE animal_type_code=? ORDER BY id ASC",
+        (code,),
+    ).fetchall()
+    out: list[dict] = []
+    for r in rows:
+        item = dict(r)
+        try:
+            item["criteria"] = json.loads(item.get("criteria_json") or "{}")
+        except Exception:  # noqa: BLE001
+            item["criteria"] = {}
+        item["is_manual"] = bool(int(item.get("is_manual") or 0))
+        out.append(item)
+    return out
+
+
+def save_animal_group(db, code: str, data: dict) -> dict:
+    code = str(code or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    d = dict(data or {})
+    name = str(d.get("name") or "").strip()
+    if not name:
+        raise ValueError("Le nom du groupe est obligatoire.")
+    desc = str(d.get("description") or "").strip()
+    is_manual = 1 if d.get("is_manual") in (True, 1, "1", "true", "True") else 0
+    criteria = {} if is_manual else _normalize_group_criteria(d.get("criteria"))
+    crit_json = json.dumps(criteria, ensure_ascii=False)
+
+    row_id = d.get("id")
+    if row_id not in (None, "", 0, "0"):
+        rid = int(row_id)
+        existing = db.con.execute(
+            "SELECT * FROM animal_groups WHERE id=? AND animal_type_code=?", (rid, code)
+        ).fetchone()
+        if not existing:
+            raise ValueError("Groupe introuvable.")
+        dup = db.con.execute(
+            "SELECT id FROM animal_groups WHERE animal_type_code=? AND name=? AND id!=?",
+            (code, name, rid),
+        ).fetchone()
+        if dup:
+            raise ValueError(f"Un groupe nommé « {name} » existe déjà.")
+        old_name = str(existing["name"] or "")
+        db.con.execute(
+            "UPDATE animal_groups SET name=?, description=?, criteria_json=?, is_manual=? WHERE id=?",
+            (name, desc, crit_json, is_manual, rid),
+        )
+        if old_name and old_name != name:
+            db.con.execute(
+                "UPDATE species_animals SET group_name=? WHERE animal_type_code=? AND group_name=?",
+                (name, code, old_name),
+            )
+        new_id = rid
+    else:
+        dup = db.con.execute(
+            "SELECT id FROM animal_groups WHERE animal_type_code=? AND name=?", (code, name)
+        ).fetchone()
+        if dup:
+            raise ValueError(f"Un groupe nommé « {name} » existe déjà.")
+        cur = db.con.execute(
+            "INSERT INTO animal_groups(animal_type_code, name, description, criteria_json, is_manual) VALUES(?,?,?,?,?)",
+            (code, name, desc, crit_json, is_manual),
+        )
+        new_id = int(cur.lastrowid)
+    db.con.commit()
+    row = dict(db.con.execute("SELECT * FROM animal_groups WHERE id=?", (new_id,)).fetchone())
+    row["criteria"] = criteria
+    row["is_manual"] = bool(row["is_manual"])
+    return row
+
+
+def delete_animal_group(db, code: str, group_id: int) -> bool:
+    code = str(code or "").strip()
+    gid = int(group_id)
+    row = db.con.execute(
+        "SELECT * FROM animal_groups WHERE id=? AND animal_type_code=?", (gid, code)
+    ).fetchone()
+    if not row:
+        raise ValueError("Groupe introuvable.")
+    db.con.execute(
+        "UPDATE species_animals SET group_name=NULL WHERE animal_type_code=? AND group_name=?",
+        (code, row["name"]),
+    )
+    db.con.execute("DELETE FROM animal_groups WHERE id=?", (gid,))
+    db.con.commit()
+    return True
+
+
+_parse_iso_date = parse_iso_date
+_animal_matches_criteria = entity_matches_criteria
+
+
+def evaluate_animal_groups(
+    db,
+    code: str,
+    apply_assignments: bool = False,
+    today: date | None = None,
+) -> dict:
+    ref_today = today or date.today()
+    groups = list_animal_groups(db, code)
+    animals = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT * FROM species_animals WHERE animal_type_code=? ORDER BY status='active' DESC, id ASC",
+            (code,),
+        ).fetchall()
+    ]
+    if code == "cows":
+        animals = animals + _legacy_cattle_projection(db)
+
+    grp_res = evaluate_entity_groups(
+        groups,
+        animals,
+        today=ref_today,
+        apply_assignments=apply_assignments,
+        apply_cb=(
+            lambda aid, matched: db.con.execute(
+                "UPDATE species_animals SET group_name=? WHERE id=?", (matched, aid)
+            )
+        ) if apply_assignments else None,
+    )
+    if apply_assignments:
+        db.con.commit()
+
+    legacy_cow_groups: list[dict] = []
+    if code == "cows":
+        try:
+            legacy_cow_groups = [dict(r) for r in db.con.execute("SELECT * FROM cow_groups ORDER BY id").fetchall()]
+        except Exception:  # noqa: BLE001
+            legacy_cow_groups = []
+
+    return {
+        "animal_type_code": code,
+        "groups": grp_res["groups"],
+        "ungrouped_animals": grp_res["ungrouped_entities"],
+        "legacy_cow_groups": legacy_cow_groups,
+    }
+
+
+def species_genealogy(db, code: str, animal_id: int | str | None = None) -> dict:
+    code = str(code or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    animals = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT * FROM species_animals WHERE animal_type_code=? ORDER BY id ASC",
+            (code,),
+        ).fetchall()
+    ]
+    if code == "cows" and not animals:
+        animals = _legacy_cattle_projection(db)
+        by_animals_row_id = {
+            int(a["animals_row_id"]): a
+            for a in animals
+            if a.get("animals_row_id") is not None
+        }
+        for a in animals:
+            if a.get("dam_animals_id") is not None and int(a["dam_animals_id"]) in by_animals_row_id:
+                a["dam_id"] = by_animals_row_id[int(a["dam_animals_id"])]["id"]
+            if a.get("sire_animals_id") is not None and int(a["sire_animals_id"]) in by_animals_row_id:
+                a["sire_id"] = by_animals_row_id[int(a["sire_animals_id"])]["id"]
+
+    tree = build_pedigree_tree(animals, selected_id=animal_id, max_depth=2)
+    return {
+        "animal_type_code": code,
+        "animals": animals,
+        "selected": tree["selected"],
+        "pedigree": tree["pedigree"],
+        "inbreeding": tree["inbreeding"],
+        "offspring": tree["offspring"],
+    }
+
+
+def save_species_weight(db, code: str, data: dict) -> dict:
+    code = str(code or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    d = dict(data or {})
+    try:
+        animal_id = int(d.get("animal_id") or 0)
+    except (TypeError, ValueError):
+        raise ValueError("Sujet invalide.") from None
+    animal = db.con.execute(
+        "SELECT * FROM species_animals WHERE id=? AND animal_type_code=?", (animal_id, code)
+    ).fetchone()
+    if not animal:
+        raise ValueError("Sujet introuvable pour cette espèce.")
+    day_str = str(d.get("day") or date.today().isoformat()).strip()[:10]
+    if _parse_iso_date(day_str) is None:
+        raise ValueError("Date de pesée invalide.")
+    weight = round(_pos(d.get("weight"), "Poids (kg)", 0.0), 3)
+    if weight <= 0:
+        raise ValueError("Le poids doit être supérieur à 0.")
+    notes = str(d.get("notes") or "").strip() or None
+
+    cur = db.con.execute(
+        "INSERT INTO weights(animal_type, animal_id, day, weight, details) VALUES(?,?,?,?,?)",
+        (code, animal_id, day_str, weight, notes),
+    )
+    wid = int(cur.lastrowid)
+    latest = db.con.execute(
+        "SELECT weight FROM weights WHERE animal_type=? AND animal_id=? ORDER BY day DESC, id DESC LIMIT 1",
+        (code, animal_id),
+    ).fetchone()
+    if latest:
+        db.con.execute(
+            "UPDATE species_animals SET avg_weight_kg=? WHERE id=?",
+            (float(latest["weight"]), animal_id),
+        )
+    db.con.commit()
+    return {
+        "weight_id": wid,
+        "animal": dict(db.con.execute("SELECT * FROM species_animals WHERE id=?", (animal_id,)).fetchone()),
+    }
+
+
+def species_growth_summary(db, code: str) -> dict:
+    code = str(code or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    animals = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT * FROM species_animals WHERE animal_type_code=? ORDER BY status='active' DESC, id DESC",
+            (code,),
+        ).fetchall()
+    ]
+    if code == "cows" and not animals:
+        animals = _legacy_cattle_projection(db)
+        by_id = {int(a["id"]): a for a in animals}
+        by_legacy = {(a["legacy_kind"], int(a["legacy_id"])): a for a in animals if a.get("is_legacy_cattle")}
+        w_rows = [
+            dict(r)
+            for r in db.con.execute(
+                "SELECT * FROM weights WHERE animal_type IN ('cow','heifer','calf') ORDER BY day DESC, id DESC LIMIT 300"
+            ).fetchall()
+        ]
+        weights_by_animal: dict[int, list[dict]] = {}
+        out_weights: list[dict] = []
+        for w in w_rows:
+            a_ref = by_legacy.get((str(w.get("animal_type") or ""), int(w.get("animal_id") or 0))) or {}
+            aid = int(a_ref.get("id") or 0)
+            if aid:
+                weights_by_animal.setdefault(aid, []).append(w)
+            out_weights.append({
+                **w,
+                "tag_or_batch": a_ref.get("tag_or_batch") or f"#{w.get('animal_id')}",
+                "notes": w.get("details") or "",
+            })
+    else:
+        by_id = {int(a["id"]): a for a in animals}
+        w_rows = [
+            dict(r)
+            for r in db.con.execute(
+                "SELECT * FROM weights WHERE animal_type=? ORDER BY day DESC, id DESC LIMIT 300",
+                (code,),
+            ).fetchall()
+        ]
+        weights_by_animal = {}
+        out_weights = []
+        for w in w_rows:
+            aid = int(w.get("animal_id") or 0)
+            weights_by_animal.setdefault(aid, []).append(w)
+            a_ref = by_id.get(aid) or {}
+            out_weights.append({
+                **w,
+                "tag_or_batch": a_ref.get("tag_or_batch") or f"#{aid}",
+                "notes": w.get("details") or "",
+            })
+
+    growth_res = summarize_growth(animals, weights_by_animal, weights_count=len(out_weights))
+    return {
+        "animal_type_code": code,
+        "animals": growth_res["entities"],
+        "weights": out_weights,
+        "summary": growth_res["summary"],
+    }
+
+
+_parse_age_range_days = parse_age_range_days
+
+
+def sync_stage_health_tasks(db, code: str, today: date | None = None) -> dict:
+    """Create non-duplicate care_tasks from health_rules.stages for matching active animals."""
+    code = str(code or "").strip()
+    sp_settings = get_species_settings(db, code)
+    stages = (sp_settings.get("health_rules") or {}).get("stages") or []
+    ref_today = today or date.today()
+    due_iso = ref_today.isoformat()
+    animals = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT * FROM species_animals WHERE animal_type_code=? AND status='active'",
+            (code,),
+        ).fetchall()
+    ]
+    created = 0
+    skipped = 0
+    for a in animals:
+        bd = _parse_iso_date(a.get("birth_or_stock_date"))
+        if bd is None:
+            continue
+        age_days = (ref_today - bd).days
+        if age_days < 0:
+            continue
+        for st in stages:
+            rng = _parse_age_range_days(st.get("age_range_days") or "")
+            if rng is None:
+                continue
+            min_d, max_d = rng
+            if age_days < min_d or (max_d is not None and age_days > max_d):
+                continue
+            st_name = str(st.get("stage") or "").strip()
+            proto = str(st.get("vaccine_or_protocol") or "").strip()
+            title = f"{st_name} : {proto}" if proto else st_name
+            if not title:
+                continue
+            exists = db.con.execute(
+                "SELECT 1 FROM care_tasks WHERE animal_type=? AND animal_id=? AND title=?",
+                (code, int(a["id"]), title),
+            ).fetchone()
+            if exists:
+                skipped += 1
+                continue
+            db.add_care_task(code, int(a["id"]), title, due_iso, st.get("notes") or None)
+            created += 1
+    return {"animal_type_code": code, "created": created, "skipped": skipped}
+

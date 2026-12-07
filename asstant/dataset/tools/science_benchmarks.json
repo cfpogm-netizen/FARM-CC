@@ -1,0 +1,155 @@
+{
+  "version": "2.0",
+  "source": "FAO, INRA/INRAE, ONIL, MADR, BADR, ITElv",
+  "breeds": {
+    "prim_holstein": {
+      "label_fr": "Prim'Holstein",
+      "label_ar": "بريم هولشتاين",
+      "yield_range_l_day": [25.0, 38.0],
+      "semi_intensive_algeria_l_day": [16.0, 24.0],
+      "fat_g_kg": [36.0, 40.0],
+      "protein_g_kg": [31.0, 33.5],
+      "peak_days": [45, 60],
+      "thi_sensitivity": "high",
+      "recommended_climate_fr": "Littoral et exploitations intensives avec refroidissement/brumisation",
+      "recommended_climate_ar": "المناطق الساحلية والمزارع المكثفة مع التبريد والتهوية"
+    },
+    "montbeliarde": {
+      "label_fr": "Montbéliarde",
+      "label_ar": "مونبيليارد",
+      "yield_range_l_day": [16.0, 26.0],
+      "semi_intensive_algeria_l_day": [14.0, 22.0],
+      "fat_g_kg": [38.0, 42.0],
+      "protein_g_kg": [33.0, 36.0],
+      "peak_days": [45, 60],
+      "thi_sensitivity": "moderate",
+      "recommended_climate_fr": "Hauts Plateaux et zones semi-arides, bonne rustique fromagère",
+      "recommended_climate_ar": "الهضاب العليا والمناطق شبه الجافة، قدرة ممتازة على التأقلم"
+    },
+    "fleckvieh": {
+      "label_fr": "Fleckvieh (Simmental)",
+      "label_ar": "فليكفيه (سيمنتال)",
+      "yield_range_l_day": [16.0, 25.0],
+      "semi_intensive_algeria_l_day": [14.0, 21.0],
+      "fat_g_kg": [39.0, 43.0],
+      "protein_g_kg": [34.0, 36.5],
+      "peak_days": [45, 60],
+      "thi_sensitivity": "moderate",
+      "recommended_climate_fr": "Mixte lait-viande robuste, tolère bien les écarts fourragers",
+      "recommended_climate_ar": "ثنائية الغرض حليب ولحم، مقاومة لتقلبات الأعلاف"
+    },
+    "brune_des_alpes": {
+      "label_fr": "Brune des Alpes",
+      "label_ar": "براون سويس (برون دي زالب)",
+      "yield_range_l_day": [15.0, 24.0],
+      "semi_intensive_algeria_l_day": [13.0, 20.0],
+      "fat_g_kg": [39.0, 43.0],
+      "protein_g_kg": [34.0, 37.0],
+      "peak_days": [45, 60],
+      "thi_sensitivity": "low_moderate",
+      "recommended_climate_fr": "Zones montagneuses et été chaud, bons taux protéiques",
+      "recommended_climate_ar": "المناطق الجبلية والحارة، نسب بروتين ممتازة"
+    },
+    "brune_de_latlas": {
+      "label_fr": "Brune de l'Atlas (Locale)",
+      "label_ar": "البقرة الأطلسية المحلية",
+      "yield_range_l_day": [4.0, 8.0],
+      "semi_intensive_algeria_l_day": [4.0, 8.0],
+      "fat_g_kg": [40.0, 45.0],
+      "protein_g_kg": [34.0, 38.0],
+      "peak_days": [35, 50],
+      "thi_sensitivity": "very_low",
+      "recommended_climate_fr": "Haute rusticité chaleur, parcours difficiles et stress hydrique",
+      "recommended_climate_ar": "صلابة عالية أمام الحرارة والمراعي الجافة"
+    }
+  },
+  "lactation": {
+    "peak_days_min": 45,
+    "peak_days_max": 60,
+    "acute_drop_pct": 15.0,
+    "acute_drop_window_days": 3,
+    "rolling_avg_days": 7,
+    "dry_period_days": 60,
+    "dry_warning_window_days": 14,
+    "colostrum_min_liters": 4.0,
+    "colostrum_hours_max": 6,
+    "lactation_standard_days": 305
+  },
+  "nutrition": {
+    "dmi_pct_bw_min": 3.0,
+    "dmi_pct_bw_max": 3.5,
+    "dmi_pct_bw_peak": 4.0,
+    "concentrate_milk_ratio_min": 0.40,
+    "concentrate_milk_ratio_max": 0.50,
+    "sara_ratio_critical": 0.55,
+    "cb_min_pct_dm": 17.0,
+    "pdin_ufl_ratios_by_phase": {
+      "phase_1_early": [115, 145],
+      "phase_2_mid": [105, 135],
+      "phase_3_late": [75, 132],
+      "phase_4_dry": [62, 130]
+    },
+    "algerian_feeds_inra": {
+      "orge_grain": {"label_fr": "Orge grain", "label_ar": "شعير حبوب", "ms_pct": 87.0, "ufl_kg_ms": 1.12, "pdi_g_kg_ms": 90.0},
+      "son_ble": {"label_fr": "Son de blé", "label_ar": "نخالة القمح", "ms_pct": 87.0, "ufl_kg_ms": 0.80, "pdi_g_kg_ms": 115.0},
+      "ensilage_mais": {"label_fr": "Ensilage de maïs", "label_ar": "سيلاج الذرة", "ms_pct": 33.0, "ufl_kg_ms": 0.88, "pdi_g_kg_ms": 65.0},
+      "foin_vesce_avoine": {"label_fr": "Foin vesce-avoine", "label_ar": "دريس بيكيا وخرطال", "ms_pct": 85.0, "ufl_kg_ms": 0.70, "pdi_g_kg_ms": 80.0},
+      "foin_avoine": {"label_fr": "Foin d'avoine", "label_ar": "دريس الخرطال", "ms_pct": 85.0, "ufl_kg_ms": 0.67, "pdi_g_kg_ms": 60.0},
+      "luzerne": {"label_fr": "Luzerne", "label_ar": "الفصة", "ms_pct": 85.0, "ufl_kg_ms": 0.70, "pdi_g_kg_ms": 155.0},
+      "paille": {"label_fr": "Paille (blé/orge)", "label_ar": "التبن", "ms_pct": 88.0, "ufl_kg_ms": 0.38, "pdi_g_kg_ms": 38.0},
+      "mais_grain": {"label_fr": "Maïs grain", "label_ar": "ذرة صفراء حبوب", "ms_pct": 87.0, "ufl_kg_ms": 1.22, "pdi_g_kg_ms": 100.0},
+      "tourteau_soja": {"label_fr": "Tourteau de soja 48", "label_ar": "كسبة الصويا 48", "ms_pct": 88.0, "ufl_kg_ms": 1.20, "pdi_g_kg_ms": 370.0}
+    }
+  },
+  "reproduction": {
+    "vwp_days_min": 45,
+    "vwp_days_max": 60,
+    "open_days_warning": 100,
+    "open_days_critical": 120,
+    "open_day_cost_da": 350.0,
+    "calving_interval_target_days": 365,
+    "calving_interval_max_days": 400,
+    "pregnancy_check_days": 28
+  },
+  "milk_quality": {
+    "scc_healthy_max": 200000,
+    "scc_warning_max": 400000,
+    "scc_critical_min": 400000,
+    "fat_norm_g_l_min": 34.0,
+    "protein_norm_g_l_min": 30.0
+  },
+  "heat_stress_thi": {
+    "comfort_max": 72,
+    "moderate_min": 72,
+    "moderate_max": 78,
+    "severe_min": 78,
+    "conception_drop_pct": 30.0,
+    "yield_drop_severe_pct": 20.0
+  },
+  "economics_algeria": {
+    "reference_raw_milk_da": 50.0,
+    "base_dairy_price_da": 36.0,
+    "farmer_production_bonus_da": 14.0,
+    "collector_bonus_da": 5.0,
+    "feed_cost_share_optimal_min_pct": 45.0,
+    "feed_cost_share_optimal_max_pct": 55.0,
+    "feed_cost_share_warning_pct": 60.0,
+    "institutions": {
+      "ONIL": "Office National Interprofessionnel du Lait (quotas poudre, subventions, conventions tripartites)",
+      "MADR": "Ministère de l'Agriculture et du Développement Rural (primes 12-14 DA/L, protection cheptel femelle)",
+      "BADR": "Banque de l'Agriculture et du Développement Rural (crédits bonifiés RFIG / Ettahadi)",
+      "ITElv": "Institut Technique des Élevages (vulgarisation ensilage, génétique IA, qualité lait)",
+      "CRMA": "Caisse Régionale de Mutualité Agricole (assurance mortalité cheptel)"
+    }
+  },
+  "health_algeria": {
+    "mandatory_vaccines": [
+      "Fièvre aphteuse",
+      "Dermatose nodulaire contagieuse (DNC)",
+      "Brucellose (dépistage / contrôle)",
+      "Entérotoxémie",
+      "Rage"
+    ],
+    "vaccine_reminder_window_days": 30
+  }
+}

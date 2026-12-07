@@ -1,0 +1,169 @@
+{
+  "language": "french",
+  "group": "manual_guides",
+  "intents": {
+    "manual_overview": {
+      "card": {
+        "badge": "Guide de l'application",
+        "title": "Fonctionnement général de l'application",
+        "subtitle": "21 pages métier · Base locale SQLite (Data/troupeau.db)",
+        "summary": "Application locale tout-en-un de gestion de troupeau laitier enregistrée dans Data/troupeau.db, avec interface Français / Arabe (RTL).",
+        "steps": [
+          "Vue d'ensemble & Animaux : Tableau de bord, Tâches, Alertes, Vaches, Génisses, Veaux, Effectif et Fiche animal.",
+          "Suivi & Alimentation : Production laitière, Croissance (GMQ), Santé, Reproduction avancée, Parcs et Rationnement (optimisation INRA).",
+          "Finances & Sécurité : Coûts de production, Rapports comparés (PDF/Excel), Historique (Annuler) et sauvegardes quotidiennes dans Data/backups/."
+        ],
+        "nav_target": "#/dashboard",
+        "nav_label": "Ouvrir Tableau de bord"
+      }
+    },
+    "manual_calving_flow": {
+      "card": {
+        "badge": "Manuel utilisateur",
+        "title": "Flux Vêlage → Veau → Parc → Pesée",
+        "subtitle": "Cycle complet du nouveau-né",
+        "summary": "L'enregistrement d'un vêlage crée automatiquement la fiche du veau (mère, semence du dernier IA, poids de naissance) en catégorie C1.",
+        "steps": [
+          "1. Enregistrez le vêlage dans Vaches & reproduction : la fiche du veau et sa pesée de naissance sont créées automatiquement.",
+          "2. Dans Parcs & catégories, le veau est classé C1 avec un parc conseillé.",
+          "3. Choisissez le parc et l'animal puis cliquez sur Déplacer ici.",
+          "4. Saisissez les pesées dans Croissance ou Fiche animal pour suivre le GMQ."
+        ],
+        "nav_target": "#/herd",
+        "nav_label": "Ouvrir Troupeau"
+      }
+    },
+    "manual_reproduction": {
+      "card": {
+        "badge": "Manuel utilisateur",
+        "title": "Fonctionnement de la Reproduction et des alertes",
+        "subtitle": "Règles IA · Délai 28 j · Indicateurs KPI",
+        "summary": "Chaleurs, inséminations (IA), diagnostics, vêlages et avortements sont centralisés avec contrôles métier automatiques.",
+        "steps": [
+          "Les contrôles vérifient l'âge/poids, le délai minimal de 28 jours entre IA et diagnostic, et les vêlages sans gestation.",
+          "Des alertes automatiques couvrent le retour en chaleur (18–24 j), le diagnostic (30–35 j), 3 IA sans gestation, le tarissement et le vêlage.",
+          "Les KPI (taux de conception, IA par conception, intervalles) se recalculent à chaque consultation."
+        ],
+        "nav_target": "#/repro",
+        "nav_label": "Ouvrir Reproduction"
+      }
+    },
+    "manual_ration_fodder": {
+      "card": {
+        "badge": "Manuel utilisateur",
+        "title": "Fonctionnement du Rationnement et du Stock fourrages",
+        "subtitle": "Équilibre INRA (UFL/PDI/Ca/P/Mg) · Solveur optimal",
+        "summary": "Calcule les besoins nutritionnels du lot (UFL, PDIN, PDIE, Ca, P, UEL) et trouve la ration équilibrée la moins chère parmi les aliments en stock.",
+        "steps": [
+          "1. Renseignez les stocks, la matière sèche et les prix dans Stock des fourrages.",
+          "2. Paramétrez les lots de vaches (poids, objectif laitier, stade physiologique) dans Rationnement.",
+          "3. Lancez l'optimisation pour obtenir la ration au moindre coût (fonctionne aussi hors ligne sans SciPy)."
+        ],
+        "nav_target": "#/ration",
+        "nav_label": "Ouvrir Rationnement"
+      }
+    },
+    "manual_herd_effectif": {
+      "card": {
+        "badge": "Manuel utilisateur",
+        "title": "Fonctionnement de l'Effectif mensuel et des projections",
+        "subtitle": "Catégories C1–C6 & COW · Comptage explicite",
+        "summary": "Suit le comptage mensuel saisi par catégorie (C1–C6, COW) et les naissances prévues jour par jour sans double comptage.",
+        "steps": [
+          "1. Sélectionnez un mois (AAAA-MM) et saisissez C1–C6 et COW (un mois vide reprend le dernier mois connu).",
+          "2. Ajoutez les naissances prévues avec un nombre explicite de veaux.",
+          "3. Importez/exportez en Excel/CSV (modèles FR/AR) ou pré-remplissez depuis la liste des animaux."
+        ],
+        "nav_target": "#/herd",
+        "nav_label": "Ouvrir Effectif / Troupeau"
+      }
+    },
+    "manual_milk_production": {
+      "card": {
+        "badge": "Manuel utilisateur",
+        "title": "Fonctionnement de la Production laitière",
+        "subtitle": "Livraisons troupeau · Relevés individuels · Qualité",
+        "summary": "Enregistre les totaux journaliers du troupeau (livré, veaux, autoconsommation) ainsi que les traites individuelles et paiements laiterie.",
+        "steps": [
+          "1. Saisissez les relevés quotidiens ou importez les traites individuelles par CSV.",
+          "2. Suivez les courbes de lactation, la moyenne par vache et les paiements du centre collecteur.",
+          "3. Les délais d'attente sanitaire signalent automatiquement les vaches dont le lait doit être écarté."
+        ],
+        "nav_target": "#/milk",
+        "nav_label": "Ouvrir Lait"
+      }
+    },
+    "manual_growth_weights": {
+      "card": {
+        "badge": "Manuel utilisateur",
+        "title": "Fonctionnement de la Croissance et du GMQ",
+        "subtitle": "Gain moyen quotidien · Cibles par catégorie",
+        "summary": "Calcule le gain moyen quotidien (GMQ) par bande d'âge à partir des pesées et génère une alerte si la croissance passe sous l'objectif.",
+        "steps": [
+          "Enregistrez les pesées (une nouvelle saisie le même jour remplace la précédente sans doublon).",
+          "Avec au moins deux pesées, le GMQ est calculé par animal et par catégorie.",
+          "Les cibles par catégorie déclenchent une alerte « GMQ bas » en cas de retard."
+        ],
+        "nav_target": "#/herd",
+        "nav_label": "Ouvrir Troupeau"
+      }
+    },
+    "manual_health_withdrawals": {
+      "card": {
+        "badge": "Manuel utilisateur",
+        "title": "Fonctionnement de la Santé et des délais d'attente",
+        "subtitle": "Traitements · Mammites · Campagnes sanitaires",
+        "summary": "Consigne maladies, traitements, visites vétérinaires, vaccinations, mammites et cellules somatiques, avec suivi des délais de retrait du lait.",
+        "steps": [
+          "Ajoutez un traitement avec sa date de fin de retrait du lait dans Santé ou sur la fiche animal.",
+          "Les retraits actifs apparaissent dans les Alertes urgentes et le Tableau de bord.",
+          "Planifiez les campagnes sanitaires collectives (vaccinations, déparasitage)."
+        ],
+        "nav_target": "#/health",
+        "nav_label": "Ouvrir Santé"
+      }
+    },
+    "manual_costs_reports": {
+      "card": {
+        "badge": "Manuel utilisateur",
+        "title": "Fonctionnement des Coûts et des Rapports comparés",
+        "subtitle": "Coût par litre · Marge · Exports PDF & Excel",
+        "summary": "Combine le coût des rations, les dépenses saisies et les recettes laitières pour calculer coût/litre, marge et rapports comparatifs (8 sections).",
+        "steps": [
+          "Vérifiez le prix de vente du lait (DA/L) dans Paramètres.",
+          "Dans Rapports et comparaison, générez les bilans mensuels, semestriels ou annuels face à la période précédente.",
+          "Exportez en PDF (avec gestion arabe RTL) ou Excel en un clic."
+        ],
+        "nav_target": "#/reports",
+        "nav_label": "Ouvrir Rapports"
+      }
+    },
+    "manual_backups_undo": {
+      "card": {
+        "badge": "Manuel utilisateur",
+        "title": "Fonctionnement des Sauvegardes et de l'annulation",
+        "subtitle": "Data/troupeau.db · Data/backups/ · Historique",
+        "summary": "Votre base se trouve dans Data/troupeau.db. Une sauvegarde quotidienne est écrite dans Data/backups/, un second dossier est configurable, et l'historique permet d'annuler une action.",
+        "steps": [
+          "Cliquez sur Sauvegarder dans la barre du haut pour créer une copie immédiate dans Data/backups/.",
+          "Ajoutez un dossier de copie supplémentaire (clé USB) dans Paramètres.",
+          "Utilisez Annuler la dernière modification dans la barre supérieure ou la page Historique."
+        ],
+        "nav_target": "#/settings",
+        "nav_label": "Ouvrir Paramètres"
+      }
+    }
+  },
+  "group_labels": {
+    "manual_overview": "Fonctionnement général de l'application",
+    "manual_calving_flow": "Flux Vêlage → Veau → Parc → Pesée",
+    "manual_reproduction": "Fonctionnement de la Reproduction et des alertes",
+    "manual_ration_fodder": "Fonctionnement du Rationnement et du Stock fourrages",
+    "manual_herd_effectif": "Fonctionnement de l'Effectif mensuel et des projections",
+    "manual_milk_production": "Fonctionnement de la Production laitière",
+    "manual_growth_weights": "Fonctionnement de la Croissance et du GMQ",
+    "manual_health_withdrawals": "Fonctionnement de la Santé et des délais d'attente",
+    "manual_costs_reports": "Fonctionnement des Coûts et des Rapports comparés",
+    "manual_backups_undo": "Fonctionnement des Sauvegardes et de l'annulation"
+  }
+}

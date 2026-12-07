@@ -1,0 +1,358 @@
+{
+  "diseases": [
+    {
+      "id": "cow_abscess",
+      "species": "cow",
+      "name": "Bovine Abscess",
+      "definition": "Localized collection of pus from a pyogenic infection (usually Staphylococcus or Actinobacillus), e.g. perineal, mammary or lymphatic abscess. The lump is warm, swollen and may be fluctuant when mature.",
+      "symptoms": [
+        {"tag": "swelling", "text": "warm swollen lump, may feel fluctuant when mature"},
+        {"tag": "anorexia", "text": "reduced feed intake"},
+        {"tag": "fever", "text": "mild fever with bacterial load"},
+        {"tag": "reduced_milk_yield", "text": "drop in milk if the udder is involved"}
+      ],
+      "treatment_methods": "Vet-directed: incision and drainage of a mature abscess, systemic antibiotics (penicillin-streptomycin or oxytetracycline, reference only), vitamin/mineral support; keep the area clean and dry.",
+      "notes": "Do not incise an immature (soft) swelling; perineal abscesses in bulls need isolation from breeding. Antibiotic treatment requires a milk/withdrawal period — label the affected animal.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_babesiosis",
+      "species": "cow",
+      "name": "Babesiosis (Redwater)",
+      "definition": "Tick-borne intra-erythrocytic protozoal infection (Babesia bovis / B. bigemina). The parasite destroys red blood cells, producing fever, haemoglobinuria (dark urine) and jaundice.",
+      "symptoms": [
+        {"tag": "fever", "text": "sustained high fever"},
+        {"tag": "anemia", "text": "pale mucous membranes, anaemia"},
+        {"tag": "dark_urine", "text": "red or dark urine (haemoglobinuria)"},
+        {"tag": "jaundice", "text": "yellowing of eyes and mucosa"},
+        {"tag": "lethargy", "text": "weakness, off feed, dull coat"}
+      ],
+      "treatment_methods": "Vet-directed: trypanocidal/antiprotozoal drug (reference only), iron and vitamin B12 support, treat ticks with an acaricide, rest the animal in shade with water.",
+      "notes": "Tick vector — control ticks on the whole herd. Mild zoonotic risk to humans via ticks; handle febrile animals with gloves.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_q_fever",
+      "species": "cow",
+      "name": "Q Fever (Coxiellosis)",
+      "definition": "Infection with Coxiella burnetii, a gram-negative bacterium spread by birth products, urine, milk and faeces. Causes fever, udder oedema, reduced milk and abortion in cattle; a significant zoonosis for farm workers.",
+      "symptoms": [
+        {"tag": "fever", "text": "abrupt fever"},
+        {"tag": "udder_edema", "text": "swelling of the udder, sharp milk drop"},
+        {"tag": "abortion", "text": "late abortion or stillbirth"},
+        {"tag": "respiratory", "text": "cough, mild pneumonia in some cases"}
+      ],
+      "treatment_methods": "Vet-directed: tetracyclines (oxytetracycline, reference only) for the animal; no treatment is a cure for the farm — vaccination of the herd and strict biosecurity are the control.",
+      "notes": "ZOONOSIS: birth products (placenta) are highly infectious to humans — wear gloves, do not handle without protection. Report suspected cases to veterinary services.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_bovine_ephemeral_fever",
+      "species": "cow",
+      "name": "Bovine Ephemeral Fever",
+      "definition": "Viral fever (Alphavirus) spread by mosquitoes, common in tropical cattle. High fever, muscle stiffness, joint swelling and a sharp milk drop; clinical signs last 3-4 days but meat/milk production suffers.",
+      "symptoms": [
+        {"tag": "fever", "text": "very high fever, 3-4 days"},
+        {"tag": "stiff_muscles", "text": "muscle soreness, stiffness, reluctance to move"},
+        {"tag": "joint_swelling", "text": "swollen carpal and knee joints"},
+        {"tag": "reduced_milk_yield", "text": "sharp drop in milk yield"},
+        {"tag": "tremor", "text": "tremors, difficulty standing"}
+      ],
+      "treatment_methods": "Supportive: antipyretics and fluids (reference only), good nutrition on recovery, mosquito control; there is no specific antiviral treatment.",
+      "notes": "Consider vaccination in endemic areas; the disease runs in seasonal waves tied to mosquito activity.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_retained_placenta",
+      "species": "cow",
+      "name": "Retained Placenta",
+      "definition": "The afterbirth is not expelled within 24 hours of calving. It putrefies in the uterus, causing foul-smelling discharge, fever and a high risk of metritis; it is also the main trigger of post-calving endometritis.",
+      "symptoms": [
+        {"tag": "foul_discharge", "text": "fetid vaginal discharge days after calving"},
+        {"tag": "fever", "text": "uterine infection"},
+        {"tag": "anorexia", "text": "off feed after calving"},
+        {"tag": "delayed_estrus", "text": "poor return to cycle"}
+      ],
+      "treatment_methods": "Vet-directed: wait 3-5 days before intervention; oxytocin early, uterine flush or antibiotics (penicillin-streptomycin, reference only) under veterinary supervision. Never pull the membranes by force.",
+      "notes": "Forcing the placenta out damages the endometrium and worsens fertility; record the case — recurrence and cow culling are decisions the vet makes.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_endometritis",
+      "species": "cow",
+      "name": "Endometritis",
+      "definition": "Purulent inflammation of the uterine lining, usually within the first weeks after calving (often following a retained placenta). Purulent vaginal discharge and a failure to cycle; the main cow-health driver of open days.",
+      "symptoms": [
+        {"tag": "purulent_discharge", "text": "pus-like vaginal discharge"},
+        {"tag": "anestrus", "text": "no return to oestrus after calving"},
+        {"tag": "fever", "text": "low-grade fever in acute cases"}
+      ],
+      "treatment_methods": "Vet-directed: uterine flush, systemic or intrauterine antibiotics (penicillin-streptomycin, reference only), prostaglandin (PGF2alpha) protocol to clear a persistent corpus luteum before the next service.",
+      "notes": "A cow that has not cycled 60-90 days post-calving should be examined; treat before the next insemination to protect conception rate.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_anestrus_silent_ovary",
+      "species": "cow",
+      "name": "Anestrus / Silent Ovary",
+      "definition": "Prolonged absence of oestrus (anestrus), often from a persistent corpus luteum ('silent ovary', 'silent heart' in local usage) or ovarian hypofunction. Repeat breeding (kawin berulang) is the classic management consequence; the cow shows no heat and stays open.",
+      "symptoms": [
+        {"tag": "anestrus", "text": "no observed heat for 60+ days"},
+        {"tag": "repeat_breeding", "text": "several services without conception"},
+        {"tag": "emaciation", "text": "poor body condition in chronic cases"}
+      ],
+      "treatment_methods": "Vet-directed: prostaglandin (PGF2alpha, e.g. cloprostenol) or hCG protocol to clear the persistent corpus luteum, then re-plan services; correct nutrition and body condition first.",
+      "notes": "Each anestrus day is open-day loss; schedule the PGF2alpha shot with the herd calendar, not ad hoc.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_dystocia",
+      "species": "cow",
+      "name": "Dystocia (Calving Difficulty)",
+      "definition": "Difficult or prolonged calving: malpresentation (head or legs stuck, footling), a calf too large for the pelvis, or uterine inertia. The cow strains for hours, bleats, and the calf may be dead or in distress.",
+      "symptoms": [
+        {"tag": "prolonged_straining", "text": "hours of straining without progress"},
+        {"tag": "abnormal_presentation", "text": "head or limbs presented abnormally or distorted"},
+        {"tag": "vaginal_discharge", "text": "abnormal fluid or blood from the vulva"},
+        {"tag": "restlessness", "text": "calf distress signs in late labour"}
+      ],
+      "treatment_methods": "Vet-directed: correct the presentation and assist delivery under parturition conditions, oxytocin only when the calf is presented and membranes ruptured, antibiotics after assistance; caesarean for a live calf that cannot be delivered.",
+      "notes": "Wash hands and use clean gloves for assistance; assisted births need post-partum monitoring for metritis.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_abortion",
+      "species": "cow",
+      "name": "Abortion",
+      "definition": "Premature expulsion of the fetus before viability. Abortion in cattle is a sentinel event: it may be the first sign of a notifiable disease (foot-and-mouth, brucellosis, Rift Valley fever, BVD) or of a management/toxic cause.",
+      "symptoms": [
+        {"tag": "abortion", "text": "expulsion of fetus before term"},
+        {"tag": "stillbirth", "text": "calves born dead"},
+        {"tag": "early_embryo_death", "text": "repeated early embryonic losses"}
+      ],
+      "treatment_methods": "Isolate the cow, collect the placenta in a sealed bag for the lab, review vaccination history, and contact the veterinarian immediately — the cause determines the herd-wide response.",
+      "notes": "SUSPECT A NOTIFIABLE CAUSE (FMD, brucellosis, Rift Valley): notify veterinary services and do not move animals until cleared. Wear gloves with all birth products.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_poisoning",
+      "species": "cow",
+      "name": "Poisoning (Plant / Chemical)",
+      "definition": "Acute or chronic intoxication: toxic plants (ragwort, larkspur, oleander), pesticide or rodenticide exposure, or contaminated feed/water. Acute cases present with anorexia, weakness, excessive salivation and diarrhoea.",
+      "symptoms": [
+        {"tag": "anorexia", "text": "sudden loss of appetite"},
+        {"tag": "weakness", "text": "ataxia, collapse"},
+        {"tag": "excess_salivation", "text": "excessive drooling"},
+        {"tag": "diarrhea", "text": "diarrhoea, sometimes bloody"},
+        {"tag": "seizures", "text": "tremors or convulsions in acute cases"}
+      ],
+      "treatment_methods": "Remove the toxin source immediately; vet-directed: activated charcoal, atropine for anticholinergic/pesticide poisoning (reference only), supportive fluids and vitals; identify the plant or chemical for the antidote.",
+      "notes": "Keep pesticide storage locked away from feed; a dead-plant check of the pasture after mowing prevents most plant cases.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_conjunctivitis",
+      "species": "cow",
+      "name": "Conjunctivitis / Eye Inflammation",
+      "definition": "Inflammation of the conjunctiva and ocular surface: red, watery eyes, mucopurulent discharge, photophobia and, in advanced cases, a hazy cornea. Fly-borne and dust are the main drivers; untreated it can scar the cornea.",
+      "symptoms": [
+        {"tag": "watery_eyes", "text": "tearing, squinting, light sensitivity"},
+        {"tag": "ocular_discharge", "text": "mucous or purulent discharge"},
+        {"tag": "corneal_haze", "text": "cloudy cornea in advanced cases"},
+        {"tag": "eyelid_swelling", "text": "swollen lids, stuck shut on waking"}
+      ],
+      "treatment_methods": "Vet-directed: flush the eye, topical antibiotics (oxytetracycline, reference only), systemic antibiotics for deep infection, fly and dust control; the hazy cornea is the line to act fast.",
+      "notes": "Corneal scarring is permanent — eye cases that are not improving in 48 h need the vet, not a longer wait.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_otitis",
+      "species": "cow",
+      "name": "Otitis (Ear Infection)",
+      "definition": "Inflammation of the ear canal or middle/inner ear: head tilt toward the affected side, discharge, rubbing, and in inner-ear cases, loss of balance (nystagmus). Often secondary to flystrike or a tick bite in the canal.",
+      "symptoms": [
+        {"tag": "head_tilt", "text": "head tilted to one side"},
+        {"tag": "ear_discharge", "text": "foul discharge, redness"},
+        {"tag": "ataxia", "text": "balance problems, circling in inner-ear cases"}
+      ],
+      "treatment_methods": "Vet-directed: clean the canal, systemic antibiotics (oxytetracycline, reference only), analgesics; inner-ear balance cases are a veterinary priority.",
+      "notes": "Check both ears and the whole head for ticks; the balance syndrome is a different (and more serious) case from a simple canal infection.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_myiasis",
+      "species": "cow",
+      "name": "Myiasis (Maggot Infestation)",
+      "definition": "Fly larvae (bot fly or wound fly) developing in open wounds, the udder or skin: the wound smells, the coat pulls out around it, the cow rubs the area, and in cattle the bot fly (Gasterophilus) targets the skin and respiratory tract.",
+      "symptoms": [
+        {"tag": "wound_foul_smell", "text": "foul-smelling open wound with larvae"},
+        {"tag": "hair_loss", "text": "coat pulled out around the infestation"},
+        {"tag": "itching", "text": "constant rubbing of the area"},
+        {"tag": "swelling", "text": "swollen, hot skin over the lesion"}
+      ],
+      "treatment_methods": "Vet-directed: remove the larvae, wash the wound, larvicide treatment, systemic antibiotics where the tissue is deep, fly control (traps, spraying, hygiene).",
+      "notes": "Left untreated the larvae burrow deeper — 'the more you leave it, the bigger it gets' is the local saying and it is clinically true.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_scabies",
+      "species": "cow",
+      "name": "Scabies",
+      "definition": "Mite infestation of the skin (Sarcoptes / Chorioptes): intense itching, hair loss, crusted and cracked skin, weight loss. Sarcoptic scabies is zoonotic — it passes to handlers.",
+      "symptoms": [
+        {"tag": "itching", "text": "intense, constant scratching and rubbing"},
+        {"tag": "hair_loss", "text": "patchy alopecia, skin scaling"},
+        {"tag": "skin_lesions", "text": "crusts, exudate, thickened skin"},
+        {"tag": "weight_loss", "text": "emaciation in chronic herds"}
+      ],
+      "treatment_methods": "Vet-directed: acaricide wash or injectable ivermectin-class drug (reference only), treat the whole pen, wash and soak the bedding; re-treat at 2 weeks for the immature mites.",
+      "notes": "ZOONOSIS: the mite moves to humans — wear long sleeves and wash the area after treatment; the pen and the tools need cleaning too.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_infectious_enteritis",
+      "species": "cow",
+      "name": "Infectious Enteritis",
+      "definition": "Inflammation of the small intestine from bacterial or viral infection: diarrhoea (sometimes bloody), dehydration, fever and a dropping condition. In calves it overlaps with the perinatal-diarrhoea picture; in adults it is more often bacterial (Salmonella, E. coli).",
+      "symptoms": [
+        {"tag": "diarrhea", "text": "watery to bloody faeces"},
+        {"tag": "dehydration", "text": "sunken eyes, thick saliva, skin tent"},
+        {"tag": "fever", "text": "low-grade fever"},
+        {"tag": "anorexia", "text": "reduced intake, weight loss"}
+      ],
+      "treatment_methods": "Rehydration first (oral or vet-directed IV), vet-directed antibacterial (sulphonamide combination or antibiotic, reference only) when bacterial, separate the sick animal from the pen.",
+      "notes": "A bloated belly + fast dehydration is an emergency — the adult can crash quickly; the young stock is the highest-risk group.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_avitaminosis",
+      "species": "cow",
+      "name": "Avitaminosis / Malnutrition",
+      "definition": "Deficiency of one or more vitamins or of general nutrition: anaemia, dull coat, poor growth of young stock, eye problems, weak immunity and reproductive failure. Chronic cases present slowly — the herd looks thin before any one sign stands out.",
+      "symptoms": [
+        {"tag": "anemia", "text": "pale membranes"},
+        {"tag": "dull_coat", "text": "coat dull and rough, poor skin"},
+        {"tag": "poor_growth", "text": "young stock falling behind the pen"},
+        {"tag": "weak_immunity", "text": "repeated low-grade infections"},
+        {"tag": "reproductive_failure", "text": "weak mating, repeat services"}
+      ],
+      "treatment_methods": "Correct the ration first; vet-directed vitamin B12 / multivitamin bolus or injection (reference only); re-check body condition after 2-3 weeks of the corrected diet.",
+      "notes": "Treat the herd, not the one thin cow — the deficiency is in the feed, and the ration plan is the fix, with the injection only a bridge.",
+      "urgency_level": "low"
+    },
+    {
+      "id": "cow_indigestion",
+      "species": "cow",
+      "name": "Indigestion",
+      "definition": "Sudden off-feed state with fever: the rumen is sluggish or bloated, the animal stops chewing, and the milk stops coming. A management event more than a disease — usually a change of feed, a mouldy batch, or a sudden ration shift.",
+      "symptoms": [
+        {"tag": "anorexia", "text": "stops eating, stops chewing"},
+        {"tag": "fever", "text": "mild fever"},
+        {"tag": "bloat", "text": "left-side rumen distension"},
+        {"tag": "reduced_milk_yield", "text": "milk drops fast"}
+      ],
+      "treatment_methods": "Correct the feed immediately, walk the animal, rumen massage or vet-directed trocars on true bloat, antacids/prokinetics and fluids (reference only); the fever line is treated by the vet.",
+      "notes": "A bloated rumen is a fast emergency — the gas can kill in hours; a mild sluggishness after a ration change usually turns around in 1-2 days of the corrected diet.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_fracture",
+      "species": "cow",
+      "name": "Fracture (Limb)",
+      "definition": "A broken limb bone from trauma (a fall, a fight, a vehicle). The cow stands with the leg held up, will not put weight on it, and the area is swollen or deformed; a young stock injury is the most common presentation.",
+      "symptoms": [
+        {"tag": "limping", "text": "cannot put weight on the limb"},
+        {"tag": "swelling", "text": "swelling or visible deformity at the break"},
+        {"tag": "anorexia", "text": "stops eating from the pain"}
+      ],
+      "treatment_methods": "Vet-directed: immobilise, analgesia, antibiotics where open, and the decision is surgical or cull — a cow with a fracture of the weight-bearing bone is usually an economic cull, not a patient to keep working.",
+      "notes": "Do not try to set the limb yourself; the vet decides between surgery and a humane cull.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_hernia",
+      "species": "cow",
+      "name": "Hernia (Abdominal / Umbilical)",
+      "definition": "Intestine pushing through a weakness in the abdominal wall: the umbilical hernia of young stock (a soft swelling at the navel) or an inguinal/abdominal hernia in adults. The swelling reduces when the animal lies down and returns when it stands.",
+      "symptoms": [
+        {"tag": "abdominal_swelling", "text": "soft swelling at the navel or groin"},
+        {"tag": "reducible_swelling", "text": "goes in lying down, back out standing"},
+        {"tag": "anorexia", "text": "off feed if the loop is strangulated"}
+      ],
+      "treatment_methods": "Vet-directed: surgical repair is the definitive treatment; a small young-stock umbilical hernia is sometimes watched, but a large or strangulated one is an emergency.",
+      "notes": "A strangulated hernia (the swelling gets firm, the animal colics) is an emergency — the loop dies fast; the surgical window is short.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_rectal_prolapse",
+      "species": "cow",
+      "name": "Rectal Prolapse",
+      "definition": "The rectum turns inside out and protrudes through the anus, usually from straining (constipation, bloat, calving) or a weak pelvic floor in a thin cow. The prolapsed section dries out and swells, and the animal cannot defecate.",
+      "symptoms": [
+        {"tag": "rectal_prolapse", "text": "tube of rectum visible outside the anus"},
+        {"tag": "straining", "text": "repeated straining, unable to defecate"},
+        {"tag": "emaciation", "text": "a thin cow — the prolapse follows the weakness"}
+      ],
+      "treatment_methods": "Clean and lubricate, push the prolapse back gently, correct the cause (the constipation, the bloat, the thinness), analgesia; a repeat prolapse is a vet case with a possible band or suture.",
+      "notes": "A prolapse left out dries out and dies in hours — reduce it the same day it appears; the thinness that caused it is what keeps it coming back.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "cow_papilloma",
+      "species": "cow",
+      "name": "Papilloma (Wart)",
+      "definition": "Viral wart (papillomavirus): firm, cauliflower-like growths on the skin, usually around the eyes, mouth and udder in young to middle-age animals. Benign, but they can ulcerate and block the teat.",
+      "symptoms": [
+        {"tag": "skin_lesions", "text": "cauliflower-like lumps on the skin"},
+        {"tag": "perioral_lesions", "text": "warts around the mouth and eyes"},
+        {"tag": "mastitis", "text": "teat warts that crack and infect the udder"}
+      ],
+      "treatment_methods": "Vet-directed: remove the warts (surgical, cautery, or a wart-specific drug such as a botrin-class treatment, reference only); the animals that are in touch carry the virus to the next animal.",
+      "notes": "The virus spreads by contact — isolate the warty animal until the warts are gone; the udder warts are the ones that matter most for the milk.",
+      "urgency_level": "low"
+    },
+    {
+      "id": "cow_stomatitis",
+      "species": "cow",
+      "name": "Stomatitis",
+      "definition": "Inflammation of the mouth: the animal foams, drools blood-tinged saliva, stops eating, and the tongue and gums are red, swollen and sore. It can be a primary infection or the first sign of a vesicular disease (foot-and-mouth in particular).",
+      "symptoms": [
+        {"tag": "bloody_saliva", "text": "saliva with blood"},
+        {"tag": "anorexia", "text": "stops eating, holds the head up"},
+        {"tag": "oral_lesions", "text": "red swollen tongue and gums, ulcers"},
+        {"tag": "fever", "text": "mild fever"}
+      ],
+      "treatment_methods": "Vet-directed: soft feed, topical mouth wash, systemic antibiotics where a secondary infection is present (reference only); the vesicular form is a notifiable-disease workup, not a home treatment.",
+      "notes": "Bleeding mouth + fever in a herd = check for foot-and-mouth before anything else; the notifiable line is the one that matters here, and a suspected case is a call to the veterinary services, not a wait.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "sheep_orf",
+      "species": "sheep",
+      "name": "Orf (Contagious Ecthyma)",
+      "definition": "Viral skin disease (parapoxvirus) of sheep and goats: crusted nodules on the face, lips and teats ('sore mouth'). Highly contagious within the flock and zoonotic to handlers — the farmer gets the same wart-like lesions.",
+      "symptoms": [
+        {"tag": "oral_lesions", "text": "crusty nodules on the lips and around the mouth"},
+        {"tag": "udder_lesions", "text": "wart-like lesions on the teats"},
+        {"tag": "swelling", "text": "swollen, crusty face in advanced cases"}
+      ],
+      "treatment_methods": "Vet-directed: clean the lesions, topical antiseptic, isolation of the affected animals; the infection runs its course in 4-6 weeks and immunity follows. No treatment cures it faster.",
+      "notes": "ZOONOSIS: handlers get the same lesions on the hands — wear gloves; the flock is the reservoir, and the new lambs are the most affected.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "sheep_urolithiasis",
+      "species": "sheep",
+      "name": "Urinary Calculi (Urolithiasis)",
+      "definition": "Urinary stones blocking the urethra, classic in wethers on a high-grain diet: the animal strains to urinate, passes only drops or blood, and the lower abdomen swells as the bladder fills. A closed-blockage case dies of uraemia in 2-3 days.",
+      "symptoms": [
+        {"tag": "straining", "text": "straining, passing only drops of blood"},
+        {"tag": "abdominal_swelling", "text": "the bladder swells as it fills"},
+        {"tag": "anorexia", "text": "stops eating, depressed"}
+      ],
+      "treatment_methods": "Vet-directed: urinary alkalinisation and medical dissolution when the blockage is partial; a complete blockage is a surgery (perineal urethrostomy) or an emergency cull.",
+      "notes": "Prevention is the real treatment: keep the ration low in grain and high in roughage, and give salt on the wether's diet; a wether that has strung out is a day-count emergency.",
+      "urgency_level": "high"
+    }
+  ]
+}

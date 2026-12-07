@@ -1,0 +1,15 @@
+{
+  "language": "arabic",
+  "group": "compare_periods",
+  "intents": {
+    "compare_periods": {
+      "templates": {
+        "ok": "مقارنة {a_start} → {a_end} مع {b_start} → {b_end}: الحليب {m_a} مقابل {m_b} لتر، الأحداث {e_a} مقابل {e_b}.",
+        "unparseable": "لم أتمكن من تحديد الفترتين للمقارنة. جرّب: «مقارنة اليوم بالبارحة» أو «هذا الشهر مقارنة بالشهر الماضي»."
+      }
+    }
+  },
+  "group_labels": {
+    "compare_periods": "مقارنة الفترات"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "language": "english",
+  "group": "compare_periods",
+  "intents": {
+    "compare_periods": {
+      "templates": {
+        "ok": "Comparing {a_start} → {a_end} vs {b_start} → {b_end}: milk {m_a} vs {m_b} L, events {e_a} vs {e_b}.",
+        "unparseable": "I couldn't identify the two periods. Try: \"compare today with yesterday\" or \"this month vs last month\"."
+      }
+    }
+  },
+  "group_labels": {
+    "compare_periods": "Period Comparison"
+  }
+}

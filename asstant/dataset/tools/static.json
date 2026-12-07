@@ -1,0 +1,44 @@
+{
+  "group": "static",
+  "intents": [
+    {
+      "intent_id": "greeting",
+      "group": "static",
+      "type": "static",
+      "action_id": "greeting",
+      "nav_target": "",
+      "required_params": [],
+      "group_label": {
+        "en": "Greetings",
+        "fr": "Salutations",
+        "ar": "التحيات"
+      }
+    },
+    {
+      "intent_id": "help",
+      "group": "static",
+      "type": "static",
+      "action_id": "list_commands",
+      "nav_target": "",
+      "required_params": [],
+      "group_label": {
+        "en": "Help & Commands",
+        "fr": "Aide et commandes",
+        "ar": "المساعدة والأوامر"
+      }
+    },
+    {
+      "intent_id": "app_developer",
+      "group": "static",
+      "type": "static",
+      "action_id": "get_app_developer",
+      "nav_target": "",
+      "required_params": [],
+      "group_label": {
+        "en": "Developer & App Info",
+        "fr": "Développeur et application",
+        "ar": "المطور ومعلومات التطبيق"
+      }
+    }
+  ]
+}

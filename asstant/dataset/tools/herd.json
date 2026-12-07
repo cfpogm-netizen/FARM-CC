@@ -1,0 +1,83 @@
+{
+  "group": "herd",
+  "intents": [
+    {
+      "intent_id": "urgent_alerts",
+      "group": "herd",
+      "type": "action",
+      "action_id": "get_urgent_alerts",
+      "nav_target": "#/alerts",
+      "required_params": [],
+      "group_label": {
+        "en": "Urgent Alerts",
+        "fr": "Alertes urgentes",
+        "ar": "التنبيهات العاجلة"
+      }
+    },
+    {
+      "intent_id": "repro_kpis",
+      "group": "herd",
+      "type": "action",
+      "action_id": "calc_repro_kpis",
+      "nav_target": "#/repro",
+      "required_params": [],
+      "group_label": {
+        "en": "Reproduction KPIs",
+        "fr": "Indicateurs de reproduction",
+        "ar": "مؤشرات التكاثر"
+      }
+    },
+    {
+      "intent_id": "growth_performance",
+      "group": "herd",
+      "type": "action",
+      "action_id": "calc_growth_performance",
+      "nav_target": "#/herd",
+      "required_params": [],
+      "group_label": {
+        "en": "Growth Performance",
+        "fr": "Performances de croissance",
+        "ar": "أداء النمو"
+      }
+    },
+    {
+      "intent_id": "herd_summary",
+      "group": "herd",
+      "type": "action",
+      "action_id": "calc_herd_summary",
+      "nav_target": "#/herd",
+      "required_params": [],
+      "group_label": {
+        "en": "Herd Summary",
+        "fr": "Résumé du troupeau",
+        "ar": "ملخص القطيع"
+      }
+    },
+    {
+      "intent_id": "list_herd_table",
+      "group": "herd",
+      "type": "action",
+      "action_id": "list_herd_table",
+      "nav_target": "#/herd",
+      "required_params": [],
+      "group_label": {
+        "en": "Cows Table",
+        "fr": "Tableau des vaches",
+        "ar": "جدول الأبقار"
+      }
+    },
+    {
+      "intent_id": "list_events",
+      "group": "herd",
+      "type": "action",
+      "action_id": "list_events",
+      "nav_target": "#/alerts",
+      "required_params": [],
+      "group_label": {
+        "en": "Events Log",
+        "fr": "Journal des événements",
+        "ar": "سجل الأحداث"
+      }
+    }
+  ]
+}

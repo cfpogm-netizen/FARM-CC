@@ -1,0 +1,95 @@
+{
+  "group": "manual_guides",
+  "intents": [
+    {
+      "intent_id": "manual_overview",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/dashboard",
+      "required_params": [],
+      "group_label": "How Gestion de Troupeau Laitier Works"
+    },
+    {
+      "intent_id": "manual_calving_flow",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/herd",
+      "required_params": [],
+      "group_label": "Calving → Calf → Pen → Weighing Workflow"
+    },
+    {
+      "intent_id": "manual_reproduction",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/repro",
+      "required_params": [],
+      "group_label": "How Reproduction & Alerts Work"
+    },
+    {
+      "intent_id": "manual_ration_fodder",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/ration",
+      "required_params": [],
+      "group_label": "How Ration Optimization & Fodder Work"
+    },
+    {
+      "intent_id": "manual_herd_effectif",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/herd",
+      "required_params": [],
+      "group_label": "How Headcount (Effectif) & Projections Work"
+    },
+    {
+      "intent_id": "manual_milk_production",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/milk",
+      "required_params": [],
+      "group_label": "How Milk Production & Payments Work"
+    },
+    {
+      "intent_id": "manual_growth_weights",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/herd",
+      "required_params": [],
+      "group_label": "How Growth & GMQ Tracking Works"
+    },
+    {
+      "intent_id": "manual_health_withdrawals",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/health",
+      "required_params": [],
+      "group_label": "How Health Events & Milk Withdrawals Work"
+    },
+    {
+      "intent_id": "manual_costs_reports",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/reports",
+      "required_params": [],
+      "group_label": "How Production Costs & Reports Work"
+    },
+    {
+      "intent_id": "manual_backups_undo",
+      "group": "manual_guides",
+      "type": "manual_guide",
+      "action_id": "manual_guide",
+      "nav_target": "#/settings",
+      "required_params": [],
+      "group_label": "How Backups, Undo & Data Safety Work"
+    }
+  ]
+}

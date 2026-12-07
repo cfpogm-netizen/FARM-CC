@@ -1,0 +1,50 @@
+{
+  "language": "french",
+  "category": "cattle_management",
+  "cards": [
+    {
+      "card_id": "cm_lactation_curve",
+      "topic_id": "lactation_curve_benchmarks",
+      "category": "cattle_management",
+      "title": "Courbe de lactation et suivi du pic (45–60 j)",
+      "keywords": ["courbe lactation", "pic de lactation", "baisse lait", "rendement", "vache fraîche vêlée"],
+      "scientific_principle": "Selon l'INRA et la FAO, le pic de production survient entre 45 et 60 jours après le vêlage (DEL) et conditionne environ 305 jours de lactation ; chaque litre au pic représente près de 200 L sur la lactation entière. Une chute aiguë de > 15 % sur 3 jours par rapport à la moyenne glissante sur 7 jours signale une pathologie aiguë (mammite, acidose SARA, cétose ou stress thermique).",
+      "practical_advice": "Pesez ou relevez le lait quotidiennement durant les 60 premiers jours et comparez chaque relevé à la moyenne des 7 derniers jours. Vérifiez d'abord l'ingestion, la température rectale, la rumination et l'aspect du pis dès qu'une vache décroche de > 15 %.",
+      "algeria_context": "En élevage semi-intensif algérien, les Prim'Holstein atteignent 16–24 L/j (25–38 L en haute conduite) et les Montbéliardes 14–22 L/j. Préservez la transition en début de lactation pour éviter la perte de pic durant l'été.",
+      "source_reference": "INRA 2018 / FAO Dairy Production Guidelines"
+    },
+    {
+      "card_id": "cm_repro_cycles",
+      "topic_id": "repro_open_days_vwp",
+      "category": "cattle_management",
+      "title": "Période d'attente volontaire (PAV), jours ouverts et intervalle vêlage-vêlage",
+      "keywords": ["reproduction", "période d'attente", "jours ouverts", "intervalle vêlage", "insémination", "IA", "diagnostic gestation"],
+      "scientific_principle": "La période d'attente volontaire (VWP/PAV) est de 45 à 60 jours post-vêlage pour permettre l'involution utérine complète. L'objectif d'intervalle vêlage-vêlage est de 365 à 400 jours : dépasser 100–120 jours ouverts dégrade fortement la rentabilité par allongement de la fin de lactation peu productive.",
+      "practical_advice": "Observez les chaleurs 2 fois par jour dès J25, lancez la première IA entre 45 et 60 DEL, puis réalisez le diagnostic de gestation (échographie ou palpation) à 28–35 jours après l'IA. Surveillez tout retour en chaleur vers J21.",
+      "algeria_context": "En Algérie, chaque jour ouvert au-delà de 100–110 jours représente une perte économique estimée entre 250 et 400 DA/jour en lait non produit et alimentation de maintien. Le stress thermique estival (THI > 72) réduit de 20 à 50 % la fertilité en 1re IA.",
+      "source_reference": "INRAE Reproduction Bovine / ITElv Algérie"
+    },
+    {
+      "card_id": "cm_dry_off_protocol",
+      "topic_id": "dry_period_60_days",
+      "category": "cattle_management",
+      "title": "Tarissement obligatoire à -60 jours et préparation au vêlage",
+      "keywords": ["tarissement", "vache tarie", "60 jours", "VL14", "préparation vêlage", "fièvre de lait"],
+      "scientific_principle": "Une période sèche de 60 jours avant le vêlage prévu est indispensable pour régénérer l'épithélium mammaire, éviter la chute de production à la lactation suivante (-15 à -25 % si tarissement trop court) et préparer la synthèse colostrale. Les 21 derniers jours (transition) exigent un ajustement minéral Ca/P strict pour prévenir l'hypocalcémie (fièvre de lait).",
+      "practical_advice": "Tarissez brusquement 60 jours avant le terme prévu si la vache produit < 15 L/j (ou réduisez les concentrés 4 jours avant si > 15 L/j), traitez au tarissement sur avis vétérinaire, et affectez la vache au lot Tarissement avec l'aliment VL 14% et un bilan Ca/P équilibré.",
+      "algeria_context": "Évitez l'erreur fréquente de distribuer trop d'ensilage riche ou de paille seule en fin de gestation ; intégrez obligatoirement un complément protéiné adapté (VL 14%) et un CMV tarissement afin d'obtenir des veaux vigoureux.",
+      "source_reference": "INRA Alimentation des Bovins / FAO Animal Production"
+    },
+    {
+      "card_id": "cm_colostrum_nursery",
+      "topic_id": "colostrum_calf_nursery",
+      "category": "cattle_management",
+      "title": "Colostrum, NURSRIE (0–90 j) et sevrage des veaux",
+      "keywords": ["veau", "colostrum", "nursrie", "nursery", "sevrage", "gmq", "croissance veau"],
+      "scientific_principle": "Le veau naît agammaglobulinémique : l'absorption intestinale des IgG chute drastiquement dès 6 à 12 heures après la naissance. Il doit recevoir au moins 4 litres de colostrum de qualité (ou >= 10 % de son poids vif) dans les 2 à 6 premières heures pour garantir son immunité passive.",
+      "practical_advice": "Placez les veaux de 0 à 90 jours dans le parc NURSRIE propre, sec et sans courants d'air ; pesez à la naissance puis chaque mois pour vérifier un GMQ cible >= 700 g/j, offrez un aliment concentré démarreur et de l'eau propre dès J4 pour réussir le sevrage vers 90 jours.",
+      "algeria_context": "La mortalité néonatale pèse lourdement sur le renouvellement du cheptel national (remplacement des génisses). Un suivi rigoureux du colostrum et de l'hygiène en NURSRIE réduit les diarrhées néonatales de plus de moitié.",
+      "source_reference": "FAO Calf Rearing / ITElv Conduite du Jeune Bovin"
+    }
+  ]
+}

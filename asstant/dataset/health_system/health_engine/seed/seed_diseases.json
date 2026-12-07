@@ -1,0 +1,240 @@
+{
+  "version": "1.0",
+  "note": "Starter KB (M1). Authoritative clinical reference: health_sources/animal-health-educational-toolkit_priority-animal-diseases-sheets.pdf. Localization (fr/ar) is added at the assistant knowledge-sync step (M3/M5).",
+  "diseases": [
+    {
+      "id": "cow_mastitis",
+      "species": "cow",
+      "name": "Bovine Mastitis",
+      "definition": "Inflammation of the mammary gland, usually bacterial (Staphylococcus aureus, E. coli, Streptococcus spp.), acute or subclinical. Leading cause of milk quality loss and subclinical production drops in dairy cattle.",
+      "symptoms": [
+        {"tag": "udder_swelling", "text": "swollen, hot, hard or painful quarter"},
+        {"tag": "clotted_or_watery_milk", "text": "milk with clots, flakes, or watery and discolored"},
+        {"tag": "udder_pain", "text": "guarding or pain when milking the affected quarter"},
+        {"tag": "decreased_milk_yield", "text": "drop in milk yield of the affected cow or quarter"},
+        {"tag": "fever", "text": "low-grade or high fever in systemic acute mastitis"}
+      ],
+      "treatment_methods": "Veterinary treatment: intramammary or systemic antibiotics per vet diagnosis, strict withdrawal periods on the treated quarter, frequent stripping milking, discard of medicated milk; pre/post-milking hygiene and post-dip; dry-off therapy; stall and footings correction.",
+      "notes": "Subclinical mastitis can persist for months; somatic cell count above 200,000 cells/mL signals subclinical mastitis and dairy penalties. Respect antibiotic withdrawal times (milk residues). Call a vet for systemic fever, downer cow, or relapses.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_lumpy_skin_disease",
+      "species": "cow",
+      "name": "Lumpy Skin Disease (LSD)",
+      "definition": "Acute contagious viral disease of cattle (lumpy skin disease virus, poxvirus family), spread by biting flies, ticks and mosquitoes. High fever and painful skin and internal-organ nodules.",
+      "symptoms": [
+        {"tag": "fever", "text": "high and irregular fever"},
+        {"tag": "skin_nodules", "text": "painful lumps/nodules under the skin (skin, mouth, vagina, eyes)"},
+        {"tag": "respiratory_signs", "text": "cough, difficulty breathing in advanced cases"},
+        {"tag": "decreased_milk_yield", "text": "reduced milk production in dairy cows"},
+        {"tag": "lameness", "text": "swollen, painful joints; animal reluctant to move"}
+      ],
+      "treatment_methods": "No specific antiviral treatment: supportive care (fluids, antipyretics, antibiotics against secondary infections, wound care), isolation of affected animals, vector control, vaccination of the rest of the herd per veterinary/official program.",
+      "notes": "Notifiable disease: report to veterinary authorities; movement and trade restrictions apply. Highly contagious between cattle. Call a vet immediately; do not move the herd.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "cow_foot_and_mouth_disease",
+      "species": "cow",
+      "name": "Foot-and-Mouth Disease (FMD)",
+      "definition": "Highly contagious acute viral disease of cloven-hoofed animals (apthovirus): fever, blisters on mouth/tongue/teats/hoof, lameness and sharp milk drops.",
+      "symptoms": [
+        {"tag": "fever", "text": "sudden high fever"},
+        {"tag": "vesicles_or_blisters", "text": "blisters in the mouth, on the tongue, on teats and around the hooves"},
+        {"tag": "drooling", "text": "excessive salivation / difficulty swallowing"},
+        {"tag": "lameness", "text": "sudden lameness, reluctance to walk"},
+        {"tag": "decreased_milk_yield", "text": "sharp drop in milk yield"}
+      ],
+      "treatment_methods": "No on-farm treatment allowed in most regions: immediate official reporting, strict quarantine, and control program (culling, vaccination, movement bans) run by the national veterinary service.",
+      "notes": "Notifiable disease: notify veterinary authorities immediately (not only the private vet). Zoonotic risk to humans is very low but exists. During an outbreak, milk production is lost and the herd must be quarantined.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "cow_milk_fever",
+      "species": "cow",
+      "name": "Milk Fever (Hypocalcemia)",
+      "definition": "Acute metabolic disease of early lactation (within about 72 h of calving) caused by a severe drop in blood calcium: weakness, cold extremities, recumbency.",
+      "symptoms": [
+        {"tag": "recumbency", "text": "cow down, may get up then go down again"},
+        {"tag": "head_turned_to_body", "text": "head turned toward the flank, half-closed eyes"},
+        {"tag": "cold_ears", "text": "cold ears / extremities"},
+        {"tag": "reduced_rumination", "text": "no rumination, no chewing cud"},
+        {"tag": "weakness", "text": "marked weakness, ataxia"}
+      ],
+      "treatment_methods": "Emergency: IV calcium borogluconate by a vet, or oral calcium; slow refeeding with good-quality forage; prevention via dry-cow calcium strategy (anionic salts, cation-anion difference) and vitamin D.",
+      "notes": "If several cows are affected, it is an epidemic case: check the calcium/phosphorus balance of the dry-cow ration. Downer cow: prevent pressure sores. Treat early — hypocalcemia is correctable but time-critical.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "cow_bloat",
+      "species": "cow",
+      "name": "Bloat (Rumen Gaseous Distension)",
+      "definition": "Acute distension of the rumen with gas: free-gas (fermentative) bloat or frothy bloat after lush legumes/young pasture. Compresses the diaphragm and hampers breathing and circulation.",
+      "symptoms": [
+        {"tag": "abdominal_distension", "text": "swollen left flank (pararumin)"},
+        {"tag": "dyspnea", "text": "rapid, shallow breathing"},
+        {"tag": "reduced_rumination", "text": "stopped rumination"},
+        {"tag": "restlessness", "text": "kicking at the belly, nudging, reluctance to move uphill"}
+      ],
+      "treatment_methods": "Emergency: rumen tube if free-gas bloat; antifoam agent (polysiloxane) if frothy bloat; rumenocentesis; move to a dry area and correct the diet (reduce lush legumes, add effective forage). Severe or recurrent cases: veterinary rumenotomy.",
+      "notes": "Can kill within hours if untreated. Frothy bloat can relapse: recheck the animal after treatment. Call a vet if the cow deteriorates or cannot be relieved by tube/antifoam.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "sheep_sheep_pox",
+      "species": "sheep",
+      "name": "Contagious Ecthyma (Orf)",
+      "definition": "Viral pox disease of sheep and goats (orf virus) causing papules, then nodules and crusted scabs on the lips, muzzle, around the eyes, and on the udder/teats. Transmitted by contact.",
+      "symptoms": [
+        {"tag": "skin_lesions", "text": "papules to crusted nodules on lips, face and teats"},
+        {"tag": "anorexia", "text": "reduced appetite if mouth lesions are painful"},
+        {"tag": "fever", "text": "mild, short fever"},
+        {"tag": "weight_loss", "text": "in young sheep affected at weaning"}
+      ],
+      "treatment_methods": "No specific treatment: supportive care, wound care with antisepsis, separation of affected animals; vaccination of exposed animals per veterinary advice. Self-limiting in 2-4 weeks.",
+      "notes": "Mildly zoonotic for humans: wear gloves when handling affected animals. Common in young sheep; usually not fatal but reduces growth and milk. Isolate affected flock and treat new lesions early.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "sheep_enterotoxemia",
+      "species": "sheep",
+      "name": "Enterotoxemia (Overeating Disease)",
+      "definition": "Clostridial disease of sheep (Clostridium perfringens type C/D) with toxemia: acute to peracute diarrhea and sudden death, especially in growing lambs, at weaning, or after a sudden grain increase.",
+      "symptoms": [
+        {"tag": "diarrhea", "text": "sudden watery, sometimes bloody diarrhea"},
+        {"tag": "anorexia", "text": "loss of appetite, depression"},
+        {"tag": "dehydration", "text": "sunken eyes, dry mucosa, thickened skin"},
+        {"tag": "sudden_death", "text": "peracute: animal found dead with no prior signs"}
+      ],
+      "treatment_methods": "Antitoxin (C and D) and antibiotics per vet, fluids/electrolytes, immediate isolation of the affected animals; prevention by vaccination program and slow feed transitions (no abrupt grain or pasture change).",
+      "notes": "The peracute form kills within hours of the first sign: speed matters. Review feed changes in the last 24-48 h. Call a vet immediately; vaccinate the rest of the flock.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "sheep_brucellosis",
+      "species": "sheep",
+      "name": "Brucellosis (Sheep)",
+      "definition": "Bacterial disease of sheep and goats (Brucella melitensis): late-term abortions, infertility, orchitis in rams, and undulant fever in humans. A major zoonosis.",
+      "symptoms": [
+        {"tag": "abortions", "text": "late-term abortions, stillbirths, reabsorption"},
+        {"tag": "infertility", "text": "repeat breeding problems, prolonged open ewes"},
+        {"tag": "undulant_fever", "text": "intermittent fever, swollen joints"},
+        {"tag": "orchitis", "text": "testicular swelling in rams"}
+      ],
+      "treatment_methods": "Vet-directed isolation and treatment/culling programs; serological testing (RBPT/ELISA) and test-and-elimination; strict biosecurity; cull chronically infected animals.",
+      "notes": "Major zoonosis: Brucella is dangerous to humans (undulant fever) — gloves, no raw milk, protect lab and handling. Notifiable disease: notify veterinary and public health authorities. Milk from infected animals must not be consumed raw.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "sheep_bluetongue",
+      "species": "sheep",
+      "name": "Bluetongue",
+      "definition": "Arboviral disease of sheep and cattle (bluetongue virus, transmitted by Culicoides biting midges), highest mortality in sheep: high fever, difficulty breathing, facial swelling and bluish mucous membranes.",
+      "symptoms": [
+        {"tag": "fever", "text": "high fever"},
+        {"tag": "dyspnea", "text": "difficulty breathing, open-mouth breathing"},
+        {"tag": "facial_edema", "text": "swollen face and eyelids"},
+        {"tag": "cyanotic_mucous_membranes", "text": "bluish gums/ears (hence the name)"},
+        {"tag": "multiple_deaths", "text": "several deaths in a group within days"}
+      ],
+      "treatment_methods": "Supportive care only: no effective on-farm treatment; vector control (insecticide, keep animals in shade early morning / late evening when midges bite), vaccination of healthy stock per official program.",
+      "notes": "Notifiable arbovirus: notify veterinary authorities. Outbreaks follow midge pressure and climate; mortality is high in unvaccinated sheep. Quarantine the group; do not move animals.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "sheep_foot_rot",
+      "species": "sheep",
+      "name": "Foot Rot",
+      "definition": "Bacterial interdigital infection of the foot (Fusobacterium necrophorum with synergistic bacteria), favored by wet, muddy conditions: fetid interdigital hyperplasia and lameness.",
+      "symptoms": [
+        {"tag": "lameness", "text": "lameness, dragging of one foot"},
+        {"tag": "foul_smell", "text": "fetid odor from the interdigital space"},
+        {"tag": "interdigital_swelling", "text": "swollen, painful interdigital space"},
+        {"tag": "skin_breaks", "text": "skin breaks and ulcers between the toes"}
+      ],
+      "treatment_methods": "Daily foot baths (copper sulfate or equivalent), trim and treat the feet, dry clean housing, rotate pastures; treat affected feet per vet; cull chronic cases.",
+      "notes": "Wet floors + tight flocks are the cause: fix housing first, otherwise the problem returns. Check for concurrent disease (lupus, abscess) in persistent cases. Medium urgency: losses accumulate quietly.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "chicken_newcastle_disease",
+      "species": "chicken",
+      "name": "Newcastle Disease",
+      "definition": "Paramyxoviral disease of poultry (Newcastle disease virus) with respiratory, intestinal and nervous signs, high mortality in young birds. OIE-listed notifiable disease.",
+      "symptoms": [
+        {"tag": "respiratory_signs", "text": "gasping, sneezing, nasal and eye discharge"},
+        {"tag": "greenish_diarrhea", "text": "greenish diarrhea"},
+        {"tag": "neurological_signs", "text": "twisted neck, paralysis, reduced egg production"},
+        {"tag": "high_mortality", "text": "rapid mortality in the group"}
+      ],
+      "treatment_methods": "No effective on-farm treatment of the acute disease: supportive fluids/electrolytes, isolation, strict biosecurity, vaccination of healthy stock per veterinary program, culling and official reporting as required.",
+      "notes": "Notifiable disease: notify veterinary services (OIE-listed). Zoonotic risk is low (rare in humans). Egg production can remain depressed for weeks. Call a vet immediately when an outbreak appears.",
+      "urgency_level": "critical_notifiable"
+    },
+    {
+      "id": "chicken_coccidiosis",
+      "species": "chicken",
+      "name": "Coccidiosis (Eimeria spp.)",
+      "definition": "Protozoal intestinal disease (Eimeria spp.) mainly affecting chickens of 4-10 weeks: bloody diarrhea, anorexia, pallor and weight loss.",
+      "symptoms": [
+        {"tag": "bloody_diarrhea", "text": "blood-stained droppings (signature sign)"},
+        {"tag": "anorexia", "text": "reduced feed and water intake"},
+        {"tag": "pale_birds", "text": "pale, hunched, unkempt birds"},
+        {"tag": "weight_loss", "text": "reduced gain, poor uniformity"},
+        {"tag": "increased_mortality", "text": "deaths mainly in groups"}
+      ],
+      "treatment_methods": "Anticoccidial (amprolium or ionophore — never mix, follow label) per vet, clean dry litter, reduce density; vaccination for the flock program; rotate anticoccidial classes to avoid resistance.",
+      "notes": "Bloody droppings are the signature sign. Chronic mild cases quietly kill the group: check feed additive (coccidiostat) status. Medium urgency: treat the whole group early.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "chicken_salmonellosis",
+      "species": "chicken",
+      "name": "Salmonellosis (Pullorum / Fowl Typhoid)",
+      "definition": "Salmonella infection: Pullorum (yellow-green droppings, high chick mortality in chicks) and Fowl Typhoid (greenish droppings, anemia, weight loss in adults). Both are zoonotic.",
+      "symptoms": [
+        {"tag": "yellow_diarrhea", "text": "yellowish or greenish droppings in chicks"},
+        {"tag": "greenish_diarrhea", "text": "greenish droppings in adults"},
+        {"tag": "anemia", "text": "pale comb and skin in adult birds"},
+        {"tag": "weight_loss", "text": "reduced gain, unthriftiness"},
+        {"tag": "high_mortality_in_chicks", "text": "high mortality in the chick group"}
+      ],
+      "treatment_methods": "Isolate affected birds, antibiotic treatment of water/feed per vet, strict hygiene and rodent control; cull chronically infected birds; test the breeding flock; consider culling severely affected groups.",
+      "notes": "Major zoonosis: Salmonella is a human pathogen — handwashing, hygiene, food chain protection. Notifiable in breeding flocks: notify the vet. High urgency.",
+      "urgency_level": "high"
+    },
+    {
+      "id": "chicken_chronic_respiratory_disease",
+      "species": "chicken",
+      "name": "Chronic Respiratory Disease (Mycoplasma gallisepticum)",
+      "definition": "Mycoplasmal respiratory disease of poultry, often mixed with E. rickettsia: nasal and ocular discharge, sneezing, facial swelling, reduced growth and production.",
+      "symptoms": [
+        {"tag": "nasal_discharge", "text": "nasal and eye discharge, frothy bubbles under the eyes"},
+        {"tag": "sneezing", "text": "sneezing, rales"},
+        {"tag": "facial_swelling", "text": "swollen face, eyelids"},
+        {"tag": "reduced_growth", "text": "reduced gain, poor uniformity"},
+        {"tag": "egg_production_drop", "text": "reduced egg production"}
+      ],
+      "treatment_methods": "Veterinary-directed antimicrobial (respect withdrawal times), improved ventilation, reduced dust and ammonia; exclusion from the breeding program; strict biosecurity against new birds.",
+      "notes": "Chronic and progressive, difficult to eradicate on farm: prevention (clean stock, quarantine) is key. Medium urgency: act on the group early to limit spread.",
+      "urgency_level": "medium"
+    },
+    {
+      "id": "chicken_fowl_pox",
+      "species": "chicken",
+      "name": "Fowl Pox (Avipoxvirus)",
+      "definition": "Poxviral disease of poultry: dry (wart) form — nodules on the comb, wattles and eyelids; wet (diphtheritic) form — plaques in the throat with difficulty breathing, facial swelling, and possible sudden death.",
+      "symptoms": [
+        {"tag": "wartlike_nodules", "text": "wart-like scabs on comb, wattles, eyelids (dry form)"},
+        {"tag": "throat_plaques", "text": "diphtheritic plaques in the throat and esophagus (wet form)"},
+        {"tag": "dyspnea", "text": "difficulty breathing, gular breathing"},
+        {"tag": "facial_swelling", "text": "swollen face in the wet form"},
+        {"tag": "sudden_death", "text": "sudden death in the wet form"}
+      ],
+      "treatment_methods": "No specific treatment: supportive care, wound care, vector control (mosquitoes), vaccination against fowl pox per vet, isolation of affected birds.",
+      "notes": "The wet form is rapidly fatal; the dry form is more gradual. Vectors (mosquitoes) matter: control flies and mosquitoes. Medium urgency: vaccinate healthy stock.",
+      "urgency_level": "medium"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+arabic-reshaper==3.1.0
+cryptography==50.0.2
+openpyxl==3.1.5
+# Qt 6: the only Qt binding line that ships prebuilt wheels for Python 3.14.
+# QtWebEngine is a separate add-on package since Qt 6 (as it was since PyQt5 5.12).
+PyQt6==6.9.1
+PyQt6-Qt6==6.9.2
+PyQt6-sip==13.13.1
+PyQt6-Frameless-Window==0.8.2
+PyQt6-WebEngine==6.9.0
+PyQt6-WebEngine-Qt6==6.9.2
+pywin32==312
+python-bidi==0.6.12
+reportlab==5.1.2
+scipy==1.18.1
+numpy==2.5.2
+scikit-learn==1.9.1
+pytest==9.2.0

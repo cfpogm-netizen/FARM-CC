@@ -1,0 +1,32 @@
+{
+  "language": "english",
+  "group": "milk",
+  "intents": {
+    "milk_chart": {
+      "templates": {
+        "cow_ok": "Milk production chart generated for cow {cow_id} ({records_count} milkings, average {avg_liters} L/day).",
+        "day_ok": "Milk chart generated for {target_date}: {records_count} cow record(s), total {day_total} L (herd delivery: {herd_total} L).",
+        "herd_ok": "Herd milk production chart generated for the last {days} days ({records_count} days recorded, average {avg_total} L/day).",
+        "no_data": "No milk data available to plot for {target}."
+      }
+    },
+    "milk_average": {
+      "templates": {
+        "cow_ok": "Cow {cow_id} averaged {avg_liters} L/day over the last {days} days ({records_count} milkings, min {min_liters} L, max {max_liters} L).",
+        "herd_ok": "Herd milk average over the last {days} days ({records_count} days recorded): {avg_total} L/day total, averaging {avg_per_cow} L/cow/day.",
+        "no_data": "No milk records were found for {target} in the last {days} days."
+      }
+    },
+    "milk_production": {
+      "templates": {
+        "ok": "Milk production ({days} days, {start} → {end}):\n• Total: {total} L\n• Delivered: {delivered} L\n• Calves: {calves} L\n• Self-consumed: {self} L\n• Average per lactating cow: {per_cow} L/day\n• Lactating cows (last record): {lactating}",
+        "no_data": "No milk records are available for this period."
+      }
+    }
+  },
+  "group_labels": {
+    "milk_chart": "Milk Charts",
+    "milk_average": "Milk Averages",
+    "milk_production": "Milk Production"
+  }
+}

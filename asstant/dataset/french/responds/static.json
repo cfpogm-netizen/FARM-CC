@@ -1,0 +1,26 @@
+{
+  "language": "french",
+  "group": "static",
+  "intents": {
+    "greeting": {
+      "templates": {
+        "ok": "Bonjour ! Je suis votre assistant de ferme hors ligne. Je peux tracer des graphiques de lait, générer des rapports imprimables, optimiser la meilleure ration d’un groupe, calculer les besoins nutritionnels, prévoir le stock d’aliments, les indicateurs de reproduction, la croissance, les coûts et marges, le résumé du troupeau, estimer le coût des aliments, chercher une vache ou modifier un réglage."
+      }
+    },
+    "help": {
+      "templates": {
+        "ok": "Commandes hors ligne disponibles :\n1. Graphiques et totaux de lait (ex. : « graphique lait sur 14 jours », « total de lait ce mois »)\n2. Rapports imprimables (ex. : « rapport hebdomadaire à imprimer »)\n3. Calculs : meilleure ration (« meilleure ration pour un de vos groupes »), besoins du groupe, prévision du stock, indicateurs de reproduction, GMQ, coûts et marge, résumé du troupeau\n4. Moyennes et coûts (ex. : « moyenne lait vache 104 », « coût alimentation hebdomadaire »)\n5. Alertes, fiches vaches, raccourcis et réglages"
+      }
+    },
+    "app_developer": {
+      "templates": {
+        "ok": "Cette application ({app_name}) a été programmée par {developer} ({year})."
+      }
+    }
+  },
+  "group_labels": {
+    "greeting": "Salutations",
+    "help": "Aide et commandes",
+    "app_developer": "Développeur et application"
+  }
+}

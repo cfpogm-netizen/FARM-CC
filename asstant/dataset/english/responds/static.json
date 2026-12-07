@@ -1,0 +1,26 @@
+{
+  "language": "english",
+  "group": "static",
+  "intents": {
+    "greeting": {
+      "templates": {
+        "ok": "Hello! I am your offline Farm Assistant. I can draw milk graphs, build printable reports, optimize the best feed mix for a group, calculate nutrient needs, feed-stock forecasts, reproduction KPIs, growth, costs and margins, herd summaries, estimate feed costs, look up cows, or update settings."
+      }
+    },
+    "help": {
+      "templates": {
+        "ok": "Available offline commands:\n1. Milk graphs & production totals (e.g. \"milk graph last 14 days\", \"total milk this month\")\n2. Printable reports (e.g. \"printable weekly report\")\n3. Calculations: best feed mix (\"best mix for one of your groups\"), group needs, feed-stock forecast, reproduction KPIs, growth GMQ, costs & margin, herd summary\n4. Averages & feed cost (e.g. \"average milk for cow 104\", \"weekly feed cost\")\n5. Alerts, cow lookup, app shortcuts & settings"
+      }
+    },
+    "app_developer": {
+      "templates": {
+        "ok": "This application ({app_name}) was programmed by {developer} ({year})."
+      }
+    }
+  },
+  "group_labels": {
+    "greeting": "Greetings",
+    "help": "Help & Commands",
+    "app_developer": "Developer & App Info"
+  }
+}

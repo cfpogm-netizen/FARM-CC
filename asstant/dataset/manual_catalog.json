@@ -1,0 +1,568 @@
+{
+  "_info": {
+    "purpose": "Dedicated offline app-manual catalog for the Farm Assistant ('how does X work?' / guide cards).",
+    "source": "Derived from MANUEL.md and README.md. Watched via file mtime and indexed automatically by asstant/farm_bot.py."
+  },
+  "version": "1.0",
+  "topics": [
+    {
+      "id": "manual_overview",
+      "group": "manual_overview",
+      "badge": {
+        "en": "App Guide",
+        "fr": "Guide de l'application",
+        "ar": "دليل التطبيق"
+      },
+      "title": {
+        "en": "How Gestion de Troupeau Laitier Works",
+        "fr": "Fonctionnement général de l'application",
+        "ar": "كيف يعمل تطبيق تسيير قطيع الأبقار الحلوب"
+      },
+      "subtitle": {
+        "en": "21 farm modules · Local SQLite (Data/troupeau.db)",
+        "fr": "21 pages métier · Base locale SQLite (Data/troupeau.db)",
+        "ar": "21 صفحة متكاملة · قاعدة بيانات محلية (Data/troupeau.db)"
+      },
+      "questions": [
+        "how does this app work",
+        "how does this software work",
+        "how this work",
+        "explain how the application works",
+        "what modules are in this app",
+        "comment fonctionne cette application",
+        "comment marche ce logiciel",
+        "explication générale de l'application",
+        "كيف يعمل هذا التطبيق",
+        "كيف يشتغل البرنامج",
+        "شرح طريقة عمل التطبيق",
+        "دليل استخدام التطبيق"
+      ],
+      "summary": {
+        "en": "An all-in-one offline dairy herd management system storing all data locally in Data/troupeau.db with French, Arabic (RTL), and English support.",
+        "fr": "Application locale tout-en-un de gestion de troupeau laitier enregistrée dans Data/troupeau.db, avec interface Français / Arabe (RTL).",
+        "ar": "تطبيق محلي شامل لتسيير قطيع الأبقار الحلوب يحفظ جميع البيانات محليًا في Data/troupeau.db مع دعم العربية (RTL) والفرنسية."
+      },
+      "steps": {
+        "en": [
+          "Overview & Herd: Dashboard, Tasks, Alerts, Cows, Heifers, Calves, Headcount (Effectif), and Animal Profile.",
+          "Monitoring & Nutrition: Milk records, Growth (GMQ), Health & Milk Withdrawals, Advanced Reproduction, Pens, and INRA Ration Optimization.",
+          "Finance & Safety: Production Costs, Comparative PDF/Excel Reports, Action History (Undo), and automatic daily backups in Data/backups/."
+        ],
+        "fr": [
+          "Vue d'ensemble & Animaux : Tableau de bord, Tâches, Alertes, Vaches, Génisses, Veaux, Effectif et Fiche animal.",
+          "Suivi & Alimentation : Production laitière, Croissance (GMQ), Santé, Reproduction avancée, Parcs et Rationnement (optimisation INRA).",
+          "Finances & Sécurité : Coûts de production, Rapports comparés (PDF/Excel), Historique (Annuler) et sauvegardes quotidiennes dans Data/backups/."
+        ],
+        "ar": [
+          "نظرة عامة والقطيع: لوحة القيادة، المهام، التنبيهات، الأبقار، العجلات، العجول، التعداد الشهري، وبطاقة الحيوان.",
+          "المتابعة والتغذية: إنتاج الحليب، النمو (GMQ)، الصحة وفترة الانتظار، التكاثر المتقدم، الحظائر، وحساب الحصص الغذائية.",
+          "المالية والأمان: تكاليف الإنتاج، التقارير المقارنة (PDF/Excel)، سجل التعديلات (تراجع)، والنسخ الاحتياطي اليومي في Data/backups/."
+        ]
+      },
+      "nav_target": "#/dashboard",
+      "nav_label": {
+        "en": "Open Dashboard",
+        "fr": "Ouvrir Tableau de bord",
+        "ar": "فتح لوحة القيادة"
+      }
+    },
+    {
+      "id": "manual_calving_flow",
+      "group": "manual_calving_flow",
+      "badge": {
+        "en": "User Manual",
+        "fr": "Manuel utilisateur",
+        "ar": "دليل المستخدم"
+      },
+      "title": {
+        "en": "Calving → Calf → Pen → Weighing Workflow",
+        "fr": "Flux Vêlage → Veau → Parc → Pesée",
+        "ar": "مسار الولادة ← العجل ← الحظيرة ← الوزن"
+      },
+      "subtitle": {
+        "en": "End-to-end newborn animal lifecycle",
+        "fr": "Cycle complet du nouveau-né",
+        "ar": "المسار الكامل لتسجيل المولود الجديد"
+      },
+      "questions": [
+        "how does calving create a calf automatically",
+        "how do calving pen assignment and weighing work",
+        "how to move a calf to a pen",
+        "comment fonctionne le flux vêlage veau parc pesée",
+        "comment enregistrer un vêlage et placer le veau dans un parc",
+        "كيف يتم تسجيل الولادة ونقل العجل إلى الحظيرة",
+        "كيف يعمل مسار الولادة والوزن والحظائر"
+      ],
+      "summary": {
+        "en": "Recording a calving automatically creates the calf card (linked to its mother and last sire), assigns category C1, and tracks growth weighings.",
+        "fr": "L'enregistrement d'un vêlage crée automatiquement la fiche du veau (mère, semence du dernier IA, poids de naissance) en catégorie C1.",
+        "ar": "عند تسجيل الولادة يتم إنشاء بطاقة العجل تلقائيًا مع ربطه بالأم وآخر تلقيح وتحديد فئته C1 لمتابعة وزنه."
+      },
+      "steps": {
+        "en": [
+          "1. Record the calving in Cows & Reproduction: the calf profile and birth weight are created automatically.",
+          "2. Open Pens & Categories: the calf is classified as C1 with a recommended pen.",
+          "3. Select the pen, choose the calf, and click Move Here (full/closed pens block unsafe moves).",
+          "4. Record weights in Growth or Animal Profile to track GMQ against category targets."
+        ],
+        "fr": [
+          "1. Enregistrez le vêlage dans Vaches & reproduction : la fiche du veau et sa pesée de naissance sont créées automatiquement.",
+          "2. Dans Parcs & catégories, le veau est classé C1 avec un parc conseillé.",
+          "3. Choisissez le parc et l'animal puis cliquez sur Déplacer ici.",
+          "4. Saisissez les pesées dans Croissance ou Fiche animal pour suivre le GMQ."
+        ],
+        "ar": [
+          "1. سجّل الولادة في صفحة الأبقار والتكاثر ليتم إنشاء بطاقة العجل ووزن الولادة تلقائيًا.",
+          "2. افتح الحظائر والفئات حيث يُصنّف العجل في الفئة C1 مع اقتراح الحظيرة المناسبة.",
+          "3. اختر الحظيرة والحيوان ثم اضغط على نقل هنا.",
+          "4. أدخل الأوزان في صفحة النمو أو بطاقة الحيوان لمتابعة الزيادة اليومية GMQ."
+        ]
+      },
+      "nav_target": "#/herd",
+      "nav_label": {
+        "en": "Open Herd",
+        "fr": "Ouvrir Troupeau",
+        "ar": "فتح القطيع"
+      }
+    },
+    {
+      "id": "manual_reproduction",
+      "group": "manual_reproduction",
+      "badge": {
+        "en": "User Manual",
+        "fr": "Manuel utilisateur",
+        "ar": "دليل المستخدم"
+      },
+      "title": {
+        "en": "How Reproduction & Alerts Work",
+        "fr": "Fonctionnement de la Reproduction et des alertes",
+        "ar": "كيف يعمل التكاثر والتنبيهات"
+      },
+      "subtitle": {
+        "en": "AI rules · 28-day diagnosis check · KPIs",
+        "fr": "Règles IA · Délai 28 j · Indicateurs KPI",
+        "ar": "قواعد التلقيح · مهلة 28 يومًا للتشخيص · المؤشرات"
+      },
+      "questions": [
+        "how does reproduction work",
+        "how do reproduction rules and checks work",
+        "what is the 28 day rule for pregnancy diagnosis",
+        "comment fonctionne la reproduction avancée",
+        "quelles sont les règles de diagnostic de gestation et d'alerte ia",
+        "كيف يعمل نظام التكاثر والتلقيح",
+        "ما هي قاعدة 28 يوم لتشخيص الحمل"
+      ],
+      "summary": {
+        "en": "All heat, artificial insemination (AI), pregnancy check, calving, and abortion events are logged in one place with built-in veterinary checks.",
+        "fr": "Chaleurs, inséminations (IA), diagnostics, vêlages et avortements sont centralisés avec contrôles métier automatiques.",
+        "ar": "تُسجَّل دورات الشبق والتلقيح الاصطناعي وتشخيص الحمل والولادة في شاشة واحدة مع فحوصات تلقائية."
+      },
+      "steps": {
+        "en": [
+          "Business checks validate heifer age/weight, enforce a 28-day minimum delay between AI and pregnancy check, and warn on calving without confirmed gestation.",
+          "Automatic alerts trigger for return-to-heat (18–24 days), pregnancy check window (30–35 days), 3+ failed AIs, upcoming calving, and dry-off.",
+          "KPIs (first-service conception rate, overall conception rate, AI/conception, calving interval) recalculate automatically."
+        ],
+        "fr": [
+          "Les contrôles vérifient l'âge/poids, le délai minimal de 28 jours entre IA et diagnostic, et les vêlages sans gestation.",
+          "Des alertes automatiques couvrent le retour en chaleur (18–24 j), le diagnostic (30–35 j), 3 IA sans gestation, le tarissement et le vêlage.",
+          "Les KPI (taux de conception, IA par conception, intervalles) se recalculent à chaque consultation."
+        ],
+        "ar": [
+          "تتحقق القواعد من العمر والوزن، وتفرض مهلة 28 يومًا على الأقل بين التلقيح وتشخيص الحمل.",
+          "تُنشأ تنبيهات تلقائية لعودة الشبق (18–24 يومًا)، موعد التشخيص (30–35 يومًا)، تكرار التلقيح 3 مرات، والتجفيف والولادة.",
+          "تُحسب مؤشرات الأداء (نسبة الإخصاب، عدد التلقيحات، الفترة بين الولادات) تلقائيًا."
+        ]
+      },
+      "nav_target": "#/repro",
+      "nav_label": {
+        "en": "Open Reproduction",
+        "fr": "Ouvrir Reproduction",
+        "ar": "فتح التكاثر"
+      }
+    },
+    {
+      "id": "manual_ration_fodder",
+      "group": "manual_ration_fodder",
+      "badge": {
+        "en": "User Manual",
+        "fr": "Manuel utilisateur",
+        "ar": "دليل المستخدم"
+      },
+      "title": {
+        "en": "How Ration Optimization & Fodder Work",
+        "fr": "Fonctionnement du Rationnement et du Stock fourrages",
+        "ar": "كيف يعمل حساب الحصص الغذائية ومخزون الأعلاف"
+      },
+      "subtitle": {
+        "en": "INRA energy/protein balance · Linear optimization",
+        "fr": "Équilibre INRA (UFL/PDI/Ca/P/Mg) · Solveur optimal",
+        "ar": "موازنة INRA (الطاقة والبروتين والمعادن) · الخلطة الأقل تكلفة"
+      },
+      "questions": [
+        "how does ration optimization work",
+        "how does the feed ration calculator work",
+        "how does fodder stock and dry matter work",
+        "comment fonctionne le calcul de ration et l'optimisation",
+        "comment faire la ration optimale",
+        "comment calculer la ration optimale",
+        "comment marche l'équilibre ufl pdi et le stock des fourrages",
+        "كيف يعمل حساب الحصة الغذائية المثلى",
+        "كيف يتم حساب الخلطة العلفية ومخزون الأعلاف"
+      ],
+      "summary": {
+        "en": "Computes group nutritional requirements (UFL, PDIN, PDIE, Ca, P, intake capacity UEL) and finds the lowest-cost balanced mix from available feeds in stock.",
+        "fr": "Calcule les besoins nutritionnels du lot (UFL, PDIN, PDIE, Ca, P, UEL) et trouve la ration équilibrée la moins chère parmi les aliments en stock.",
+        "ar": "يحسب احتياجات المجموعة (الطاقة UFL، البروتين PDIN/PDIE، الكالسيوم والفوسفور، وسعة الامتلاء) ويجد أرخص خلطة متوازنة من الأعلاف المتوفرة."
+      },
+      "steps": {
+        "en": [
+          "1. Set available feed quantities, dry matter %, and prices in Fodder Stock.",
+          "2. Define cow groups (weight, milk yield target, physiological state) in Rations.",
+          "3. Click Optimize to compute the least-cost ration meeting energy, protein, mineral, and intake constraints (pure-Python simplex fallback works even without SciPy)."
+        ],
+        "fr": [
+          "1. Renseignez les stocks, la matière sèche et les prix dans Stock des fourrages.",
+          "2. Paramétrez les lots de vaches (poids, objectif laitier, stade physiologique) dans Rationnement.",
+          "3. Lancez l'optimisation pour obtenir la ration au moindre coût (fonctionne aussi hors ligne sans SciPy)."
+        ],
+        "ar": [
+          "1. أدخل الكميات المتوفرة ونسبة المادة الجافة والأسعار في صفحة مخزون الأعلاف.",
+          "2. حدد مجموعات الأبقار (الوزن وهدف الحليب والحالة الفسيولوجية) في صفحة الحصص الغذائية.",
+          "3. شغّل التحسين لإيجاد الخلطة الأقل تكلفة التي تغطي جميع الاحتياجات الغذائية."
+        ]
+      },
+      "nav_target": "#/ration",
+      "nav_label": {
+        "en": "Open Rations",
+        "fr": "Ouvrir Rationnement",
+        "ar": "فتح الحصص"
+      }
+    },
+    {
+      "id": "manual_herd_effectif",
+      "group": "manual_herd_effectif",
+      "badge": {
+        "en": "User Manual",
+        "fr": "Manuel utilisateur",
+        "ar": "دليل المستخدم"
+      },
+      "title": {
+        "en": "How Headcount (Effectif) & Projections Work",
+        "fr": "Fonctionnement de l'Effectif mensuel et des projections",
+        "ar": "كيف يعمل التعداد الشهري والتوقعات (Effectif)"
+      },
+      "subtitle": {
+        "en": "Categories C1–C6 & COW · Zero assumed counts",
+        "fr": "Catégories C1–C6 & COW · Comptage explicite",
+        "ar": "الفئات C1–C6 والأبقار · تعداد فعلي بدون افتراضات"
+      },
+      "questions": [
+        "how does effectif work",
+        "how do monthly headcount and cohort aging work",
+        "how do expected births and lactation phases work",
+        "comment fonctionne la page effectif et les naissances prévues",
+        "comment marche le vieillissement des cohortes c1 c6",
+        "كيف تعمل صفحة التعداد الشهري وتوقعات الولادة",
+        "كيف يتم حساب تطور الفئات C1 إلى C6"
+      ],
+      "summary": {
+        "en": "Tracks explicit monthly counts per age category (C1–C6, COW) plus expected births day by day, aging cohorts without double counting.",
+        "fr": "Suit le comptage mensuel saisi par catégorie (C1–C6, COW) et les naissances prévues jour par jour sans double comptage.",
+        "ar": "يتابع التعداد الشهري الفعلي لكل فئة (C1–C6 والأبقار) مع الولادات المتوقعة يوميًا وتقدّم الأعمار دون تكرار الحساب."
+      },
+      "steps": {
+        "en": [
+          "1. Select a month (YYYY-MM) and enter counts for C1–C6 and COW (missing months carry forward the last known snapshot).",
+          "2. Add expected birth dates and explicit calf counts (calving predictions act only as suggestions).",
+          "3. Import/Export Excel or CSV templates in French or Arabic, or pre-fill directly from registered animals."
+        ],
+        "fr": [
+          "1. Sélectionnez un mois (AAAA-MM) et saisissez C1–C6 et COW (un mois vide reprend le dernier mois connu).",
+          "2. Ajoutez les naissances prévues avec un nombre explicite de veaux.",
+          "3. Importez/exportez en Excel/CSV (modèles FR/AR) ou pré-remplissez depuis la liste des animaux."
+        ],
+        "ar": [
+          "1. اختر الشهر (YYYY-MM) وأدخل أعداد الفئات C1–C6 والأبقار (الأشهر غير المسجلة تعتمد آخر شهر معروف).",
+          "2. أضف تواريخ وعدد الولادات المتوقعة يدويًا بدقة.",
+          "3. يمكنك استيراد أو تصدير قوالب Excel/CSV بالعربية والفرنسية أو التعبئة المسبقة من الحيوانات المسجلة."
+        ]
+      },
+      "nav_target": "#/herd",
+      "nav_label": {
+        "en": "Open Herd",
+        "fr": "Ouvrir Effectif / Troupeau",
+        "ar": "فتح القطيع"
+      }
+    },
+    {
+      "id": "manual_milk_production",
+      "group": "manual_milk_production",
+      "badge": {
+        "en": "User Manual",
+        "fr": "Manuel utilisateur",
+        "ar": "دليل المستخدم"
+      },
+      "title": {
+        "en": "How Milk Production & Payments Work",
+        "fr": "Fonctionnement de la Production laitière",
+        "ar": "كيف تعمل متابعة إنتاج الحليب والمداخيل"
+      },
+      "subtitle": {
+        "en": "Herd deliveries · Individual cow milkings · Quality",
+        "fr": "Livraisons troupeau · Relevés individuels · Qualité",
+        "ar": "إنتاج القطيع · قياسات كل بقرة · جودة الحليب"
+      },
+      "questions": [
+        "how does milk recording work",
+        "how do milk production and center payments work",
+        "comment enregistrer la production de lait et les paiements laiterie",
+        "كيف يتم تسجيل إنتاج الحليب ومدفوعات مركز الجمع"
+      ],
+      "summary": {
+        "en": "Records both daily herd totals (delivered, calves, self-consumed) and individual cow milkings with fat, protein, and somatic cell counts.",
+        "fr": "Enregistre les totaux journaliers du troupeau (livré, veaux, autoconsommation) ainsi que les traites individuelles et paiements laiterie.",
+        "ar": "يسجل إجمالي الحليب اليومي للقطيع (المسلّم، العجول، الاستهلاك الذاتي) والقياسات الفردية للأبقار وجودة الحليب ومدفوعات مركز التجميع."
+      },
+      "steps": {
+        "en": [
+          "1. Log daily herd totals or import individual cow milking records via CSV.",
+          "2. Track lactation curve, average per lactating cow, and center payment amounts.",
+          "3. Cows under active health withdrawal are flagged automatically to prevent mixing treated milk."
+        ],
+        "fr": [
+          "1. Saisissez les relevés quotidiens ou importez les traites individuelles par CSV.",
+          "2. Suivez les courbes de lactation, la moyenne par vache et les paiements du centre collecteur.",
+          "3. Les délais d'attente sanitaire signalent automatiquement les vaches dont le lait doit être écarté."
+        ],
+        "ar": [
+          "1. أدخل الإنتاج اليومي أو استورد قياسات الأبقار الفردية من ملف CSV.",
+          "2. تابع منحنيات الإدرار ومتوسط البقرة الحلوب ومستحقات مركز الحليب.",
+          "3. يتم تنبيهك تلقائيًا للأبقار التي هي في فترة انتظار العلاج قبل تسليم الحليب."
+        ]
+      },
+      "nav_target": "#/milk",
+      "nav_label": {
+        "en": "Open Milk",
+        "fr": "Ouvrir Lait",
+        "ar": "فتح الحليب"
+      }
+    },
+    {
+      "id": "manual_growth_weights",
+      "group": "manual_growth_weights",
+      "badge": {
+        "en": "User Manual",
+        "fr": "Manuel utilisateur",
+        "ar": "دليل المستخدم"
+      },
+      "title": {
+        "en": "How Growth & GMQ Tracking Works",
+        "fr": "Fonctionnement de la Croissance et du GMQ",
+        "ar": "كيف يعمل تتبع النمو والزيادة اليومية (GMQ)"
+      },
+      "subtitle": {
+        "en": "Average daily gain · Category targets",
+        "fr": "Gain moyen quotidien · Cibles par catégorie",
+        "ar": "معدل النمو اليومي · أهداف كل فئة عمرية"
+      },
+      "questions": [
+        "how does growth tracking work",
+        "how is average daily gain gmq calculated",
+        "comment est calculé le gmq et la croissance",
+        "كيف يتم حساب النمو والزيادة الوزنية اليومية"
+      ],
+      "summary": {
+        "en": "Calculates Average Daily Gain (GMQ) across weight measurements per age band (C1–C6) and flags animals falling behind target weight.",
+        "fr": "Calcule le gain moyen quotidien (GMQ) par bande d'âge à partir des pesées et génère une alerte si la croissance passe sous l'objectif.",
+        "ar": "يحسب متوسط الزيادة الوزنية اليومية (GMQ) لكل فئة عمرية وينشئ تنبيهًا إذا انخفض النمو عن الهدف المحدد."
+      },
+      "steps": {
+        "en": [
+          "Record animal weights on any date (same-day entries update rather than duplicate).",
+          "At least two weighings compute GMQ automatically per animal and category.",
+          "Configure category GMQ targets to trigger automatic low-growth alerts."
+        ],
+        "fr": [
+          "Enregistrez les pesées (une nouvelle saisie le même jour remplace la précédente sans doublon).",
+          "Avec au moins deux pesées, le GMQ est calculé par animal et par catégorie.",
+          "Les cibles par catégorie déclenchent une alerte « GMQ bas » en cas de retard."
+        ],
+        "ar": [
+          "أدخل الأوزان في أي تاريخ (تحديث الوزن في نفس اليوم يمنع التكرار).",
+          "بوجود وزنين على الأقل يُحسب معدل النمو اليومي لكل حيوان ولكل فئة.",
+          "تُطلق تنبيهات تلقائية عند انخفاض النمو عن الهدف المحدد للفئة."
+        ]
+      },
+      "nav_target": "#/herd",
+      "nav_label": {
+        "en": "Open Herd",
+        "fr": "Ouvrir Troupeau",
+        "ar": "فتح القطيع"
+      }
+    },
+    {
+      "id": "manual_health_withdrawals",
+      "group": "manual_health_withdrawals",
+      "badge": {
+        "en": "User Manual",
+        "fr": "Manuel utilisateur",
+        "ar": "دليل المستخدم"
+      },
+      "title": {
+        "en": "How Health Events & Milk Withdrawals Work",
+        "fr": "Fonctionnement de la Santé et des délais d'attente",
+        "ar": "كيف تعمل الصحة وفترة انتظار الحليب"
+      },
+      "subtitle": {
+        "en": "Treatments · Mastitis · Vet campaigns",
+        "fr": "Traitements · Mammites · Campagnes sanitaires",
+        "ar": "العلاجات · التهاب الضرع · الحملات البيطرية"
+      },
+      "questions": [
+        "how does health and milk withdrawal work",
+        "how to record treatments vaccinations and vet campaigns",
+        "comment fonctionne la page santé et le délai d'attente lait",
+        "كيف يتم تسجيل العلاجات والتلقيحات وفترة انتظار الحليب"
+      ],
+      "summary": {
+        "en": "Logs diseases, treatments, vet visits, mastitis, vaccinations, and somatic cell counts while tracking milk withdrawal expiration dates.",
+        "fr": "Consigne maladies, traitements, visites vétérinaires, vaccinations, mammites et cellules somatiques, avec suivi des délais de retrait du lait.",
+        "ar": "يسجل الأمراض والعلاجات والزيارات البيطرية والتطعيمات والتهاب الضرع مع متابعة تواريخ انتهاء فترة انتظار الحليب."
+      },
+      "steps": {
+        "en": [
+          "Open Health or an animal's card to add a treatment with a milk withdrawal end date.",
+          "Active withdrawals appear on Today's Urgent Alerts and Dashboard.",
+          "Plan herd-wide vaccination or parasite campaigns in the Campaigns section."
+        ],
+        "fr": [
+          "Ajoutez un traitement avec sa date de fin de retrait du lait dans Santé ou sur la fiche animal.",
+          "Les retraits actifs apparaissent dans les Alertes urgentes et le Tableau de bord.",
+          "Planifiez les campagnes sanitaires collectives (vaccinations, déparasitage)."
+        ],
+        "ar": [
+          "أضف العلاج مع تاريخ نهاية فترة انتظار الحليب من صفحة الصحة أو بطاقة الحيوان.",
+          "تظهر فترات الانتظار النشطة فورًا في التنبيهات العاجلة ولوحة القيادة.",
+          "نظّم حملات التطعيم والفحوصات الجماعية للقطيع بسهولة."
+        ]
+      },
+      "nav_target": "#/health",
+      "nav_label": {
+        "en": "Open Health",
+        "fr": "Ouvrir Santé",
+        "ar": "فتح الصحة"
+      }
+    },
+    {
+      "id": "manual_costs_reports",
+      "group": "manual_costs_reports",
+      "badge": {
+        "en": "User Manual",
+        "fr": "Manuel utilisateur",
+        "ar": "دليل المستخدم"
+      },
+      "title": {
+        "en": "How Production Costs & Reports Work",
+        "fr": "Fonctionnement des Coûts et des Rapports comparés",
+        "ar": "كيف تعمل تكاليف الإنتاج والتقارير المقارنة"
+      },
+      "subtitle": {
+        "en": "Cost per litre · Margin · PDF & Excel exports",
+        "fr": "Coût par litre · Marge · Exports PDF & Excel",
+        "ar": "التكلفة لكل لتر · الهامش · تصدير PDF و Excel"
+      },
+      "questions": [
+        "how do costs and comparative reports work",
+        "how to export pdf and excel reports",
+        "comment fonctionnent les coûts de production et les rapports",
+        "comment exporter les rapports en pdf ou excel",
+        "كيف تعمل حسابات التكاليف والتقارير المقارنة",
+        "كيف يمكن تصدير التقارير إلى PDF أو Excel"
+      ],
+      "summary": {
+        "en": "Combines ration feed costs, manual expenses, and milk revenues to compute cost/litre, gross margin, and 8-section comparative PDF/Excel reports.",
+        "fr": "Combine le coût des rations, les dépenses saisies et les recettes laitières pour calculer coût/litre, marge et rapports comparatifs (8 sections).",
+        "ar": "يجمع تكلفة الأعلاف والمصاريف والمداخيل لحساب تكلفة اللتر والهامش وإنشاء تقارير مقارنة من 8 أقسام بصيغتي PDF و Excel."
+      },
+      "steps": {
+        "en": [
+          "Ensure Milk Selling Price (DA/L) is configured in Settings.",
+          "Open Reports to build Monthly, Semi-annual, or Annual comparative summaries side by side with the previous period.",
+          "Export clean Arabic/French PDFs or multi-sheet Excel workbooks anytime."
+        ],
+        "fr": [
+          "Vérifiez le prix de vente du lait (DA/L) dans Paramètres.",
+          "Dans Rapports et comparaison, générez les bilans mensuels, semestriels ou annuels face à la période précédente.",
+          "Exportez en PDF (avec gestion arabe RTL) ou Excel en un clic."
+        ],
+        "ar": [
+          "تأكد من ضبط سعر بيع الحليب (دج/ل) في الإعدادات.",
+          "افتح التقارير لإنشاء مقارنة شهرية أو نصف سنوية أو سنوية مع الفترة السابقة.",
+          "صدّر التقارير بضغطة واحدة إلى ملف PDF يدعم العربية أو ملف Excel متعدد الجداول."
+        ]
+      },
+      "nav_target": "#/reports",
+      "nav_label": {
+        "en": "Open Reports",
+        "fr": "Ouvrir Rapports",
+        "ar": "فتح التقارير"
+      }
+    },
+    {
+      "id": "manual_backups_undo",
+      "group": "manual_backups_undo",
+      "badge": {
+        "en": "User Manual",
+        "fr": "Manuel utilisateur",
+        "ar": "دليل المستخدم"
+      },
+      "title": {
+        "en": "How Backups, Undo & Data Safety Work",
+        "fr": "Fonctionnement des Sauvegardes et de l'annulation",
+        "ar": "كيف يعمل النسخ الاحتياطي والتراجع عن التعديلات"
+      },
+      "subtitle": {
+        "en": "Data/troupeau.db · Data/backups/ · Audit Undo",
+        "fr": "Data/troupeau.db · Data/backups/ · Historique",
+        "ar": "Data/troupeau.db · Data/backups/ · سجل التعديلات"
+      },
+      "questions": [
+        "where is the database saved and how do backups work",
+        "how to undo the last change or backup the database",
+        "où est enregistrée la base de données et comment sauvegarder",
+        "comment annuler la dernière modification",
+        "أين تُحفظ قاعدة البيانات وكيف يعمل النسخ الاحتياطي",
+        "كيف يمكن التراجع عن آخر تعديل"
+      ],
+      "summary": {
+        "en": "Your database lives in Data/troupeau.db alongside the app. Daily snapshots go to Data/backups/, an optional second folder can mirror backups, and every edit can be undone.",
+        "fr": "Votre base se trouve dans Data/troupeau.db. Une sauvegarde quotidienne est écrite dans Data/backups/, un second dossier est configurable, et l'historique permet d'annuler une action.",
+        "ar": "تُحفظ قاعدة البيانات في Data/troupeau.db مع نسخة يومية تلقائية في Data/backups/ وإمكانية حفظ نسخة إضافية والتراجع عن آخر تعديل."
+      },
+      "steps": {
+        "en": [
+          "Click the Backup button in the top bar anytime for an immediate snapshot in Data/backups/.",
+          "Configure a secondary copy folder (e.g., USB drive) in Settings.",
+          "Use Undo Last Modification in the top bar or History page to revert recent database edits."
+        ],
+        "fr": [
+          "Cliquez sur Sauvegarder dans la barre du haut pour créer une copie immédiate dans Data/backups/.",
+          "Ajoutez un dossier de copie supplémentaire (clé USB) dans Paramètres.",
+          "Utilisez Annuler la dernière modification dans la barre supérieure ou la page Historique."
+        ],
+        "ar": [
+          "اضغط على زر النسخ الاحتياطي في الشريط العلوي لإنشاء نسخة فورية في Data/backups/.",
+          "يمكنك اختيار مجلد نسخ إضافي في صفحة الإعدادات.",
+          "استخدم زر التراجع عن آخر تعديل أو صفحة السجل لاسترجاع التغييرات الأخيرة."
+        ]
+      },
+      "nav_target": "#/settings",
+      "nav_label": {
+        "en": "Open Settings",
+        "fr": "Ouvrir Paramètres",
+        "ar": "فتح الإعدادات"
+      }
+    }
+  ]
+}
