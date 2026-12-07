@@ -89,10 +89,29 @@
     return renderModuleQuickBar(cows, { modules: cows.modules || {} }, activeKey);
   }
 
-  function _criteriaPills(crit, habitats) {
+  function _criteriaPills(crit, habitats, spSet) {
     const c = crit || {};
+    const ss = spSet || {};
+    const gc = (ss.groups_config && typeof ss.groups_config === 'object') ? ss.groups_config : {};
+    const dimOpts = (gc.dimension_options && typeof gc.dimension_options === 'object') ? gc.dimension_options : {};
+    const divs = (ss.list_meta && ss.list_meta.divisions) || {};
+    const customDims = Array.isArray(gc.custom_dimensions) ? gc.custom_dimensions : [];
+    const lang = (typeof I18N !== 'undefined' && I18N.lang === 'ar') ? 'ar' : 'fr';
+    const optLbl = (it) => (lang === 'ar' ? (it.label_ar || it.label_fr || it.key || '') : (it.label_fr || it.label_ar || it.key || ''));
+    const pickLbl = (list, val) => {
+      const s = String(val == null ? '' : val);
+      const found = (Array.isArray(list) ? list : []).find(it => it && String(it.key || '') === s);
+      return found ? optLbl(found) : null;
+    };
     const pills = [];
-    if (c.sex) pills.push(`${t('Sexe')}: ${t(c.sex)}`);
+    if (c.production_purpose) {
+      pills.push(`${t('Type / Objectif')}: ${pickLbl(dimOpts.purpose || divs.purpose, c.production_purpose) || c.production_purpose}`);
+    }
+    if (c.age_stage) {
+      pills.push(`${t('Stade / Âge')}: ${pickLbl(dimOpts.age_stage || divs.stage, c.age_stage) || c.age_stage}`);
+    }
+    if (c.batch_cycle) pills.push(`${t('Lot / Cycle')}: ${c.batch_cycle}`);
+    if (c.sex) pills.push(`${t('Sexe')}: ${pickLbl(dimOpts.sex || divs.sex, c.sex) || t(c.sex)}`);
     if (c.breed) pills.push(`${t('Race')}: ${c.breed}`);
     if (c.lot) pills.push(`${t('Lot')}: ${c.lot}`);
     if (c.min_age_days != null || c.max_age_days != null) {
@@ -105,12 +124,22 @@
       const h = (habitats || []).find(x => String(x.id) === String(c.pen_id));
       pills.push(`${t('Enclos')}: ${h ? h.code : '#' + c.pen_id}`);
     }
+    if (c.custom_criteria && typeof c.custom_criteria === 'object') {
+      Object.entries(c.custom_criteria).forEach(([ck, cv]) => {
+        if (cv == null || cv === '') return;
+        const cd = customDims.find(x => x && x.key === ck);
+        const dimLbl = cd ? optLbl(cd) : ck;
+        const valLbl = cd ? (pickLbl(cd.options, cv) || cv) : cv;
+        pills.push(`${dimLbl}: ${valLbl}`);
+      });
+    }
     if (c.status) pills.push(`${t('Statut')}: ${t(c.status)}`);
     return pills;
   }
 
   function renderGroupsTab(d) {
     const sp = d.species || {};
+    const spSet = d.spSettings || d.species_settings || {};
     const ev = d.groupsEval || d.groups_summary || { groups: [], ungrouped_animals: [], legacy_cow_groups: [] };
     const groups = ev.groups || [];
     const ungrouped = ev.ungrouped_animals || [];
@@ -136,7 +165,7 @@
           <thead><tr><th>${t('Nom du groupe')}</th><th>${t('Mode')}</th><th>${t('Critères / Description')}</th><th class="n">${t('Sujets')}</th><th class="n">${t('Effectif')}</th><th>${t('Membres')}</th><th></th></tr></thead>
           <tbody>
             ${groups.map(g => {
-              const crits = _criteriaPills(g.criteria, habitats);
+              const crits = _criteriaPills(g.criteria, habitats, spSet);
               const members = g.members || [];
               return html`<tr class="static">
                 <td><b>${g.name}</b>${g.description ? html`<div class="muted" style="font-size:12px">${g.description}</div>` : ''}</td>
@@ -171,46 +200,95 @@
 
   function openGroupModal(d, existing) {
     const sp = d.species || {};
-    const cur = existing ? Object.assign({}, existing, existing.criteria || {}, {
+    const ss = d.spSettings || d.species_settings || {};
+    const lm = ss.list_meta || {};
+    const gm = ss.groups_meta || {};
+    const gc = (ss.groups_config && typeof ss.groups_config === 'object') ? ss.groups_config : (gm.default_groups_config || {});
+    const dimOpts = (gc.dimension_options && typeof gc.dimension_options === 'object') ? gc.dimension_options : {};
+    const divs = lm.divisions || {};
+    const lang = (typeof I18N !== 'undefined' && I18N.lang === 'ar') ? 'ar' : 'fr';
+    const optLbl = (it) => (lang === 'ar' ? (it.label_ar || it.label_fr || it.key || '') : (it.label_fr || it.label_ar || it.key || ''));
+    const purposeOpts = Array.isArray(dimOpts.purpose) ? dimOpts.purpose : (Array.isArray(divs.purpose) ? divs.purpose : []);
+    const stageOpts = Array.isArray(dimOpts.age_stage) ? dimOpts.age_stage : (Array.isArray(divs.stage) ? divs.stage : []);
+    const sexOpts = Array.isArray(dimOpts.sex) && dimOpts.sex.length
+      ? dimOpts.sex
+      : (Array.isArray(divs.sex) && divs.sex.length
+        ? divs.sex
+        : [
+          { key: 'Femelle', label_fr: 'Femelle', label_ar: 'أنثى' },
+          { key: 'Mâle', label_fr: 'Mâle', label_ar: 'ذكر' },
+          { key: 'Mixte', label_fr: 'Mixte', label_ar: 'مختلط' },
+        ]);
+    const customDims = Array.isArray(gc.custom_dimensions) ? gc.custom_dimensions : [];
+    const exCrit = (existing && existing.criteria && typeof existing.criteria === 'object') ? existing.criteria : {};
+    const exCustom = (exCrit.custom_criteria && typeof exCrit.custom_criteria === 'object') ? exCrit.custom_criteria : {};
+    const cur = existing ? Object.assign({}, existing, exCrit, {
       is_manual: existing.is_manual ? '1' : '0',
-    }) : { is_manual: '0', status: 'active' };
+      production_purpose: exCrit.production_purpose || '',
+      age_stage: exCrit.age_stage || '',
+      batch_cycle: exCrit.batch_cycle || '',
+    }) : { is_manual: '0', status: 'active', production_purpose: '', age_stage: '', batch_cycle: '' };
+    customDims.forEach(cd => {
+      if (cd && cd.key) cur[`cc_${cd.key}`] = exCustom[cd.key] || '';
+    });
     const penChoices = [{ value: '', label: t('Tous les enclos') }].concat(
       (d.habitats || []).map(h => ({ value: String(h.id), label: `${h.code}${h.name ? ' — ' + h.name : ''}` }))
     );
     const isCond = v => String(v.is_manual) !== '1';
+    const fields = [
+      { name: 'name', label: t('Nom du groupe'), required: true, placeholder: t('Ex : Sevrés < 90j') },
+      { name: 'description', label: t('Description') },
+      { name: 'is_manual', type: 'choice', label: t('Mode d’affectation'), choices: [
+        { value: '0', label: t('Conditionnel (critères automatiques)') },
+        { value: '1', label: t('Manuel (choix sur la fiche animal)') },
+      ] },
+      purposeOpts.length
+        ? { name: 'production_purpose', type: 'choice', label: t('Type de production / Objectif'), show: isCond, choices: [{ value: '', label: t('Tous') }].concat(purposeOpts.map(it => ({ value: it.key, label: optLbl(it) }))) }
+        : { name: 'production_purpose', label: t('Type de production / Objectif'), show: isCond },
+      stageOpts.length
+        ? { name: 'age_stage', type: 'choice', label: t('Âge / Stade'), show: isCond, choices: [{ value: '', label: t('Tous') }].concat(stageOpts.map(it => ({ value: it.key, label: optLbl(it) }))) }
+        : { name: 'age_stage', label: t('Âge / Stade'), show: isCond },
+      { name: 'batch_cycle', label: t('Lot / Cycle'), show: isCond },
+      { name: 'sex', type: 'choice', label: t('Sexe'), show: isCond, choices: [{ value: '', label: t('Tous') }].concat(sexOpts.map(it => ({ value: it.key, label: optLbl(it) }))) },
+      { name: 'breed', label: t('Race / Souche (contient)'), show: isCond },
+      { name: 'lot', label: t('Lot'), show: isCond },
+      { name: 'min_age_days', type: 'number', step: '1', label: t('Âge minimum (jours)'), show: isCond },
+      { name: 'max_age_days', type: 'number', step: '1', label: t('Âge maximum (jours)'), show: isCond },
+      { name: 'min_weight_kg', type: 'number', step: '0.1', label: t('Poids minimum (kg)'), show: isCond },
+      { name: 'max_weight_kg', type: 'number', step: '0.1', label: t('Poids maximum (kg)'), show: isCond },
+      { name: 'pen_id', type: 'choice', label: t('Enclos / Habitat'), show: isCond, choices: penChoices },
+      { name: 'status', type: 'choice', label: t('Statut'), show: isCond, choices: [
+        { value: 'active', label: t('Actif') },
+        { value: 'closed', label: t('Clôturé') },
+        { value: 'sold', label: t('Vendu') },
+        { value: 'deceased', label: t('Décédé') },
+      ] },
+    ];
+    customDims.forEach(cd => {
+      if (!cd || !cd.key) return;
+      const cOpts = Array.isArray(cd.options) ? cd.options : [];
+      fields.push(cOpts.length
+        ? { name: `cc_${cd.key}`, type: 'choice', label: optLbl(cd), show: isCond, choices: [{ value: '', label: t('Tous') }].concat(cOpts.map(co => ({ value: co.key || co.label_fr, label: optLbl(co) }))) }
+        : { name: `cc_${cd.key}`, label: optLbl(cd), show: isCond });
+    });
     GT.form({
       title: existing ? t('Modifier le groupe') : t('Nouveau groupe'),
       wide: true,
       values: cur,
-      fields: [
-        { name: 'name', label: t('Nom du groupe'), required: true, placeholder: t('Ex : Sevrés < 90j') },
-        { name: 'description', label: t('Description') },
-        { name: 'is_manual', type: 'choice', label: t('Mode d’affectation'), choices: [
-          { value: '0', label: t('Conditionnel (critères automatiques)') },
-          { value: '1', label: t('Manuel (choix sur la fiche animal)') },
-        ] },
-        { name: 'sex', type: 'choice', label: t('Sexe'), show: isCond, choices: [
-          { value: '', label: t('Tous') },
-          { value: 'Femelle', label: t('Femelle') },
-          { value: 'Mâle', label: t('Mâle') },
-          { value: 'Mixte', label: t('Mixte') },
-        ] },
-        { name: 'breed', label: t('Race / Souche (contient)'), show: isCond },
-        { name: 'lot', label: t('Lot'), show: isCond },
-        { name: 'min_age_days', type: 'number', step: '1', label: t('Âge minimum (jours)'), show: isCond },
-        { name: 'max_age_days', type: 'number', step: '1', label: t('Âge maximum (jours)'), show: isCond },
-        { name: 'min_weight_kg', type: 'number', step: '0.1', label: t('Poids minimum (kg)'), show: isCond },
-        { name: 'max_weight_kg', type: 'number', step: '0.1', label: t('Poids maximum (kg)'), show: isCond },
-        { name: 'pen_id', type: 'choice', label: t('Enclos / Habitat'), show: isCond, choices: penChoices },
-        { name: 'status', type: 'choice', label: t('Statut'), show: isCond, choices: [
-          { value: 'active', label: t('Actif') },
-          { value: 'sold', label: t('Vendu') },
-          { value: 'deceased', label: t('Décédé') },
-        ] },
-      ],
+      fields,
       onSubmit: async (v) => {
         const manual = String(v.is_manual) === '1';
+        const customCriteria = Object.assign({}, exCustom);
+        customDims.forEach(cd => {
+          if (!cd || !cd.key) return;
+          const cv = String(v[`cc_${cd.key}`] || '').trim();
+          if (cv) customCriteria[cd.key] = cv;
+          else delete customCriteria[cd.key];
+        });
         const criteria = manual ? {} : {
+          production_purpose: v.production_purpose || undefined,
+          age_stage: v.age_stage || undefined,
+          batch_cycle: v.batch_cycle || undefined,
           sex: v.sex || undefined,
           breed: v.breed || undefined,
           lot: v.lot || undefined,
@@ -220,6 +298,7 @@
           max_weight_kg: v.max_weight_kg,
           pen_id: v.pen_id,
           status: v.status || undefined,
+          custom_criteria: Object.keys(customCriteria).length ? customCriteria : undefined,
         };
         const saved = await call('save_animal_group', sp.code, {
           id: existing ? existing.id : undefined,

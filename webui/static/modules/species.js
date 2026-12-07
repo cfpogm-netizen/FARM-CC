@@ -6,6 +6,138 @@
   const { GT, html, esc, raw, t, fmt, icon, $, $$, P, call, SHAPE_LABELS, HABITAT_LABELS, WAREHOUSE_CATEGORIES, DEFAULT_PROD_CATALOG, SHEEP_LOT_LABELS, spName, isCheckedVal, SP_SETTINGS_TABS } = FMC;
   const BL = globalThis.FarmLegoBlocks || {};
 
+  const PUI = globalThis.PreloadUI || GT.preload || {};
+  const PB = globalThis.PreloadBackend || GT.preloadBackend || {};
+
+  const DEFAULT_NEUTRAL_LIST_META = {
+    default_display_mode: 'table',
+    batch_unit: false,
+    show_organization_option: false,
+    suppress_individual_growth: false,
+    default_sex: '',
+    habitat_title: 'Enclos',
+    habitat_singular: 'Enclos',
+    add_habitat_label: 'Enclos',
+    organization_toggle: {
+      label_fr: 'Organisation avancée par lots (facultatif)',
+      description_fr: 'Active le suivi structuré par lot/bande, objectif, stade et habitat.',
+    },
+    divisions: { purpose: [], stage: [] },
+    labels: {
+      list_title: '{name} — liste des sujets et lots',
+      org_list_title: '{name} — lots structurés',
+      overview_list_title: 'Aperçu des sujets & lots récents',
+      org_overview_list_title: 'Aperçu des lots / bandes récents',
+      tag_column: 'Boucle / Lot',
+      org_tag_column: 'Lot / Bande',
+      tag_field: 'N° boucle / code lot',
+      name_field: 'Nom / Désignation',
+      breed_column: 'Race',
+      breed_field: 'Race / Souche',
+      date_column: 'Âge',
+      org_date_column: 'Mise en place',
+      date_field: 'Naissance / Entrée',
+      add_item: 'Ajouter un sujet / lot',
+      org_add_item: 'Nouveau lot / bande',
+      head_add_item: 'Sujet / Lot',
+      empty_title: 'Aucun sujet ou lot enregistré',
+      empty_text: 'Ajustez les filtres ou ajoutez un sujet / lot.',
+      org_empty_title: 'Aucun lot ou bande enregistré',
+      org_empty_text: 'Ajustez les filtres ou ajoutez un lot / bande.',
+      purpose_column: 'Type / Objectif',
+      stage_column: 'Stade / Âge',
+      purpose_filter_all: 'Tous types',
+      stage_filter_all: 'Tous stades',
+      purpose_field: 'Type de production / Objectif',
+      stage_field: 'Âge / Stade',
+      org_toast: 'Option d’organisation enregistrée.',
+    },
+  };
+
+  const resolveUiListMeta = (sp, ss) => {
+    const rawMeta = (ss && ss.list_meta && typeof ss.list_meta === 'object') ? ss.list_meta : {};
+    const merged = Object.assign({}, DEFAULT_NEUTRAL_LIST_META, rawMeta);
+    merged.organization_toggle = Object.assign({}, DEFAULT_NEUTRAL_LIST_META.organization_toggle, rawMeta.organization_toggle || {});
+    merged.divisions = Object.assign({}, DEFAULT_NEUTRAL_LIST_META.divisions, rawMeta.divisions || {});
+    merged.labels = Object.assign({}, DEFAULT_NEUTRAL_LIST_META.labels, rawMeta.labels || {});
+    return merged;
+  };
+
+  const resolveListConfig = (rawCfg, listMeta) => {
+    const fb = {
+      display_mode: (listMeta && listMeta.default_display_mode) || 'table',
+      poultry_organization: false,
+    };
+    if (typeof PB.normalizeListConfig === 'function') {
+      return PB.normalizeListConfig(rawCfg, fb, { orgKey: 'poultry_organization' });
+    }
+    const rawMode = String((rawCfg && rawCfg.display_mode) || fb.display_mode).toLowerCase();
+    const dm = (rawMode === 'number' || rawMode === 'count')
+      ? 'number'
+      : ((rawMode === 'groups' || rawMode === 'group' || rawMode === 'grouped' || rawMode === 'flock') ? 'groups' : 'table');
+    return {
+      display_mode: dm,
+      poultry_organization: !!(rawCfg && (rawCfg.poultry_organization != null ? rawCfg.poultry_organization : rawCfg.organization_enabled)),
+    };
+  };
+
+  const resolveGroupsMeta = (sp, ss) => {
+    const rawMeta = (ss && ss.groups_meta && typeof ss.groups_meta === 'object') ? ss.groups_meta : {};
+    return Object.assign({
+      default_groups_config: {
+        grouping_mode: 'none',
+        enabled_dimensions: [],
+        custom_dimensions: [],
+        dimension_options: {},
+        scale_preset: '',
+      },
+      dimension_catalog: [],
+      scale_presets: [],
+      labels: {},
+    }, rawMeta);
+  };
+
+  const resolveGroupsConfig = (rawCfg, groupsMeta) => {
+    const fb = (groupsMeta && groupsMeta.default_groups_config) || {};
+    if (typeof PB.normalizeGroupsConfig === 'function') {
+      return PB.normalizeGroupsConfig(rawCfg, fb);
+    }
+    return Object.assign({
+      grouping_mode: 'none',
+      enabled_dimensions: [],
+      custom_dimensions: [],
+      dimension_options: {},
+      scale_preset: '',
+    }, rawCfg || {});
+  };
+
+  const cloneObj = (v) => JSON.parse(JSON.stringify(v == null ? {} : v));
+
+  const buildDivisionHelpers = (listMeta, groupsConfig) => {
+    const divs = (listMeta && listMeta.divisions) || {};
+    const gc = (groupsConfig && typeof groupsConfig === 'object') ? groupsConfig : {};
+    const dimOpts = (gc.dimension_options && typeof gc.dimension_options === 'object') ? gc.dimension_options : {};
+    const purposeOpts = Array.isArray(dimOpts.purpose) ? dimOpts.purpose : (Array.isArray(divs.purpose) ? divs.purpose : []);
+    const stageOpts = Array.isArray(dimOpts.age_stage) ? dimOpts.age_stage : (Array.isArray(divs.stage) ? divs.stage : []);
+    const sexOpts = Array.isArray(dimOpts.sex) && dimOpts.sex.length
+      ? dimOpts.sex
+      : (Array.isArray(divs.sex) && divs.sex.length
+        ? divs.sex
+        : [
+          { key: 'Femelle', label_fr: 'Femelle', label_ar: 'أنثى' },
+          { key: 'Mâle', label_fr: 'Mâle', label_ar: 'ذكر' },
+          { key: 'Mixte', label_fr: 'Mixte', label_ar: 'مختلط' },
+        ]);
+    const customDims = Array.isArray(gc.custom_dimensions)
+      ? gc.custom_dimensions
+      : (Array.isArray(divs.custom_dimensions) ? divs.custom_dimensions : []);
+    const optLabel = (it) => (I18N.lang === 'ar' ? (it.label_ar || it.label_fr || it.key || '') : (it.label_fr || it.label_ar || it.key || ''));
+    const purposeMap = Object.fromEntries(purposeOpts.map(it => [String(it.key || ''), optLabel(it)]));
+    const stageMap = Object.fromEntries(stageOpts.map(it => [String(it.key || ''), optLabel(it)]));
+    const sexMap = Object.fromEntries(sexOpts.map(it => [String(it.key || ''), optLabel(it)]));
+    return { purposeOpts, stageOpts, sexOpts, customDims, purposeMap, stageMap, sexMap, optLabel };
+  };
+
   P.species = {
     title: (d) => (d && d.species
       ? (d.activeTab === 'settings'
@@ -19,6 +151,10 @@
     _menuDraft: null,
     _prodPrefsDraft: null,
     _enabledTypesDraft: null,
+    _listConfigDraft: null,
+    _groupsConfigDraft: null,
+    _activeGroupBucketId: '',
+    _activeRuleMemberIds: null,
     _cowAddedPhases: [],
     _cowDrafts: {},
     _cowDeletedKeys: [],
@@ -54,6 +190,8 @@
         P.species._settingsTab = 'general';
         P.species._prodFilter = null;
         P.species._listFilter = null;
+        P.species._activeGroupBucketId = '';
+        P.species._activeRuleMemberIds = null;
         P.species._customTypesDraft = null;
         P.species._stagesDraft = null;
         P.species._menuDraft = null;
@@ -61,6 +199,8 @@
         P.species._enabledTypesDraft = null;
         P.species._characteristicsDraft = null;
         P.species._modulesDraft = null;
+        P.species._listConfigDraft = null;
+        P.species._groupsConfigDraft = null;
         P.species._cowAddedPhases = [];
         P.species._cowDrafts = {};
         P.species._cowDeletedKeys = [];
@@ -105,7 +245,17 @@
       const isCows = sp.code === 'cows';
       const isFish = sp.code === 'fish' || sp.habitat_type === 'pond';
       const ss = d.spSettings || d.species_settings || {};
+      const listMeta = resolveUiListMeta(sp, ss);
+      const groupsMeta = resolveGroupsMeta(sp, ss);
       const stTab = P.species._settingsTab || 'general';
+      if (!P.species._listConfigDraft) {
+        P.species._listConfigDraft = resolveListConfig(ss.list_config, listMeta);
+      }
+      const listCfg = P.species._listConfigDraft;
+      if (!P.species._groupsConfigDraft) {
+        P.species._groupsConfigDraft = resolveGroupsConfig(ss.groups_config, groupsMeta);
+      }
+      const groupsCfg = P.species._groupsConfigDraft;
       const catalog = (d.production_catalog && d.production_catalog.length ? d.production_catalog : null)
         || (GT.meta && GT.meta.production_catalog)
         || DEFAULT_PROD_CATALOG;
@@ -365,6 +515,126 @@
         </div>
       `);
 
+      const orgToggle = listMeta.organization_toggle || {};
+      const showOrgSwitch = !!(listMeta.show_organization_option || listCfg.poultry_organization || (groupsCfg.grouping_mode && groupsCfg.grouping_mode !== 'none'));
+      const modeSelectorHtml = (typeof PUI.modeSelector === 'function')
+        ? PUI.modeSelector({
+          name: 'sp_list_display_mode',
+          selectedValue: listCfg.display_mode,
+          radioAttr: 'data-sp-list-mode',
+          options: [
+            {
+              value: 'number',
+              label: t('Nombre / Effectif global'),
+              description: t('Affiche une carte simple avec le nombre total et des boutons rapides (-1, +1, mise à jour), idéal pour un petit élevage.'),
+            },
+            {
+              value: 'table',
+              label: t('Tableau / Liste détaillée'),
+              description: t('Affiche le tableau complet ligne par ligne (code, souche, habitat, effectif et statut).'),
+            },
+            {
+              value: 'groups',
+              label: t('Groupes & lots'),
+              description: t('Affiche la répartition par groupes manuels ou selon vos critères (vocation, stade, sexe, habitat, cycle), avec filtre rapide sur la liste.'),
+            },
+          ],
+          toggle: showOrgSwitch ? {
+            attr: 'data-sp-poultry-org',
+            checked: !!(listCfg.poultry_organization || (groupsCfg.grouping_mode && groupsCfg.grouping_mode !== 'none')),
+            label: t(orgToggle.label_fr || 'Organisation avancée par lots (facultatif)'),
+            description: t(orgToggle.description_fr || ''),
+          } : null,
+        })
+        : '';
+      const listDisplaySection = !isCows ? GT.section(t('Mode d’affichage de la liste'), html`
+        <p class="muted" style="margin-bottom:10px">${t('Choisissez comment afficher et gérer votre effectif dans l’onglet Liste. Le changement s’applique immédiatement sans effacer vos données.')}</p>
+        ${modeSelectorHtml}
+      `) : '';
+
+      const lang = I18N.lang === 'ar' ? 'ar' : 'fr';
+      const dimCatalog = Array.isArray(groupsMeta.dimension_catalog) ? groupsMeta.dimension_catalog : [];
+      const enabledDims = Array.isArray(groupsCfg.enabled_dimensions) ? groupsCfg.enabled_dimensions : [];
+      const dimOptsMap = (groupsCfg.dimension_options && typeof groupsCfg.dimension_options === 'object') ? groupsCfg.dimension_options : {};
+      const editableDimKeys = ['purpose', 'age_stage', 'sex'].filter(k => enabledDims.includes(k));
+      const groupsLabels = groupsMeta.labels || {};
+      const scalePresets = (Array.isArray(groupsMeta.scale_presets) ? groupsMeta.scale_presets : []).map(pr => ({
+        key: pr.key,
+        label: lang === 'ar' ? (pr.label_ar || pr.label_fr || pr.key) : (pr.label_fr || pr.label_ar || pr.key),
+        description: lang === 'ar' ? (pr.description_ar || pr.description_fr || '') : (pr.description_fr || pr.description_ar || ''),
+        active: groupsCfg.scale_preset === pr.key,
+      }));
+      const optionSections = editableDimKeys.map(dk => {
+        const meta = dimCatalog.find(x => x.key === dk) || {};
+        const fallbackList = dk === 'purpose'
+          ? (listMeta.divisions && listMeta.divisions.purpose) || []
+          : (dk === 'age_stage'
+            ? (listMeta.divisions && listMeta.divisions.stage) || []
+            : (listMeta.divisions && listMeta.divisions.sex) || []);
+        const opts = Array.isArray(dimOptsMap[dk]) ? dimOptsMap[dk] : fallbackList;
+        return {
+          dimKey: dk,
+          dimLabel: lang === 'ar' ? (meta.label_ar || meta.label_fr || dk) : (meta.label_fr || meta.label_ar || dk),
+          addLabel: t('Ajouter une option'),
+          options: opts,
+        };
+      });
+      const criteriaConfigHtml = (!isCows && typeof PUI.criteriaConfigurator === 'function')
+        ? PUI.criteriaConfigurator({
+          groupingMode: groupsCfg.grouping_mode || 'none',
+          modeName: 'sp_grouping_mode',
+          modeAttr: 'data-gc-mode',
+          scalePresetAttr: 'data-gc-preset',
+          scalePresetLabel: t('Profils rapides d’échelle (optionnel)'),
+          scalePresets,
+          modeOptions: [
+            {
+              value: 'none',
+              label: t(groupsLabels.none_label || 'Aucun groupement (liste ou nombre simple)'),
+              description: t('Parfait pour un petit élevage : aucun critère ni sous-groupe affiché.'),
+            },
+            {
+              value: 'unconditional',
+              label: t(groupsLabels.unconditional_label || 'Groupes simples (manuels / non conditionnels)'),
+              description: t('Regroupe uniquement par groupes nommés librement sans règles automatiques.'),
+            },
+            {
+              value: 'conditional',
+              label: t(groupsLabels.conditional_label || 'Groupes conditionnels (selon critères)'),
+              description: t('Partitionne automatiquement votre effectif selon les critères cochés ci-dessous.'),
+            },
+          ],
+          dimensionsTitle: t('Critères de répartition activés'),
+          dimensionAttr: 'data-gc-dim',
+          dimensions: dimCatalog.map(dim => ({
+            key: dim.key,
+            label: lang === 'ar' ? (dim.label_ar || dim.label_fr || dim.key) : (dim.label_fr || dim.label_ar || dim.key),
+            checked: enabledDims.includes(dim.key),
+          })),
+          optionSections,
+          customDimensionsTitle: t('Critères personnalisés'),
+          customDimensions: Array.isArray(groupsCfg.custom_dimensions) ? groupsCfg.custom_dimensions : [],
+          customLabels: {
+            addOptLabel: t('Ajouter'),
+            addDimLabel: t('Ajouter un critère'),
+            optFrPlaceholder: t('Libellé (FR)'),
+            optArPlaceholder: t('Libellé (AR)'),
+            dimFrPlaceholder: t('Critère (FR)'),
+            dimArPlaceholder: t('Critère (AR)'),
+            optsPlaceholder: t('Choix séparés par virgule (ex: A, B, C)'),
+            removeLabel: t('Supprimer'),
+            emptyOptions: t('Aucune option définie. Ajoutez une option avec le bouton ci-dessus.'),
+            emptyCustom: t('Aucun critère personnalisé. Ajoutez un axe libre (ex : Bâtiment, Origine, Programme…).'),
+          },
+        })
+        : '';
+      const groupsConfigSection = (!isCows && criteriaConfigHtml)
+        ? GT.section(t(groupsLabels.section_title || 'Groupes & critères personnalisés'), html`
+          <p class="muted" style="margin-bottom:10px">${t('Adaptez l’organisation des groupes à la taille de votre ferme : sans groupement (simple), groupes manuels ou répartition conditionnelle personnalisable.')}</p>
+          ${criteriaConfigHtml}
+        `)
+        : '';
+
       let inner = '';
       if (stTab === 'general') {
         /* La personnalisation du menu (sections de base, productions activées,
@@ -379,7 +649,7 @@
           const nursrieFld = rtGrp ? rtGrp.fields.find(f => f.key === 'nursrie_max_age_days') : null;
           inner = html`${templateSection}${GT.section(t('Général & reproduction'), cowGridHtml('Gestation & reproduction', [weaningFld, nursrieFld].filter(Boolean)))}${characteristicsSection}${modulesSection}${menuPersonalization}`;
         } else {
-          inner = html`${templateSection}${GT.section(t('Général & reproduction'), html`
+          inner = html`${listDisplaySection}${groupsConfigSection}${templateSection}${GT.section(t('Général & reproduction'), html`
             <div class="settings-grid">
               <div class="fld"><label>${isFish ? t('Incubation (jours)') : t('Gestation / Incubation (jours)')}</label><input class="field-in" type="number" step="1" data-sp-field="general_breeding:gestation_or_incubation_days" value="${gb.gestation_or_incubation_days == null ? '' : gb.gestation_or_incubation_days}"></div>
               <div class="fld"><label>${t('Âge min. reproduction (jours)')}</label><input class="field-in" type="number" step="1" data-sp-field="general_breeding:breeding_min_age_days" value="${gb.breeding_min_age_days == null ? '' : gb.breeding_min_age_days}"></div>
@@ -540,7 +810,10 @@
       const sp = d.species;
       const isCows = sp.code === 'cows';
       const isFish = sp.code === 'fish' || sp.habitat_type === 'pond';
-      const habTitle = isFish ? t('Bassins') : t('Enclos');
+      const spSet = d.spSettings || d.species_settings || {};
+      const listMeta = resolveUiListMeta(sp, spSet);
+      const listLabels = listMeta.labels || {};
+      const habTitle = t(listMeta.habitat_title || HABITAT_LABELS[sp.habitat_type] || 'Enclos');
       const tab = d.activeTab || (isCows ? 'settings' : 'overview');
       const s = d.kpis || {};
       const animals = d.animals || [];
@@ -550,7 +823,18 @@
       const production = d.production_logs || [];
       const linkedFeeds = d.linked_feeds || [];
       const name = spName(sp);
-      const spSet = d.spSettings || d.species_settings || {};
+      const listCfg = resolveListConfig(spSet.list_config, listMeta);
+      const groupsMeta = resolveGroupsMeta(sp, spSet);
+      const groupsCfg = resolveGroupsConfig(spSet.groups_config, groupsMeta);
+      const groupingMode = groupsCfg.grouping_mode || 'none';
+      const enabledDims = Array.isArray(groupsCfg.enabled_dimensions) ? groupsCfg.enabled_dimensions : [];
+      const displayMode = listCfg.display_mode;
+      const hasStructuredDivisions = !!(listCfg.poultry_organization || groupingMode === 'conditional');
+      const showGroupView = displayMode === 'groups' || groupingMode !== 'none';
+      const showPurposeCol = hasStructuredDivisions && (enabledDims.length === 0 || enabledDims.includes('purpose'));
+      const showStageCol = hasStructuredDivisions && (enabledDims.length === 0 || enabledDims.includes('age_stage'));
+      const showBatchCycleCol = enabledDims.includes('batch_cycle');
+      const { purposeOpts, stageOpts, sexOpts, customDims, purposeMap, stageMap, sexMap, optLabel } = buildDivisionHelpers(listMeta, groupsCfg);
       const prodViewCfg = spSet.production || {};
       const tasks = d.tasks || [];
       const customLogs = d.customLogs || [];
@@ -579,9 +863,23 @@
         return `${Math.floor(days / 30.4)} ${t('mois')}`;
       };
 
-      const renderSubjectAction = (a) => (a.is_legacy_cattle && a.legacy_kind && a.legacy_id)
+      const statusPill = (st) => {
+        const sClean = String(st || 'active').toLowerCase();
+        const cls = sClean === 'active' ? 'green' : (sClean === 'sick' || sClean === 'dead' || sClean === 'deceased' ? 'red' : 'dry');
+        const lbl = sClean === 'active' ? t('Actif')
+          : (sClean === 'closed' ? t('Clôturé')
+            : (sClean === 'sold' ? t('Vendu')
+              : ((sClean === 'deceased' || sClean === 'dead') ? t('Décédé')
+                : (sClean === 'sick' ? t('Malade') : t(st || 'Actif')))));
+        return html`<span class="pill ${cls}">${lbl}</span>`;
+      };
+
+      const renderSubjectAction = (a, withStatusToggle = false) => (a.is_legacy_cattle && a.legacy_kind && a.legacy_id)
         ? html`<button type="button" class="btn small" data-go="#/animal/${a.legacy_kind}/${a.legacy_id}">${t('Ouvrir fiche')}</button>`
         : html`<div class="row-actions">
+            ${withStatusToggle ? (a.status === 'active'
+              ? html`<button type="button" class="btn small" data-toggle-animal-status="${a.id}" data-next-status="closed">${t('Clôturer')}</button>`
+              : html`<button type="button" class="btn small" data-toggle-animal-status="${a.id}" data-next-status="active">${t('Réouvrir')}</button>`) : ''}
             <button type="button" class="btn small" data-edit-animal="${a.id}">${t('Modifier')}</button>
             <button type="button" class="btn small ghost" data-del-animal="${a.id}">${t('Supprimer')}</button>
           </div>`;
@@ -641,16 +939,37 @@
               </div>`)}
             </div>
           `) : ''}
-          ${GT.section(t('Aperçu des sujets & lots récents'), html`
+          ${(!isCows && displayMode === 'number' && !hasStructuredDivisions && groupingMode === 'none') ? GT.section(t('Effectif global'), html`
+            <div class="toolbar">
+              <div class="grow">
+                <div style="font:800 28px/1.1 var(--display);color:var(--ink)">${fmt.int(s.total_count || 0)} <small class="muted" style="font-size:14px;font-weight:500">${esc(sp.unit_label || t('têtes'))}</small></div>
+                <div class="muted" style="margin-top:4px">${t('Affichage simplifié en mode Nombre / Effectif global.')}</div>
+              </div>
+              <button type="button" class="btn primary" data-go="#/species/${sp.code}/list">${t('Gérer l’effectif')}</button>
+              <button type="button" class="btn" data-go="#/species/${sp.code}/settings">${t('Mode d’affichage')}</button>
+            </div>
+          `) : GT.section(hasStructuredDivisions ? t(listLabels.org_overview_list_title) : t(listLabels.overview_list_title), html`
             <div class="toolbar">
               <span class="muted grow">${t('{n} lot(s) ou sujet(s) actif(s)', { n: activeAnimals.length })}</span>
               <button type="button" class="btn small" data-go="#/${isCows ? 'herd' : `species/${sp.code}/list`}">${t('Voir toute la liste')}</button>
-              ${isCows ? '' : html`<button type="button" class="btn primary" data-add-animal>${icon('plus')}${t('Ajouter un sujet / lot')}</button>`}
+              ${isCows ? '' : html`<button type="button" class="btn primary" data-add-animal>${icon('plus')}${hasStructuredDivisions ? t(listLabels.org_add_item) : t(listLabels.add_item)}</button>`}
             </div>
             <div class="table-wrap"><table class="t">
-              <thead><tr><th>${t('Boucle / Lot')}</th><th>${t('Nom')}</th><th>${t('Race')}</th><th>${t('Groupe / Lot')}</th><th>${habTitle}</th><th class="n">${t('Effectif')}</th><th class="n">${t('Poids moyen (kg)')}</th><th>${t('Statut')}</th><th></th></tr></thead>
+              ${hasStructuredDivisions
+                ? html`<thead><tr><th>${t(listLabels.org_tag_column || listLabels.tag_column)}</th><th>${t('Nom')}</th>${showPurposeCol ? html`<th>${t(listLabels.purpose_column)}</th>` : ''}${showStageCol ? html`<th>${t(listLabels.stage_column)}</th>` : ''}${showBatchCycleCol ? html`<th>${t(listLabels.batch_cycle_column || 'Lot / Cycle')}</th>` : ''}<th>${habTitle}</th><th class="n">${t('Effectif')}</th><th>${t('Statut')}</th><th></th></tr></thead>`
+                : html`<thead><tr><th>${t(listLabels.tag_column)}</th><th>${t('Nom')}</th><th>${t(listLabels.breed_column)}</th><th>${t('Groupe / Lot')}</th><th>${habTitle}</th><th class="n">${t('Effectif')}</th><th class="n">${t('Poids moyen (kg)')}</th><th>${t('Statut')}</th><th></th></tr></thead>`}
               <tbody>
-                ${previewAnimals.length ? previewAnimals.map(a => html`<tr class="static">
+                ${previewAnimals.length ? previewAnimals.map(a => (hasStructuredDivisions ? html`<tr class="static">
+                  <td><b>${a.tag_or_batch}</b></td>
+                  <td>${a.name || '—'}</td>
+                  ${showPurposeCol ? html`<td>${a.production_purpose ? t(purposeMap[a.production_purpose] || a.production_purpose) : '—'}</td>` : ''}
+                  ${showStageCol ? html`<td>${a.age_stage ? t(stageMap[a.age_stage] || a.age_stage) : ageLabel(a.birth_or_stock_date)}</td>` : ''}
+                  ${showBatchCycleCol ? html`<td>${a.batch_cycle || a.lot || '—'}</td>` : ''}
+                  <td>${a.habitat_label || '—'}</td>
+                  <td class="n">${fmt.int(a.count || 0)}</td>
+                  <td>${statusPill(a.status)}</td>
+                  <td class="n">${renderSubjectAction(a, true)}</td>
+                </tr>` : html`<tr class="static">
                   <td><b>${a.tag_or_batch}</b></td>
                   <td>${a.name || '—'}</td>
                   <td>${a.breed || '—'}</td>
@@ -658,9 +977,9 @@
                   <td>${a.habitat_label || '—'}</td>
                   <td class="n">${fmt.int(a.count || 1)}</td>
                   <td class="n">${a.avg_weight_kg != null ? fmt.num(a.avg_weight_kg, 1) : '—'}</td>
-                  <td><span class="pill ${a.status === 'active' ? 'green' : ''}">${t(a.status === 'active' ? 'Actif' : a.status === 'sold' ? 'Vendu' : a.status === 'deceased' ? 'Décédé' : (a.status || 'Actif'))}</span></td>
+                  <td>${statusPill(a.status)}</td>
                   <td class="n">${renderSubjectAction(a)}</td>
-                </tr>`) : html`<tr class="static"><td colspan="9">${GT.empty(t('Aucun sujet ou lot enregistré'), t('Ajoutez un sujet ou un lot pour commencer le suivi.'))}</td></tr>`}
+                </tr>`)) : html`<tr class="static"><td colspan="${hasStructuredDivisions ? (5 + (showPurposeCol ? 1 : 0) + (showStageCol ? 1 : 0) + (showBatchCycleCol ? 1 : 0)) : 9}">${GT.empty(t(hasStructuredDivisions ? listLabels.org_empty_title : listLabels.empty_title), t('Ajoutez un sujet ou un lot pour commencer le suivi.'))}</td></tr>`}
               </tbody>
             </table></div>
           `)}
@@ -682,77 +1001,214 @@
       } else if (tab === 'growth') {
         tabBody = BL.renderGrowthTab ? BL.renderGrowthTab(d) : '';
       } else if (tab === 'list') {
-        const lf = P.species._listFilter || (P.species._listFilter = { q: '', status: 'all', sex: '', pen: '', group: '' });
+        const lf = P.species._listFilter || (P.species._listFilter = { q: '', status: 'all', sex: '', pen: '', group: '', purpose: '', stage: '', batch_cycle: '', custom: {} });
+        if (!lf.custom || typeof lf.custom !== 'object') lf.custom = {};
         const listPenOptions = habitats.map(h => [String(h.id), `${h.code}${h.name ? ' — ' + h.name : ''}`]);
+        const habitatLabelMap = Object.fromEntries(listPenOptions);
         const listGroupNames = Array.from(new Set(animals.map(a => String(a.group_name || '').trim()).filter(Boolean))).sort();
-        const filterAnimals = (rows) => rows.filter(a => {
-          if (lf.status !== 'all' && String(a.status || 'active') !== lf.status) return false;
-          if (lf.sex && String(a.sex || '') !== lf.sex) return false;
-          if (lf.pen && String(a.pen_id == null ? '' : a.pen_id) !== String(lf.pen)) return false;
-          if (lf.group && String(a.group_name || '') !== lf.group) return false;
-          const q = String(lf.q || '').trim().toLowerCase();
-          if (q) {
-            const hay = [a.tag_or_batch, a.name, a.breed, a.group_name, a.habitat_label, a.notes].join(' ').toLowerCase();
-            if (!hay.includes(q)) return false;
+        const batchCycles = Array.from(new Set(animals.map(a => String(a.batch_cycle || a.lot || '').trim()).filter(Boolean))).sort();
+        const filterAnimals = (rows) => {
+          let filtered = typeof PB.filterListRows === 'function' ? PB.filterListRows(rows, lf) : rows;
+          if (P.species._activeRuleMemberIds && P.species._activeRuleMemberIds.size) {
+            const ids = P.species._activeRuleMemberIds;
+            filtered = filtered.filter(a => ids.has(String(a.id)));
           }
-          return true;
-        });
-        const listRowsHtml = (rows) => (rows.length ? rows.map(a => html`<tr class="static">
-          <td><b>${a.tag_or_batch}</b></td>
-          <td>${a.name || '—'}</td>
-          <td>${a.breed || '—'}</td>
-          <td>${a.sex ? t(a.sex) : '—'}</td>
-          <td>${a.group_name || (a.lot ? t(SHEEP_LOT_LABELS[a.lot] || a.lot) : '—')}</td>
-          <td>${ageLabel(a.birth_or_stock_date)}</td>
-          <td>${a.habitat_label || '—'}</td>
-          <td class="n">${fmt.int(a.count || 1)}</td>
-          <td class="n">${a.avg_weight_kg != null ? fmt.num(a.avg_weight_kg, 1) : '—'}</td>
-          <td><span class="pill ${a.status === 'active' ? 'green' : ''}">${t(a.status === 'active' ? 'Actif' : a.status === 'sold' ? 'Vendu' : a.status === 'deceased' ? 'Décédé' : (a.status || 'Actif'))}</span></td>
-          <td class="n">${renderSubjectAction(a)}</td>
-        </tr>`).map(x => x.s).join('') : html`<tr class="static"><td colspan="11">${GT.empty(t('Aucun sujet ou lot enregistré'), t('Ajustez les filtres ou ajoutez un sujet / lot.'))}</td></tr>`.s);
+          return filtered;
+        };
+
+        const activeCustomDims = enabledDims.includes('custom') ? customDims.filter(cd => cd && cd.key) : [];
+        const listRowsHtml = (rows) => {
+          if (hasStructuredDivisions) {
+            const span = 6 + (showPurposeCol ? 1 : 0) + (showStageCol ? 1 : 0) + (showBatchCycleCol ? 1 : 0) + activeCustomDims.length;
+            return rows.length ? rows.map(a => {
+              const ca = (a.custom_attrs && typeof a.custom_attrs === 'object') ? a.custom_attrs : {};
+              return html`<tr class="static">
+                <td><b>${a.tag_or_batch}</b></td>
+                <td>${a.name || '—'}</td>
+                ${showPurposeCol ? html`<td>${a.production_purpose ? t(purposeMap[a.production_purpose] || a.production_purpose) : '—'}</td>` : ''}
+                ${showStageCol ? html`<td>${a.age_stage ? t(stageMap[a.age_stage] || a.age_stage) : '—'}</td>` : ''}
+                ${showBatchCycleCol ? html`<td>${a.batch_cycle || a.lot || '—'}</td>` : ''}
+                ${activeCustomDims.map(cd => html`<td>${ca[cd.key] || '—'}</td>`)}
+                <td>${a.habitat_label || '—'}</td>
+                <td>${a.birth_or_stock_date ? fmt.date(a.birth_or_stock_date) : '—'}</td>
+                <td class="n">${fmt.int(a.count || 0)}</td>
+                <td>${statusPill(a.status)}</td>
+                <td class="n">${renderSubjectAction(a, true)}</td>
+              </tr>`;
+            }).map(x => x.s).join('') : html`<tr class="static"><td colspan="${span}">${GT.empty(t(listLabels.org_empty_title), t(listLabels.org_empty_text))}</td></tr>`.s;
+          }
+          return rows.length ? rows.map(a => html`<tr class="static">
+            <td><b>${a.tag_or_batch}</b></td>
+            <td>${a.name || '—'}</td>
+            <td>${a.breed || '—'}</td>
+            <td>${a.sex ? (sexMap[a.sex] || t(a.sex)) : '—'}</td>
+            <td>${a.group_name || (a.lot ? t(SHEEP_LOT_LABELS[a.lot] || a.lot) : '—')}</td>
+            <td>${ageLabel(a.birth_or_stock_date)}</td>
+            <td>${a.habitat_label || '—'}</td>
+            <td class="n">${fmt.int(a.count || 1)}</td>
+            <td class="n">${a.avg_weight_kg != null ? fmt.num(a.avg_weight_kg, 1) : '—'}</td>
+            <td>${statusPill(a.status)}</td>
+            <td class="n">${renderSubjectAction(a)}</td>
+          </tr>`).map(x => x.s).join('') : html`<tr class="static"><td colspan="11">${GT.empty(t(listLabels.empty_title), t(listLabels.empty_text))}</td></tr>`.s;
+        };
         const visibleAnimals = filterAnimals(animals);
         P.species._listRedraw = () => {
+          const filtered = filterAnimals(animals);
           const tb = $('[data-list-tbody]');
-          if (tb) tb.innerHTML = listRowsHtml(filterAnimals(animals));
+          if (tb) tb.innerHTML = listRowsHtml(filtered);
           const cntEl = $('[data-list-count]');
-          if (cntEl) cntEl.textContent = t('{n} lot(s) ou sujet(s) affiché(s)', { n: filterAnimals(animals).length });
+          if (cntEl) cntEl.textContent = t('{n} lot(s) ou sujet(s) affiché(s)', { n: filtered.length });
         };
-        tabBody = html`
-          ${GT.section(t('{name} — liste des sujets et lots', { name }), html`
-            <div class="toolbar" style="margin-bottom:8px">
-              <input class="field-in in-md" type="search" data-list-q placeholder="${t('Rechercher (boucle, nom, race…)')}" value="${esc(lf.q)}">
-              <select class="field-in in-sm" data-list-status>
-                <option value="all" ${lf.status === 'all' ? raw('selected') : ''}>${t('Tous statuts')}</option>
-                <option value="active" ${lf.status === 'active' ? raw('selected') : ''}>${t('Actif')}</option>
-                <option value="sold" ${lf.status === 'sold' ? raw('selected') : ''}>${t('Vendu')}</option>
-                <option value="deceased" ${lf.status === 'deceased' ? raw('selected') : ''}>${t('Décédé')}</option>
-              </select>
+
+        const tableTitleKey = displayMode === 'groups'
+          ? (listLabels.groups_list_title || listLabels.org_list_title)
+          : (hasStructuredDivisions ? listLabels.org_list_title : listLabels.list_title);
+        const tableSectionHtml = GT.section(t(tableTitleKey, { name }), html`
+          <div class="toolbar" style="margin-bottom:8px">
+            <input class="field-in in-md" type="search" data-list-q placeholder="${t('Rechercher (lot, nom, race…)')}" value="${esc(lf.q)}">
+            <select class="field-in in-sm" data-list-status>
+              <option value="all" ${lf.status === 'all' ? raw('selected') : ''}>${t('Tous statuts')}</option>
+              <option value="active" ${lf.status === 'active' ? raw('selected') : ''}>${t('Actif')}</option>
+              <option value="closed" ${lf.status === 'closed' ? raw('selected') : ''}>${t('Clôturé')}</option>
+              <option value="sold" ${lf.status === 'sold' ? raw('selected') : ''}>${t('Vendu')}</option>
+              <option value="deceased" ${lf.status === 'deceased' ? raw('selected') : ''}>${t('Décédé')}</option>
+            </select>
+            ${hasStructuredDivisions ? html`
+              ${showPurposeCol && purposeOpts.length ? html`<select class="field-in in-sm" data-list-purpose>
+                <option value="">${t(listLabels.purpose_filter_all)}</option>
+                ${purposeOpts.map(it => html`<option value="${esc(it.key)}" ${lf.purpose === it.key ? raw('selected') : ''}>${esc(optLabel(it))}</option>`)}
+              </select>` : ''}
+              ${showStageCol && stageOpts.length ? html`<select class="field-in in-sm" data-list-stage>
+                <option value="">${t(listLabels.stage_filter_all)}</option>
+                ${stageOpts.map(it => html`<option value="${esc(it.key)}" ${lf.stage === it.key ? raw('selected') : ''}>${esc(optLabel(it))}</option>`)}
+              </select>` : ''}
+              ${enabledDims.includes('sex') ? html`<select class="field-in in-sm" data-list-sex>
+                <option value="">${t('Tous sexes')}</option>
+                ${sexOpts.map(it => html`<option value="${esc(it.key)}" ${lf.sex === it.key ? raw('selected') : ''}>${esc(optLabel(it))}</option>`)}
+              </select>` : ''}
+              ${showBatchCycleCol && batchCycles.length ? html`<select class="field-in in-sm" data-list-batch-cycle>
+                <option value="">${t('Tous cycles')}</option>
+                ${batchCycles.map(bc => html`<option value="${esc(bc)}" ${lf.batch_cycle === bc ? raw('selected') : ''}>${esc(bc)}</option>`)}
+              </select>` : ''}
+              ${activeCustomDims.map(cd => {
+                const cOpts = Array.isArray(cd.options) ? cd.options : [];
+                if (!cOpts.length) return '';
+                const curV = (lf.custom && lf.custom[cd.key]) || '';
+                return html`<select class="field-in in-sm" data-list-custom="${esc(cd.key)}">
+                  <option value="">${esc(optLabel(cd))}</option>
+                  ${cOpts.map(co => html`<option value="${esc(co.key || co.label_fr)}" ${curV === (co.key || co.label_fr) ? raw('selected') : ''}>${esc(optLabel(co))}</option>`)}
+                </select>`;
+              })}
+            ` : html`
               <select class="field-in in-sm" data-list-sex>
                 <option value="">${t('Tous sexes')}</option>
-                <option value="Femelle" ${lf.sex === 'Femelle' ? raw('selected') : ''}>${t('Femelle')}</option>
-                <option value="Mâle" ${lf.sex === 'Mâle' ? raw('selected') : ''}>${t('Mâle')}</option>
-                <option value="Mixte" ${lf.sex === 'Mixte' ? raw('selected') : ''}>${t('Mixte')}</option>
+                ${sexOpts.map(it => html`<option value="${esc(it.key)}" ${lf.sex === it.key ? raw('selected') : ''}>${esc(optLabel(it))}</option>`)}
               </select>
-              <select class="field-in in-sm" data-list-pen>
-                <option value="">${t('Tous les enclos')}</option>
-                ${listPenOptions.map(([id, lbl]) => html`<option value="${id}" ${String(lf.pen) === String(id) ? raw('selected') : ''}>${esc(lbl)}</option>`)}
-              </select>
-              ${listGroupNames.length ? html`<select class="field-in in-sm" data-list-group>
-                <option value="">${t('Tous groupes')}</option>
-                ${listGroupNames.map(gn => html`<option value="${esc(gn)}" ${lf.group === gn ? raw('selected') : ''}>${esc(gn)}</option>`)}
-              </select>` : ''}
-              <button type="button" class="btn small ghost" data-list-reset>${t('Réinitialiser')}</button>
-            </div>
-            <div class="toolbar">
-              <span class="muted grow" data-list-count>${t('{n} lot(s) ou sujet(s) affiché(s)', { n: visibleAnimals.length })}</span>
-              <button type="button" class="btn primary" data-add-animal>${icon('plus')}${t('Ajouter un sujet / lot')}</button>
-            </div>
-            <div class="table-wrap"><table class="t">
-              <thead><tr><th>${t('Boucle / Lot')}</th><th>${t('Nom')}</th><th>${t('Race')}</th><th>${t('Sexe')}</th><th>${t('Groupe / Lot')}</th><th>${t('Âge')}</th><th>${habTitle}</th><th class="n">${t('Effectif')}</th><th class="n">${t('Poids moyen (kg)')}</th><th>${t('Statut')}</th><th></th></tr></thead>
-              <tbody data-list-tbody>${listRowsHtml(visibleAnimals)}</tbody>
-            </table></div>
-          `)}
-        `;
+            `}
+            <select class="field-in in-sm" data-list-pen>
+              <option value="">${t('Tous les habitats')}</option>
+              ${listPenOptions.map(([id, lbl]) => html`<option value="${id}" ${String(lf.pen) === String(id) ? raw('selected') : ''}>${esc(lbl)}</option>`)}
+            </select>
+            ${listGroupNames.length ? html`<select class="field-in in-sm" data-list-group>
+              <option value="">${t('Tous groupes')}</option>
+              ${listGroupNames.map(gn => html`<option value="${esc(gn)}" ${lf.group === gn ? raw('selected') : ''}>${esc(gn)}</option>`)}
+            </select>` : ''}
+            <button type="button" class="btn small ghost" data-list-reset>${t('Réinitialiser')}</button>
+          </div>
+          <div class="toolbar">
+            <span class="muted grow" data-list-count>${t('{n} lot(s) ou sujet(s) affiché(s)', { n: visibleAnimals.length })}</span>
+            <button type="button" class="btn primary" data-add-animal>${icon('plus')}${hasStructuredDivisions ? t(listLabels.org_add_item) : t(listLabels.add_item)}</button>
+          </div>
+          <div class="table-wrap"><table class="t">
+            ${hasStructuredDivisions
+              ? html`<thead><tr><th>${t(listLabels.org_tag_column || listLabels.tag_column)}</th><th>${t('Nom')}</th>${showPurposeCol ? html`<th>${t(listLabels.purpose_column)}</th>` : ''}${showStageCol ? html`<th>${t(listLabels.stage_column)}</th>` : ''}${showBatchCycleCol ? html`<th>${t(listLabels.batch_cycle_column || 'Lot / Cycle')}</th>` : ''}${activeCustomDims.map(cd => html`<th>${esc(optLabel(cd))}</th>`)}<th>${habTitle}</th><th>${t(listLabels.org_date_column)}</th><th class="n">${t('Effectif')}</th><th>${t('Statut')}</th><th></th></tr></thead>`
+              : html`<thead><tr><th>${t(listLabels.tag_column)}</th><th>${t('Nom')}</th><th>${t(listLabels.breed_column)}</th><th>${t('Sexe')}</th><th>${t('Groupe / Lot')}</th><th>${t(listLabels.date_column)}</th><th>${habTitle}</th><th class="n">${t('Effectif')}</th><th class="n">${t('Poids moyen (kg)')}</th><th>${t('Statut')}</th><th></th></tr></thead>`}
+            <tbody data-list-tbody>${raw(listRowsHtml(visibleAnimals))}</tbody>
+          </table></div>
+        `);
+
+        let groupSectionHtml = '';
+        if (showGroupView && typeof PUI.groupPartitionView === 'function') {
+          const dimLabelsMap = { purpose: purposeMap, age_stage: stageMap, sex: sexMap };
+          const serverPartitions = d.groups_summary && d.groups_summary.partitions;
+          const partData = (serverPartitions && serverPartitions.grouping_mode === groupingMode)
+            ? serverPartitions
+            : (typeof PB.partitionListByGroups === 'function'
+              ? PB.partitionListByGroups(animals, groupsCfg, {
+                groups: (d.groups_summary && d.groups_summary.groups) || [],
+                dimensionLabels: dimLabelsMap,
+                habitatLabels: habitatLabelMap,
+              })
+              : { grouping_mode: groupingMode, buckets: [] });
+          P.species._lastPartitions = partData;
+          const buckets = Array.isArray(partData.buckets) ? partData.buckets : [];
+          const dimMetaByKey = Object.fromEntries((groupsMeta.dimension_catalog || []).map(x => [x.key, optLabel(x)]));
+          const partModeLbl = groupingMode === 'conditional'
+            ? t('Répartition conditionnelle')
+            : (groupingMode === 'unconditional' ? t('Groupes simples') : t('Sans groupement'));
+          const gvBody = PUI.groupPartitionView({
+            buckets,
+            groupingMode,
+            modeLabel: partModeLbl,
+            activeBucketId: P.species._activeGroupBucketId || '',
+            unit: sp.unit_label || t('têtes'),
+            batchLabel: t('lot(s)'),
+            summaryText: t('{n} groupe(s) · cliquez sur une carte pour filtrer la liste', { n: buckets.length }),
+            emptyTitle: groupingMode === 'unconditional' ? t('Aucun groupe simple actif') : t('Aucune partition disponible'),
+            emptyText: groupingMode === 'unconditional'
+              ? t('Créez un groupe ou renseignez le champ Groupe sur un sujet/lot.')
+              : t('Ajoutez des lots ou activez des critères de répartition dans Paramètres.'),
+            clearLabel: t('Tout afficher'),
+            createLabel: t('Nouveau groupe'),
+            settingsRoute: `species/${sp.code}/settings`,
+            settingsLabel: t('Critères & groupes'),
+            criteriaFormatter: (item) => {
+              if (item.dimension === 'group') return [item.kind === 'unconditional' ? t('Manuel') : t('Règle')];
+              if (item.custom_key) {
+                const cDim = customDims.find(x => x.key === item.custom_key);
+                return [cDim ? optLabel(cDim) : item.custom_key];
+              }
+              return [dimMetaByKey[item.dimension] || item.dimension];
+            },
+          });
+          groupSectionHtml = GT.section(t('Groupes & répartition'), gvBody);
+        }
+
+        if (displayMode === 'number') {
+          const unitLbl = sp.unit_label || t('têtes');
+          const activeTotal = Number(
+            s.total_count != null
+              ? s.total_count
+              : animals.filter(a => a.status === 'active').reduce((acc, a) => acc + Number(a.count || 0), 0)
+          );
+          const headcountBody = (typeof PUI.headcountCard === 'function')
+            ? PUI.headcountCard({
+              label: t('Effectif actif actuel'),
+              formattedCount: fmt.int(activeTotal),
+              count: activeTotal,
+              unit: unitLbl,
+              note: (!hasStructuredDivisions && groupingMode === 'none' && animals.length > 0)
+                ? t('{n} lot(s) enregistré(s) — toutes les données existantes sont conservées.', { n: animals.length })
+                : '',
+              deltas: [-10, -1, 1, 10],
+              displayAttr: 'data-hc-display',
+              deltaAttr: 'data-hc-delta',
+              inputAttr: 'data-hc-input',
+              inputValue: activeTotal,
+              inputLabel: t('Nouvel effectif'),
+              applyAttr: 'data-hc-apply',
+              applyLabel: t('Mettre à jour'),
+              settingsRoute: `species/${sp.code}/settings`,
+              settingsLabel: t('Mode d’affichage'),
+            })
+            : '';
+          const headcountCard = GT.section(t('{name} — effectif', { name }), headcountBody);
+          tabBody = (hasStructuredDivisions || showGroupView)
+            ? html`${headcountCard}${groupSectionHtml}${tableSectionHtml}`
+            : headcountCard;
+        } else {
+          tabBody = showGroupView ? html`${groupSectionHtml}${tableSectionHtml}` : tableSectionHtml;
+        }
       } else if (tab === 'habitats') {
         tabBody = html`
           <div class="toolbar">
@@ -945,9 +1401,9 @@
             const disp = String(p.disposition || 'sold');
             return html`<tr class="static">
               <td>${fmt.date(p.log_date)}</td>
-              ${!prodKey ? html`<td><b>${esc(metricLabel(p.metric_type))}</b></td>` : ''}
-              <td>${p.pen_id ? esc(habLabel(p.pen_id)) : '—'}</td>
-              <td>${p.lot_or_batch ? esc(p.lot_or_batch) : (p.head_count ? t('{n} têtes', { n: p.head_count }) : '—')}</td>
+              ${!prodKey ? html`<td><b>${metricLabel(p.metric_type)}</b></td>` : ''}
+              <td>${p.pen_id ? habLabel(p.pen_id) : '—'}</td>
+              <td>${p.lot_or_batch ? p.lot_or_batch : (p.head_count ? t('{n} têtes', { n: p.head_count }) : '—')}</td>
               <td><span class="pill ${dispCls[disp] || ''}">${dispLbl[disp] || t('Vendu')}</span></td>
               <td class="n">${fmt.num(p.quantity, 2)}</td>
               <td>${p.unit || 'kg'}</td>
@@ -1054,7 +1510,7 @@
               <th class="n">${t('Prix unitaire (DA)')}</th><th>${t('Qualité')}</th>
               <th class="n">${t('Recette (DA)')}</th><th></th>
             </tr></thead>
-            <tbody data-prod-tbody>${prodRowsHtml(visibleProduction)}</tbody>
+            <tbody data-prod-tbody>${raw(prodRowsHtml(visibleProduction))}</tbody>
           </table></div>
         `;
       } else if (tab === 'tasks') {
@@ -1124,10 +1580,11 @@
         `;
       }
 
+      const addHabLbl = t(listMeta.add_habitat_label || listMeta.habitat_singular || 'Enclos');
       return html`
         ${GT.head(html`<span class="sp-title-ic">${icon(sp.icon || 'paw')}</span> ${name}`,
           isCows ? t('Configuration complète des vaches : reproduction, alertes, production, rations et règles par phase.') : (isFish ? t('Suivi aquacole complet : lots, bassins, qualité de l’eau, alimentation, santé, production et paramètres.') : t('Suivi multi-espèces : sujets/lots, enclos, stock des aliments, santé, production et paramètres.')),
-          isCows ? '' : html`<button type="button" class="btn primary" data-add-animal>${icon('plus')}${t('Sujet / Lot')}</button><button type="button" class="btn" data-add-habitat>${icon('plus')}${isFish ? t('Bassin') : t('Enclos')}</button>`)}
+          isCows ? '' : html`${(tab === 'list' && displayMode === 'number' && !hasStructuredDivisions) ? '' : html`<button type="button" class="btn primary" data-add-animal>${icon('plus')}${hasStructuredDivisions ? t(listLabels.org_add_item) : t(listLabels.head_add_item)}</button>`}<button type="button" class="btn" data-add-habitat>${icon('plus')}${addHabLbl}</button>`)}
         ${kpisHtml}
         <div id="gt-addons-species-tab-slot"></div>
         ${tabBody}
@@ -1144,30 +1601,74 @@
       const availFeeds = d.available_warehouse_feeds || [];
       const medItems = d.warehouse_meds || [];
       const ss = d.spSettings || d.species_settings || {};
+      const listMeta = resolveUiListMeta(sp, ss);
+      const groupsMeta = resolveGroupsMeta(sp, ss);
+      const listLabels = listMeta.labels || {};
+      const activeGroupsCfg = resolveGroupsConfig(ss.groups_config, groupsMeta);
+      const { purposeOpts, stageOpts, sexOpts, customDims, optLabel } = buildDivisionHelpers(listMeta, activeGroupsCfg);
 
       const openAnimalModal = (existing) => {
         if (existing && existing.is_legacy_cattle && existing.legacy_kind && existing.legacy_id) {
           location.hash = `#/animal/${existing.legacy_kind}/${existing.legacy_id}`;
           return;
         }
+        const listCfg = resolveListConfig(ss.list_config, listMeta);
+        const groupingMode = activeGroupsCfg.grouping_mode || 'none';
+        const enabledDims = Array.isArray(activeGroupsCfg.enabled_dimensions) ? activeGroupsCfg.enabled_dimensions : [];
+        const orgEnabled = !!(listCfg.poultry_organization || groupingMode === 'conditional');
+        const showDivisionFields = orgEnabled || !!(existing && (existing.production_purpose || existing.age_stage || existing.batch_cycle));
+        const exAttrs = (existing && existing.custom_attrs && typeof existing.custom_attrs === 'object') ? existing.custom_attrs : {};
         const cur = existing ? Object.assign({}, existing, {
           pen_id: existing.pen_id == null ? '' : String(existing.pen_id),
           dam_id: existing.dam_id == null ? '' : String(existing.dam_id),
           sire_id: existing.sire_id == null ? '' : String(existing.sire_id),
-        }) : { count: 1, status: 'active', pen_id: '', dam_id: '', sire_id: '' };
+          production_purpose: existing.production_purpose || '',
+          age_stage: existing.age_stage || '',
+          batch_cycle: existing.batch_cycle || '',
+        }) : { count: 1, status: 'active', sex: listMeta.default_sex || '', pen_id: '', dam_id: '', sire_id: '', production_purpose: '', age_stage: '', batch_cycle: '' };
+        customDims.forEach(cd => {
+          if (cd && cd.key) cur[`ca_${cd.key}`] = exAttrs[cd.key] || '';
+        });
+        const habFieldLabel = t(listMeta.habitat_singular || 'Enclos');
         const fields = [
-            { name: 'tag_or_batch', label: t('N° boucle / code lot'), required: true },
-            { name: 'name', label: t('Nom / Désignation') },
-            { name: 'breed', label: t('Race / Souche') },
-            { name: 'sex', type: 'choice', label: t('Sexe'), choices: [{ value: '', label: '—' }, { value: 'Femelle', label: t('Femelle') }, { value: 'Mâle', label: t('Mâle') }, { value: 'Mixte', label: t('Mixte') }] },
-            { name: 'birth_or_stock_date', type: 'date', label: t('Naissance / Entrée') },
-            { name: 'count', type: 'number', step: '1', label: t('Effectif'), required: true },
-            { name: 'avg_weight_kg', type: 'number', step: '0.1', label: t('Poids moyen (kg)') },
-            { name: 'pen_id', type: 'choice', label: isFish ? t('Bassin') : t('Enclos'), choices: [{ value: '', label: '—' }].concat(habitats.map(h => ({ value: String(h.id), label: `${h.code}${h.name ? ' — ' + h.name : ''}` }))) },
-            { name: 'status', type: 'choice', label: t('Statut'), choices: [{ value: 'active', label: t('Actif') }, { value: 'sold', label: t('Vendu') }, { value: 'deceased', label: t('Décédé') }] },
-            { name: 'color', label: t('Couleur') },
-            { name: 'notes', type: 'textarea', label: t('Notes') },
+          { name: 'tag_or_batch', label: t(listLabels.tag_field), required: true },
+          { name: 'name', label: t(listLabels.name_field) },
+          { name: 'breed', label: t(listLabels.breed_field) },
         ];
+        if (showDivisionFields) {
+          if (enabledDims.length === 0 || enabledDims.includes('purpose') || (existing && existing.production_purpose)) {
+            fields.push(purposeOpts.length
+              ? { name: 'production_purpose', type: 'choice', label: t(listLabels.purpose_field), choices: [{ value: '', label: '—' }].concat(purposeOpts.map(it => ({ value: it.key, label: optLabel(it) }))) }
+              : { name: 'production_purpose', label: t(listLabels.purpose_field) });
+          }
+          if (enabledDims.length === 0 || enabledDims.includes('age_stage') || (existing && existing.age_stage)) {
+            fields.push(stageOpts.length
+              ? { name: 'age_stage', type: 'choice', label: t(listLabels.stage_field), choices: [{ value: '', label: '—' }].concat(stageOpts.map(it => ({ value: it.key, label: optLabel(it) }))) }
+              : { name: 'age_stage', label: t(listLabels.stage_field) });
+          }
+          if (enabledDims.includes('batch_cycle') || (existing && existing.batch_cycle)) {
+            fields.push({ name: 'batch_cycle', label: t(listLabels.batch_cycle_field || 'Code bande / Cycle') });
+          }
+        }
+        customDims.forEach(cd => {
+          if (!cd || !cd.key) return;
+          const showCustom = enabledDims.includes('custom') || !!exAttrs[cd.key];
+          if (!showCustom) return;
+          const cOpts = Array.isArray(cd.options) ? cd.options : [];
+          fields.push(cOpts.length
+            ? { name: `ca_${cd.key}`, type: 'choice', label: optLabel(cd), choices: [{ value: '', label: '—' }].concat(cOpts.map(co => ({ value: co.key || co.label_fr, label: optLabel(co) }))) }
+            : { name: `ca_${cd.key}`, label: optLabel(cd) });
+        });
+        fields.push(
+          { name: 'sex', type: 'choice', label: t('Sexe'), choices: [{ value: '', label: '—' }].concat(sexOpts.map(it => ({ value: it.key, label: optLabel(it) }))) },
+          { name: 'birth_or_stock_date', type: 'date', label: t(listLabels.date_field) },
+          { name: 'count', type: 'number', step: '1', label: t('Effectif'), required: true },
+          { name: 'avg_weight_kg', type: 'number', step: '0.1', label: t('Poids moyen (kg)') },
+          { name: 'pen_id', type: 'choice', label: habFieldLabel, choices: [{ value: '', label: '—' }].concat(habitats.map(h => ({ value: String(h.id), label: `${h.code}${h.name ? ' — ' + h.name : ''}` }))) },
+          { name: 'status', type: 'choice', label: t('Statut'), choices: [{ value: 'active', label: t('Actif') }, { value: 'closed', label: t('Clôturé') }, { value: 'sold', label: t('Vendu') }, { value: 'deceased', label: t('Décédé') }] },
+          { name: 'color', label: t('Couleur') },
+          { name: 'notes', type: 'textarea', label: t('Notes') },
+        );
         const mods = ss.modules || {};
         const hasSheepProgram = !!(mods.sheep_program || (ss.sheep_program && ss.sheep_program.cycle_days));
         if (hasSheepProgram || mods.genealogy) {
@@ -1179,7 +1680,7 @@
             { name: 'dam_ref', label: t('Mère (N° animal)') },
           );
         }
-        if (hasSheepProgram || mods.growth) {
+        if (hasSheepProgram || (mods.growth && !listMeta.suppress_individual_growth)) {
           fields.push(
             { name: 'bw_kg', type: 'number', step: '0.1', label: t('Poids naissance (kg)') },
             { name: 'w30_kg', type: 'number', step: '0.1', label: t('Poids 30 j (kg)') },
@@ -1188,7 +1689,7 @@
           );
         }
         const availGroups = (d.groups_summary && d.groups_summary.groups) || (d.groupsEval && d.groupsEval.groups) || [];
-        if (mods.groups) {
+        if (mods.groups || groupingMode === 'unconditional' || groupingMode === 'conditional') {
           if (availGroups.length) {
             fields.push({ name: 'group_name', type: 'choice', label: t('Groupe'), choices: [{ value: '', label: '—' }].concat(availGroups.map(g => ({ value: g.name, label: g.name }))) });
           } else {
@@ -1213,7 +1714,26 @@
           wide: true,
           values: cur,
           fields,
-          onSubmit: v => call('save_species_animal', { ...v, id: existing ? existing.id : undefined, animal_type_code: sp.code }),
+          onSubmit: v => {
+            const clean = Object.assign({}, v);
+            const customAttrs = Object.assign({}, exAttrs);
+            customDims.forEach(cd => {
+              if (!cd || !cd.key) return;
+              const fk = `ca_${cd.key}`;
+              if (Object.prototype.hasOwnProperty.call(clean, fk)) {
+                const cv = String(clean[fk] || '').trim();
+                if (cv) customAttrs[cd.key] = cv;
+                else delete customAttrs[cd.key];
+                delete clean[fk];
+              }
+            });
+            return call('save_species_animal', {
+              ...clean,
+              custom_attrs: customAttrs,
+              id: existing ? existing.id : undefined,
+              animal_type_code: sp.code,
+            });
+          },
           done: t('Enregistrement sauvegardé.'),
         });
       };
@@ -1652,6 +2172,13 @@
         if (P.species._modulesDraft) {
           payload.modules = Object.assign({}, P.species._modulesDraft);
         }
+        /* Mode d'affichage de la liste & configuration des groupes personnalisables. */
+        if (!isCows && P.species._listConfigDraft) {
+          payload.list_config = Object.assign({}, P.species._listConfigDraft);
+        }
+        if (!isCows && P.species._groupsConfigDraft) {
+          payload.groups_config = cloneObj(P.species._groupsConfigDraft);
+        }
         /* La personnalisation du menu (sections de base renommées / masquées,
          * fiches de suivi libres) existe aussi pour les vaches : elle est
          * affichée dans l'onglet « Général » et doit être enregistrée. */
@@ -1718,12 +2245,19 @@
       const addHl = $('[data-add-health]', root); if (addHl) addHl.onclick = openHealthModal;
       const addPr = $('[data-add-production]', root); if (addPr) addPr.onclick = () => openProductionModal(addPr.dataset.prodKey || '');
       /* Filtres de la liste sujets & lots : rafraîchissement partiel. */
+      const ensureListFilter = () => {
+        if (!P.species._listFilter) P.species._listFilter = { q: '', status: 'all', sex: '', pen: '', group: '', purpose: '', stage: '', batch_cycle: '', custom: {} };
+        if (!P.species._listFilter.custom || typeof P.species._listFilter.custom !== 'object') P.species._listFilter.custom = {};
+        return P.species._listFilter;
+      };
       const onListFilter = (el, key) => {
         if (!el) return;
         const ev = el.tagName === 'SELECT' ? 'onchange' : 'oninput';
         el[ev] = () => {
-          if (!P.species._listFilter) P.species._listFilter = { q: '', status: 'all', sex: '', pen: '', group: '' };
-          P.species._listFilter[key] = el.value;
+          const f = ensureListFilter();
+          f[key] = el.value;
+          P.species._activeGroupBucketId = '';
+          P.species._activeRuleMemberIds = null;
           if (P.species._listRedraw) P.species._listRedraw();
         };
       };
@@ -1732,16 +2266,70 @@
       onListFilter($('[data-list-sex]', root), 'sex');
       onListFilter($('[data-list-pen]', root), 'pen');
       onListFilter($('[data-list-group]', root), 'group');
+      onListFilter($('[data-list-purpose]', root), 'purpose');
+      onListFilter($('[data-list-stage]', root), 'stage');
+      onListFilter($('[data-list-batch-cycle]', root), 'batch_cycle');
+      $$('[data-list-custom]', root).forEach(el => {
+        el.onchange = () => {
+          const f = ensureListFilter();
+          f.custom[el.dataset.listCustom] = el.value;
+          P.species._activeGroupBucketId = '';
+          P.species._activeRuleMemberIds = null;
+          if (P.species._listRedraw) P.species._listRedraw();
+        };
+      });
       const listReset = $('[data-list-reset]', root);
       if (listReset) listReset.onclick = () => {
-        P.species._listFilter = { q: '', status: 'all', sex: '', pen: '', group: '' };
-        const f = P.species._listFilter;
-        [['data-list-q', 'q'], ['data-list-status', 'status'], ['data-list-sex', 'sex'],
-         ['data-list-pen', 'pen'], ['data-list-group', 'group']].forEach(([attr, key]) => {
-          const el = $(`[${attr}]`, root);
-          if (el) el.value = f[key];
-        });
-        if (P.species._listRedraw) P.species._listRedraw();
+        P.species._listFilter = { q: '', status: 'all', sex: '', pen: '', group: '', purpose: '', stage: '', batch_cycle: '', custom: {} };
+        P.species._activeGroupBucketId = '';
+        P.species._activeRuleMemberIds = null;
+        GT.rerender();
+      };
+      $$('[data-group-filter]', root).forEach(card => {
+        card.onclick = () => {
+          const bid = card.dataset.groupFilter || '';
+          const dim = card.dataset.groupDim || '';
+          const val = card.dataset.groupVal || '';
+          const cKey = card.dataset.groupCustomKey || '';
+          if (P.species._activeGroupBucketId === bid) {
+            P.species._activeGroupBucketId = '';
+            P.species._activeRuleMemberIds = null;
+            P.species._listFilter = { q: '', status: 'all', sex: '', pen: '', group: '', purpose: '', stage: '', batch_cycle: '', custom: {} };
+            GT.rerender();
+            return;
+          }
+          const f = { q: '', status: 'active', sex: '', pen: '', group: '', purpose: '', stage: '', batch_cycle: '', custom: {} };
+          P.species._activeRuleMemberIds = null;
+          if (bid.startsWith('rule:')) {
+            const parts = (P.species._lastPartitions && P.species._lastPartitions.buckets) || [];
+            const found = parts.find(b => String(b.id) === bid);
+            if (found && Array.isArray(found.members)) {
+              P.species._activeRuleMemberIds = new Set(found.members.map(m => String(m.id)));
+            } else if (val) {
+              f.group = val;
+            }
+          } else if (dim === 'group') f.group = val;
+          else if (dim === 'purpose') f.purpose = val;
+          else if (dim === 'age_stage') f.stage = val;
+          else if (dim === 'sex') f.sex = val;
+          else if (dim === 'housing') f.pen = val;
+          else if (dim === 'batch_cycle') f.batch_cycle = val;
+          else if (cKey) f.custom[cKey] = val;
+          P.species._listFilter = f;
+          P.species._activeGroupBucketId = bid;
+          GT.rerender();
+        };
+      });
+      const clearGrpBtn = $('[data-group-clear]', root);
+      if (clearGrpBtn) clearGrpBtn.onclick = () => {
+        P.species._activeGroupBucketId = '';
+        P.species._activeRuleMemberIds = null;
+        P.species._listFilter = { q: '', status: 'all', sex: '', pen: '', group: '', purpose: '', stage: '', batch_cycle: '', custom: {} };
+        GT.rerender();
+      };
+      const createGrpBtn = $('[data-group-create]', root);
+      if (createGrpBtn) createGrpBtn.onclick = () => {
+        if (BL.openGroupModal) BL.openGroupModal(d, null);
       };
       /* Filtres de la vue produit : rafraîchissement partiel (tableau + KPI). */
       const onProdFilter = (el, key) => {
@@ -1825,6 +2413,164 @@
           const [idxStr, fld] = traitEl.dataset.spTrait.split(':');
           const item = (P.species._characteristicsDraft.traits || [])[Number(idxStr)];
           if (item) item[fld] = traitEl.value;
+          return;
+        }
+        const ensureGroupsDraft = () => {
+          if (!P.species._groupsConfigDraft) P.species._groupsConfigDraft = resolveGroupsConfig(ss.groups_config, groupsMeta);
+          const gc = P.species._groupsConfigDraft;
+          if (!Array.isArray(gc.enabled_dimensions)) gc.enabled_dimensions = [];
+          if (!Array.isArray(gc.custom_dimensions)) gc.custom_dimensions = [];
+          if (!gc.dimension_options || typeof gc.dimension_options !== 'object') gc.dimension_options = {};
+          return gc;
+        };
+        const listModeEl = e.target.closest('[data-sp-list-mode]');
+        if (listModeEl && P.species._listConfigDraft) {
+          if (e.type !== 'change') return;
+          const nextMode = listModeEl.value === 'number' ? 'number' : (listModeEl.value === 'groups' ? 'groups' : 'table');
+          if (P.species._listConfigDraft.display_mode === nextMode && ss.list_config && ss.list_config.display_mode === nextMode) return;
+          P.species._listConfigDraft.display_mode = nextMode;
+          const gc = ensureGroupsDraft();
+          if (nextMode === 'groups' && gc.grouping_mode === 'none') {
+            gc.grouping_mode = gc.enabled_dimensions.length ? 'conditional' : 'unconditional';
+            P.species._listConfigDraft.poultry_organization = true;
+          }
+          ss.list_config = Object.assign({}, P.species._listConfigDraft);
+          ss.groups_config = cloneObj(gc);
+          call('save_species_settings', sp.code, {
+            list_config: Object.assign({}, P.species._listConfigDraft),
+            groups_config: cloneObj(gc),
+          })
+            .then(() => { GT.toast(t('Mode d’affichage enregistré.')); GT.rerender(); })
+            .catch(err => { GT.toast(err.message, { error: true }); });
+          return;
+        }
+        const poultryOrgEl = e.target.closest('[data-sp-poultry-org]');
+        if (poultryOrgEl && P.species._listConfigDraft) {
+          if (e.type !== 'change') return;
+          const nextOrg = !!poultryOrgEl.checked;
+          if (P.species._listConfigDraft.poultry_organization === nextOrg && ss.list_config && !!ss.list_config.poultry_organization === nextOrg) return;
+          P.species._listConfigDraft.poultry_organization = nextOrg;
+          const gc = ensureGroupsDraft();
+          if (nextOrg && gc.grouping_mode === 'none') {
+            if (!gc.enabled_dimensions.length && groupsMeta.default_groups_config && Array.isArray(groupsMeta.default_groups_config.enabled_dimensions)) {
+              gc.enabled_dimensions = groupsMeta.default_groups_config.enabled_dimensions.slice();
+            }
+            gc.grouping_mode = gc.enabled_dimensions.length ? 'conditional' : 'unconditional';
+          } else if (!nextOrg) {
+            gc.grouping_mode = 'none';
+          }
+          ss.list_config = Object.assign({}, P.species._listConfigDraft);
+          ss.groups_config = cloneObj(gc);
+          call('save_species_settings', sp.code, {
+            list_config: Object.assign({}, P.species._listConfigDraft),
+            groups_config: cloneObj(gc),
+          })
+            .then(() => { GT.toast(t(listLabels.org_toast || 'Option d’organisation enregistrée.')); GT.rerender(); })
+            .catch(err => { GT.toast(err.message, { error: true }); });
+          return;
+        }
+        const gcModeEl = e.target.closest('[data-gc-mode]');
+        if (gcModeEl) {
+          if (e.type !== 'change') return;
+          const gc = ensureGroupsDraft();
+          const nextGMode = ['none', 'unconditional', 'conditional'].includes(gcModeEl.value) ? gcModeEl.value : 'none';
+          gc.grouping_mode = nextGMode;
+          gc.scale_preset = '';
+          if (nextGMode === 'conditional' && !gc.enabled_dimensions.length) {
+            const defDims = (groupsMeta.default_groups_config && groupsMeta.default_groups_config.enabled_dimensions) || [];
+            gc.enabled_dimensions = defDims.length ? defDims.slice() : ['housing', 'batch_cycle'];
+          }
+          if (P.species._listConfigDraft) {
+            P.species._listConfigDraft.poultry_organization = nextGMode !== 'none';
+            if (nextGMode !== 'none' && P.species._listConfigDraft.display_mode === 'number') {
+              P.species._listConfigDraft.display_mode = 'groups';
+            }
+            ss.list_config = Object.assign({}, P.species._listConfigDraft);
+          }
+          ss.groups_config = cloneObj(gc);
+          call('save_species_settings', sp.code, {
+            list_config: P.species._listConfigDraft ? Object.assign({}, P.species._listConfigDraft) : undefined,
+            groups_config: cloneObj(gc),
+          })
+            .then(() => { GT.toast(t('Mode de groupement enregistré.')); GT.rerender(); })
+            .catch(err => { GT.toast(err.message, { error: true }); });
+          return;
+        }
+        const gcDimEl = e.target.closest('[data-gc-dim]');
+        if (gcDimEl) {
+          if (e.type !== 'change') return;
+          const gc = ensureGroupsDraft();
+          const dk = gcDimEl.dataset.gcDim;
+          const set = new Set(gc.enabled_dimensions);
+          if (gcDimEl.checked) set.add(dk);
+          else set.delete(dk);
+          gc.enabled_dimensions = Array.from(set);
+          gc.scale_preset = '';
+          if (gcDimEl.checked && ['purpose', 'age_stage', 'sex'].includes(dk) && !Array.isArray(gc.dimension_options[dk])) {
+            const fbOpts = dk === 'purpose'
+              ? (listMeta.divisions && listMeta.divisions.purpose) || []
+              : (dk === 'age_stage'
+                ? (listMeta.divisions && listMeta.divisions.stage) || []
+                : (listMeta.divisions && listMeta.divisions.sex) || []);
+            gc.dimension_options[dk] = cloneObj(fbOpts);
+          }
+          ss.groups_config = cloneObj(gc);
+          GT.rerender();
+          return;
+        }
+        const optFrEl = e.target.closest('[data-gc-opt-fr]');
+        if (optFrEl) {
+          const [dk, idxStr] = optFrEl.dataset.gcOptFr.split(':');
+          const gc = ensureGroupsDraft();
+          const list = Array.isArray(gc.dimension_options[dk]) ? gc.dimension_options[dk] : [];
+          const item = list[Number(idxStr)];
+          if (item) {
+            item.label_fr = optFrEl.value;
+            if (!item.key && typeof PB.slugify === 'function') item.key = PB.slugify(optFrEl.value, 'opt');
+          }
+          return;
+        }
+        const optArEl = e.target.closest('[data-gc-opt-ar]');
+        if (optArEl) {
+          const [dk, idxStr] = optArEl.dataset.gcOptAr.split(':');
+          const gc = ensureGroupsDraft();
+          const list = Array.isArray(gc.dimension_options[dk]) ? gc.dimension_options[dk] : [];
+          const item = list[Number(idxStr)];
+          if (item) item.label_ar = optArEl.value;
+          return;
+        }
+        const cdimFrEl = e.target.closest('[data-gc-cdim-fr]');
+        if (cdimFrEl) {
+          const gc = ensureGroupsDraft();
+          const item = gc.custom_dimensions[Number(cdimFrEl.dataset.gcCdimFr)];
+          if (item) {
+            item.label_fr = cdimFrEl.value;
+            if (!item.key && typeof PB.slugify === 'function') item.key = PB.slugify(cdimFrEl.value, 'crit');
+          }
+          return;
+        }
+        const cdimArEl = e.target.closest('[data-gc-cdim-ar]');
+        if (cdimArEl) {
+          const gc = ensureGroupsDraft();
+          const item = gc.custom_dimensions[Number(cdimArEl.dataset.gcCdimAr)];
+          if (item) item.label_ar = cdimArEl.value;
+          return;
+        }
+        const cdimOptsEl = e.target.closest('[data-gc-cdim-opts]');
+        if (cdimOptsEl) {
+          const gc = ensureGroupsDraft();
+          const item = gc.custom_dimensions[Number(cdimOptsEl.dataset.gcCdimOpts)];
+          if (item) {
+            item.options = String(cdimOptsEl.value || '')
+              .split(',')
+              .map(s => s.trim())
+              .filter(Boolean)
+              .map(lbl => ({
+                key: typeof PB.slugify === 'function' ? PB.slugify(lbl, 'opt') : lbl.toLowerCase().replace(/[^a-z0-9_]+/g, '_'),
+                label_fr: lbl,
+                label_ar: lbl,
+              }));
+          }
           return;
         }
         const modEl = e.target.closest('[data-sp-module]');
@@ -2060,6 +2806,87 @@
           GT.rerender();
           return;
         }
+        const gcPresetBtn = e.target.closest('[data-gc-preset]');
+        if (gcPresetBtn) {
+          const pKey = gcPresetBtn.dataset.gcPreset;
+          const preset = (groupsMeta.scale_presets || []).find(pr => pr.key === pKey);
+          if (preset) {
+            if (!P.species._groupsConfigDraft) P.species._groupsConfigDraft = resolveGroupsConfig(ss.groups_config, groupsMeta);
+            const gc = P.species._groupsConfigDraft;
+            gc.grouping_mode = preset.grouping_mode || 'none';
+            gc.enabled_dimensions = Array.isArray(preset.enabled_dimensions) ? preset.enabled_dimensions.slice() : [];
+            gc.scale_preset = preset.key;
+            if (!P.species._listConfigDraft) P.species._listConfigDraft = resolveListConfig(ss.list_config, listMeta);
+            P.species._listConfigDraft.display_mode = preset.display_mode || (gc.grouping_mode === 'none' ? 'number' : 'groups');
+            P.species._listConfigDraft.poultry_organization = gc.grouping_mode !== 'none';
+            ss.list_config = Object.assign({}, P.species._listConfigDraft);
+            ss.groups_config = cloneObj(gc);
+            call('save_species_settings', sp.code, {
+              list_config: Object.assign({}, P.species._listConfigDraft),
+              groups_config: cloneObj(gc),
+            })
+              .then(() => { GT.toast(t('Profil de groupes appliqué.')); GT.rerender(); })
+              .catch(err => { GT.toast(err.message, { error: true }); });
+          }
+          return;
+        }
+        const gcAddOptBtn = e.target.closest('[data-gc-add-opt]');
+        if (gcAddOptBtn) {
+          const dk = gcAddOptBtn.dataset.gcAddOpt;
+          if (!P.species._groupsConfigDraft) P.species._groupsConfigDraft = resolveGroupsConfig(ss.groups_config, groupsMeta);
+          const gc = P.species._groupsConfigDraft;
+          if (!gc.dimension_options || typeof gc.dimension_options !== 'object') gc.dimension_options = {};
+          if (!Array.isArray(gc.dimension_options[dk])) {
+            const fbOpts = dk === 'purpose'
+              ? (listMeta.divisions && listMeta.divisions.purpose) || []
+              : (dk === 'age_stage'
+                ? (listMeta.divisions && listMeta.divisions.stage) || []
+                : (listMeta.divisions && listMeta.divisions.sex) || []);
+            gc.dimension_options[dk] = cloneObj(fbOpts);
+          }
+          const idx = gc.dimension_options[dk].length + 1;
+          gc.dimension_options[dk].push({ key: `opt_${idx}`, label_fr: '', label_ar: '' });
+          GT.rerender();
+          return;
+        }
+        const gcDelOptBtn = e.target.closest('[data-gc-del-opt]');
+        if (gcDelOptBtn) {
+          const [dk, idxStr] = gcDelOptBtn.dataset.gcDelOpt.split(':');
+          if (!P.species._groupsConfigDraft) P.species._groupsConfigDraft = resolveGroupsConfig(ss.groups_config, groupsMeta);
+          const gc = P.species._groupsConfigDraft;
+          if (!gc.dimension_options || typeof gc.dimension_options !== 'object') gc.dimension_options = {};
+          if (!Array.isArray(gc.dimension_options[dk])) {
+            const fbOpts = dk === 'purpose'
+              ? (listMeta.divisions && listMeta.divisions.purpose) || []
+              : (dk === 'age_stage'
+                ? (listMeta.divisions && listMeta.divisions.stage) || []
+                : (listMeta.divisions && listMeta.divisions.sex) || []);
+            gc.dimension_options[dk] = cloneObj(fbOpts);
+          }
+          const delIdx = Number(idxStr);
+          gc.dimension_options[dk] = gc.dimension_options[dk].filter((_, i) => i !== delIdx);
+          GT.rerender();
+          return;
+        }
+        if (e.target.closest('[data-gc-add-cdim]')) {
+          if (!P.species._groupsConfigDraft) P.species._groupsConfigDraft = resolveGroupsConfig(ss.groups_config, groupsMeta);
+          const gc = P.species._groupsConfigDraft;
+          if (!Array.isArray(gc.custom_dimensions)) gc.custom_dimensions = [];
+          if (!Array.isArray(gc.enabled_dimensions)) gc.enabled_dimensions = [];
+          if (!gc.enabled_dimensions.includes('custom')) gc.enabled_dimensions.push('custom');
+          gc.custom_dimensions.push({ key: `crit_${gc.custom_dimensions.length + 1}`, label_fr: '', label_ar: '', options: [] });
+          GT.rerender();
+          return;
+        }
+        const gcDelCdimBtn = e.target.closest('[data-gc-del-cdim]');
+        if (gcDelCdimBtn) {
+          const delIdx = Number(gcDelCdimBtn.dataset.gcDelCdim);
+          if (!P.species._groupsConfigDraft) P.species._groupsConfigDraft = resolveGroupsConfig(ss.groups_config, groupsMeta);
+          const gc = P.species._groupsConfigDraft;
+          gc.custom_dimensions = (gc.custom_dimensions || []).filter((_, i) => i !== delIdx);
+          GT.rerender();
+          return;
+        }
         const saveSpBtn = e.target.closest('[data-sp-save-settings]');
         if (saveSpBtn) {
           await GT.withSaving(saveSpBtn, async () => {
@@ -2072,6 +2899,8 @@
             P.species._enabledTypesDraft = null;
             P.species._characteristicsDraft = null;
             P.species._modulesDraft = null;
+            P.species._listConfigDraft = null;
+            P.species._groupsConfigDraft = null;
             P.species._cowAddedPhases = [];
             P.species._cowDrafts = {};
             P.species._cowDeletedKeys = [];
@@ -2093,6 +2922,8 @@
             P.species._enabledTypesDraft = null;
             P.species._characteristicsDraft = null;
             P.species._modulesDraft = null;
+            P.species._listConfigDraft = null;
+            P.species._groupsConfigDraft = null;
             P.species._cowAddedPhases = [];
             P.species._cowDrafts = {};
             P.species._cowDeletedKeys = [];
@@ -2111,6 +2942,42 @@
         if (unlinkBtn) {
           if (!await GT.confirm(t('Délier cet aliment de l’espèce (sans supprimer le stock de l’entrepôt) ?'), { danger: true })) return;
           try { await call('unlink_species_feed', sp.code, +unlinkBtn.dataset.unlinkWhFeed); GT.toast(t('Aliment délié.')); GT.refresh(); } catch (err) { GT.toast(err.message, { error: true }); }
+          return;
+        }
+        const hcDeltaBtn = e.target.closest('[data-hc-delta]');
+        if (hcDeltaBtn) {
+          const deltaVal = Number(hcDeltaBtn.dataset.hcDelta);
+          try {
+            await call('set_species_headcount', sp.code, null, deltaVal);
+            GT.toast(t('Effectif mis à jour.'));
+            GT.refresh();
+          } catch (err) { GT.toast(err.message, { error: true }); }
+          return;
+        }
+        if (e.target.closest('[data-hc-apply]')) {
+          const inp = $('[data-hc-input]', root);
+          const rawVal = inp ? inp.value : '';
+          const parsed = Number(rawVal);
+          if (rawVal === '' || Number.isNaN(parsed) || parsed < 0) {
+            GT.toast(t('Saisissez un effectif valide (0 ou plus).'), { error: true });
+            return;
+          }
+          try {
+            await call('set_species_headcount', sp.code, Math.round(parsed), null);
+            GT.toast(t('Effectif mis à jour.'));
+            GT.refresh();
+          } catch (err) { GT.toast(err.message, { error: true }); }
+          return;
+        }
+        const toggleStatusBtn = e.target.closest('[data-toggle-animal-status]');
+        if (toggleStatusBtn) {
+          const rid = +toggleStatusBtn.dataset.toggleAnimalStatus;
+          const nextSt = toggleStatusBtn.dataset.nextStatus || 'closed';
+          try {
+            await call('set_species_animal_status', rid, nextSt);
+            GT.toast(t(nextSt === 'closed' ? 'Lot clôturé.' : 'Lot réouvert.'));
+            GT.refresh();
+          } catch (err) { GT.toast(err.message, { error: true }); }
           return;
         }
         const ea = e.target.closest('[data-edit-animal]');
@@ -2190,6 +3057,8 @@
             P.species._enabledTypesDraft = null;
             P.species._characteristicsDraft = null;
             P.species._modulesDraft = null;
+            P.species._listConfigDraft = null;
+            P.species._groupsConfigDraft = null;
             GT.toast(t('Modèle appliqué.'));
             if (GT.refreshMeta) await GT.refreshMeta();
             GT.refresh();
@@ -2244,6 +3113,17 @@
           if (BL.openWeightModal) BL.openWeightModal(d);
         }
       });
+
+      const hcInputEl = $('[data-hc-input]', root);
+      if (hcInputEl) {
+        hcInputEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const applyBtn = $('[data-hc-apply]', root);
+            if (applyBtn) applyBtn.click();
+          }
+        });
+      }
 
       const genSel = $('[data-gen-animal-select]', root);
       if (genSel) {

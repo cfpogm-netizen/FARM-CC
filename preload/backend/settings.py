@@ -1,14 +1,169 @@
 """Generic parameterized entity settings builder & template patcher (neutral defaults)."""
 from __future__ import annotations
 
-from typing import Iterable
+from typing import Any, Iterable
 
 from .catalog import (
     default_characteristics,
     normalize_item_prefs,
     normalize_menu_config,
 )
-from .utils import deep_merge
+from .groups import normalize_groups_config
+from .utils import deep_merge, to_float, to_pos_float
+
+
+def normalize_list_config(
+    raw_cfg: Any,
+    default_cfg: dict | None = None,
+    *,
+    allowed_modes: Iterable[str] = ("number", "table", "groups"),
+    mode_aliases: dict[str, str] | None = None,
+    default_mode: str = "table",
+    org_key: str = "organization_enabled",
+    org_aliases: Iterable[str] = ("organization_enabled",),
+    default_org: bool = False,
+) -> dict:
+    """Normalize generic entity list display settings (number, table, or groups + optional grouping flag)."""
+    modes = {str(m).strip().lower() for m in (allowed_modes or ("number", "table", "groups")) if str(m).strip()}
+    if not modes:
+        modes = {"number", "table", "groups"}
+    aliases = dict(
+        {"count": "number", "list": "table", "group": "groups", "grouped": "groups", "flock": "groups"}
+        if mode_aliases is None else mode_aliases
+    )
+
+    def _clean_mode(val: Any, fallback: str) -> str:
+        m = str(val or fallback).strip().lower()
+        m = str(aliases.get(m, m)).strip().lower()
+        return m if m in modes else fallback
+
+    dflt = default_cfg if isinstance(default_cfg, dict) else {}
+    fb_mode = default_mode if default_mode in modes else sorted(modes)[0]
+    base_mode = _clean_mode(dflt.get("display_mode"), fb_mode)
+
+    raw = raw_cfg if isinstance(raw_cfg, dict) else {}
+    mode_val = raw.get("display_mode") if "display_mode" in raw else base_mode
+    mode_clean = _clean_mode(mode_val, base_mode)
+
+    key_name = str(org_key or "organization_enabled").strip() or "organization_enabled"
+    alias_keys = [key_name] + [str(k).strip() for k in (org_aliases or ()) if str(k).strip() and str(k).strip() != key_name]
+
+    def _pick_bool(src: dict, fb: bool) -> bool:
+        for k in alias_keys:
+            if k in src:
+                return bool(src.get(k))
+        return fb
+
+    base_org = _pick_bool(dflt, bool(default_org))
+    org_val = _pick_bool(raw, base_org)
+    return {
+        "display_mode": mode_clean,
+        key_name: org_val,
+    }
+
+
+def plan_headcount_update(
+    rows: Iterable[dict],
+    target_count: Any = None,
+    delta: Any = None,
+    *,
+    aggregate_tag: str = "TOTAL",
+    aggregate_name: str = "Global total",
+    aggregate_sex: str = "",
+    active_status: str = "active",
+) -> dict:
+    """Compute non-destructive row updates/inserts to achieve a target or delta active count."""
+    row_list = [dict(r) for r in (rows or ()) if isinstance(r, dict)]
+    act_status = str(active_status or "active").strip() or "active"
+    agg_tag = str(aggregate_tag or "TOTAL").strip() or "TOTAL"
+    agg_tag_upper = agg_tag.upper()
+
+    active_rows = [r for r in row_list if str(r.get("status") or "").strip() == act_status]
+    current_total = sum(int(r.get("count") or 0) for r in active_rows)
+
+    if target_count is not None:
+        new_total = int(round(to_pos_float(target_count, "count", 0.0)))
+    elif delta is not None:
+        new_total = max(0, current_total + int(round(to_float(delta, 0.0))))
+    else:
+        raise ValueError("Target count or delta is required.")
+
+    diff = new_total - current_total
+    updates: list[dict] = []
+    insert: dict | None = None
+
+    if diff != 0:
+        if len(active_rows) == 0:
+            agg_inactive = next(
+                (r for r in row_list if str(r.get("tag_or_batch") or "").strip().upper() == agg_tag_upper),
+                None,
+            )
+            if agg_inactive is not None:
+                updates.append({"id": int(agg_inactive["id"]), "status": act_status, "count": new_total})
+            elif new_total > 0:
+                insert = {
+                    "tag_or_batch": agg_tag,
+                    "name": str(aggregate_name or agg_tag),
+                    "sex": str(aggregate_sex or ""),
+                    "count": new_total,
+                    "status": act_status,
+                }
+        elif len(active_rows) == 1:
+            updates.append({"id": int(active_rows[0]["id"]), "count": new_total})
+        else:
+            agg_active = next(
+                (r for r in active_rows if str(r.get("tag_or_batch") or "").strip().upper() == agg_tag_upper),
+                None,
+            )
+            if diff > 0:
+                if agg_active is not None:
+                    updates.append({
+                        "id": int(agg_active["id"]),
+                        "count": int(agg_active.get("count") or 0) + diff,
+                    })
+                else:
+                    agg_inactive = next(
+                        (r for r in row_list if str(r.get("tag_or_batch") or "").strip().upper() == agg_tag_upper),
+                        None,
+                    )
+                    if agg_inactive is not None:
+                        updates.append({
+                            "id": int(agg_inactive["id"]),
+                            "status": act_status,
+                            "count": diff,
+                        })
+                    else:
+                        insert = {
+                            "tag_or_batch": agg_tag,
+                            "name": str(aggregate_name or agg_tag),
+                            "sex": str(aggregate_sex or ""),
+                            "count": diff,
+                            "status": act_status,
+                        }
+            else:
+                rem = -diff
+                ordered = []
+                if agg_active is not None:
+                    ordered.append(agg_active)
+                for r in sorted(active_rows, key=lambda x: int(x["id"]), reverse=True):
+                    if agg_active is None or int(r["id"]) != int(agg_active["id"]):
+                        ordered.append(r)
+                for r in ordered:
+                    if rem <= 0:
+                        break
+                    cur_c = int(r.get("count") or 0)
+                    take = min(cur_c, rem)
+                    if take > 0:
+                        updates.append({"id": int(r["id"]), "count": cur_c - take})
+                        rem -= take
+
+    return {
+        "previous_count": current_total,
+        "new_total": new_total,
+        "diff": diff,
+        "updates": updates,
+        "insert": insert,
+    }
 
 
 def build_neutral_settings(
@@ -25,6 +180,8 @@ def build_neutral_settings(
     module_defaults: dict | None = None,
     characteristics: dict | None = None,
     cycle_program: dict | None = None,
+    list_config: dict | None = None,
+    groups_config: dict | None = None,
 ) -> dict:
     """Assemble a standardized entity settings document from neutral or supplied defaults."""
     code = str(entity_code or "").strip()
@@ -41,10 +198,15 @@ def build_neutral_settings(
     base_menu_items.sort(key=lambda x: (x.get("order", 50), str(x.get("key") or "")))
 
     type_prefs = normalize_item_prefs({}, production_catalog)
+    default_lc = {"display_mode": "table", "organization_enabled": False}
+    if isinstance(list_config, dict):
+        default_lc.update(list_config)
     return {
         "animal_type_code": code,
         "characteristics": dict(characteristics or default_characteristics()),
         "modules": dict(module_defaults or {}),
+        "list_config": default_lc,
+        "groups_config": normalize_groups_config(groups_config),
         "general_breeding": {
             "gestation_or_incubation_days": bio.get("gestation_days", 0),
             "breeding_min_age_days": bio.get("breeding_min_age_days", 0),
@@ -111,6 +273,7 @@ def apply_template_patch(
         base["production"] = base_prod
         base["modules"] = dict(module_defaults or {})
         base["characteristics"] = default_characteristics()
+        base["groups_config"] = normalize_groups_config(None)
         if default_menu is not None:
             base["menu_config"] = dict(default_menu)
         merged = deep_merge(base, p)
@@ -125,6 +288,10 @@ def apply_template_patch(
             merged["menu_config"]["custom_sections"] = list(p["menu_config"]["custom_sections"])
         if "health_rules" in p and "stages" in p["health_rules"]:
             merged["health_rules"]["stages"] = list(p["health_rules"]["stages"])
+        if "groups_config" in p and isinstance(p["groups_config"], dict):
+            merged["groups_config"] = normalize_groups_config(p["groups_config"], base["groups_config"])
+        else:
+            merged["groups_config"] = normalize_groups_config(merged.get("groups_config"))
         return merged
 
     cur = dict(current_settings or {})
@@ -186,8 +353,41 @@ def apply_template_patch(
             stage_names.add(st.get("stage"))
     cur_hr["stages"] = cur_stages
 
+    cur_gc = normalize_groups_config(cur.get("groups_config"))
+    p_gc = p.get("groups_config") if isinstance(p.get("groups_config"), dict) else {}
+    if p_gc:
+        merged_dims = list(cur_gc.get("enabled_dimensions") or [])
+        for d in p_gc.get("enabled_dimensions") or []:
+            if d not in merged_dims:
+                merged_dims.append(d)
+        merged_cdims = list(cur_gc.get("custom_dimensions") or [])
+        cdim_keys = {c.get("key") for c in merged_cdims if isinstance(c, dict)}
+        for c in p_gc.get("custom_dimensions") or []:
+            if isinstance(c, dict) and c.get("key") not in cdim_keys:
+                merged_cdims.append(c)
+                cdim_keys.add(c.get("key"))
+        merged_dim_opts = dict(cur_gc.get("dimension_options") or {})
+        for dk, dv in (p_gc.get("dimension_options") or {}).items():
+            if isinstance(dv, list) and dv:
+                merged_dim_opts[dk] = dv
+        next_mode = cur_gc["grouping_mode"]
+        if next_mode == "none" and p_gc.get("grouping_mode"):
+            next_mode = p_gc["grouping_mode"]
+        cur_gc = normalize_groups_config(
+            {
+                "grouping_mode": next_mode,
+                "enabled_dimensions": merged_dims,
+                "custom_dimensions": merged_cdims,
+                "dimension_options": merged_dim_opts,
+                "scale_preset": cur_gc.get("scale_preset") or p_gc.get("scale_preset") or "",
+            },
+            cur_gc,
+        )
+
     return {
         "modules": cur_mods,
+        "list_config": deep_merge(cur.get("list_config") or {}, p.get("list_config") or {}),
+        "groups_config": cur_gc,
         "production": cur_prod,
         "characteristics": cur_chars,
         "general_breeding": deep_merge(cur.get("general_breeding") or {}, p.get("general_breeding") or {}),

@@ -48,11 +48,13 @@ def apply_expansion_migration(db) -> None:
     con = db.con
     con.executescript(EXPANSION_SCHEMA)
 
-    # Colonnaires additifs programme ovin (lots, croissance, lait, filiation) sur species_animals
+    # Colonnaires additifs programme ovin (lots, croissance, lait, filiation) & aviculture sur species_animals
     for col, typ in (("lot", "TEXT"), ("bw_kg", "REAL"), ("w30_kg", "REAL"), ("w90_kg", "REAL"),
                      ("milk_yield", "REAL"), ("sire_ref", "TEXT"), ("dam_ref", "TEXT"), ("color", "TEXT"),
                      # Modules optionnels : groupes et généalogie.
-                     ("group_name", "TEXT"), ("dam_id", "INTEGER"), ("sire_id", "INTEGER")):
+                     ("group_name", "TEXT"), ("dam_id", "INTEGER"), ("sire_id", "INTEGER"),
+                     # Organisation avicole optionnelle (objectif de production, stade d'âge).
+                     ("production_purpose", "TEXT"), ("age_stage", "TEXT")):
         db._ensure_column("species_animals", col, typ)
     # Index sur group_name : créé ici (et non dans EXPANSION_SCHEMA) car la
     # colonne vient d'être ajoutée de façon additive aux bases existantes.

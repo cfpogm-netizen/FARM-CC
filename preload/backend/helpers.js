@@ -146,6 +146,251 @@
     };
   }
 
+  /* Neutral list display config normalizer (number vs table vs groups + optional organization flag) */
+  function normalizeListConfig(rawCfg, fallbackCfg, opts) {
+    const raw = (rawCfg && typeof rawCfg === 'object') ? rawCfg : {};
+    const fb = (fallbackCfg && typeof fallbackCfg === 'object') ? fallbackCfg : {};
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const orgKey = String(o.orgKey || 'organization_enabled').trim() || 'organization_enabled';
+    const cleanMode = function (m, defaultVal) {
+      const s = String(m == null ? '' : m).trim().toLowerCase();
+      if (s === 'number' || s === 'count') return 'number';
+      if (s === 'table' || s === 'list') return 'table';
+      if (s === 'groups' || s === 'group' || s === 'grouped' || s === 'flock') return 'groups';
+      return defaultVal;
+    };
+    const fbMode = cleanMode(fb.display_mode || o.defaultMode || 'table', 'table');
+    const displayMode = cleanMode(raw.display_mode != null ? raw.display_mode : fbMode, fbMode);
+    const hasOrgRaw = Object.prototype.hasOwnProperty.call(raw, orgKey);
+    const orgVal = hasOrgRaw
+      ? !!raw[orgKey]
+      : (Object.prototype.hasOwnProperty.call(raw, 'organization_enabled')
+        ? !!raw.organization_enabled
+        : !!(fb[orgKey] != null ? fb[orgKey] : fb.organization_enabled));
+    const out = { display_mode: displayMode };
+    out[orgKey] = orgVal;
+    return out;
+  }
+
+  /* Neutral customizable groups configuration normalizer */
+  function normalizeGroupsConfig(rawCfg, fallbackCfg) {
+    const raw = (rawCfg && typeof rawCfg === 'object') ? rawCfg : {};
+    const fb = (fallbackCfg && typeof fallbackCfg === 'object') ? fallbackCfg : {};
+    const cleanMode = function (m, defaultVal) {
+      const s = String(m == null ? '' : m).trim().toLowerCase();
+      if (s === 'none' || s === 'off' || s === 'flat') return 'none';
+      if (s === 'unconditional' || s === 'simple' || s === 'manual') return 'unconditional';
+      if (s === 'conditional' || s === 'auto' || s === 'rules' || s === 'criteria') return 'conditional';
+      return defaultVal;
+    };
+    const fbMode = cleanMode(fb.grouping_mode, 'none');
+    const groupingMode = cleanMode(raw.grouping_mode != null ? raw.grouping_mode : fbMode, fbMode);
+    const rawDims = Array.isArray(raw.enabled_dimensions)
+      ? raw.enabled_dimensions
+      : (Array.isArray(fb.enabled_dimensions) ? fb.enabled_dimensions : []);
+    const enabledDimensions = [];
+    rawDims.forEach(function (d) {
+      const s = String(d || '').trim();
+      if (s && enabledDimensions.indexOf(s) === -1) enabledDimensions.push(s);
+    });
+    const customDimensions = Array.isArray(raw.custom_dimensions)
+      ? raw.custom_dimensions.map(function (c) { return Object.assign({}, c || {}); })
+      : (Array.isArray(fb.custom_dimensions) ? fb.custom_dimensions.map(function (c) { return Object.assign({}, c || {}); }) : []);
+    const dimensionOptions = Object.assign(
+      {},
+      (fb.dimension_options && typeof fb.dimension_options === 'object') ? fb.dimension_options : {},
+      (raw.dimension_options && typeof raw.dimension_options === 'object') ? raw.dimension_options : {}
+    );
+    const scalePreset = String(raw.scale_preset != null ? raw.scale_preset : (fb.scale_preset || '')).trim();
+    return {
+      grouping_mode: groupingMode,
+      enabled_dimensions: enabledDimensions,
+      custom_dimensions: customDimensions,
+      dimension_options: dimensionOptions,
+      scale_preset: scalePreset,
+    };
+  }
+
+  /* Neutral entity list filtering by status, exact match fields, custom criteria, and search query */
+  function filterListRows(rows, filter, opts) {
+    const list = Array.isArray(rows) ? rows : [];
+    const f = (filter && typeof filter === 'object') ? filter : {};
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const defaultStatus = String(o.defaultStatus || 'active');
+    const matchFields = Array.isArray(o.matchFields)
+      ? o.matchFields
+      : [
+          ['sex', 'sex'],
+          ['pen', 'pen_id'],
+          ['group', 'group_name'],
+          ['purpose', 'production_purpose'],
+          ['stage', 'age_stage'],
+          ['batch_cycle', 'batch_cycle'],
+        ];
+    const searchKeys = Array.isArray(o.searchKeys)
+      ? o.searchKeys
+      : ['tag_or_batch', 'name', 'breed', 'group_name', 'habitat_label', 'production_purpose', 'age_stage', 'batch_cycle', 'notes'];
+    const q = String(f.q || '').trim().toLowerCase();
+    const customFilter = (f.custom && typeof f.custom === 'object') ? f.custom : null;
+
+    return list.filter(function (row) {
+      const item = row || {};
+      if (f.status && f.status !== 'all') {
+        if (String(item.status || defaultStatus) !== String(f.status)) return false;
+      }
+      for (let i = 0; i < matchFields.length; i += 1) {
+        const pair = matchFields[i];
+        const fKey = pair[0];
+        const rKey = pair[1] || pair[0];
+        const fVal = f[fKey];
+        if (fVal != null && fVal !== '') {
+          const rVal = (rKey === 'batch_cycle')
+            ? String(item.batch_cycle || item.lot || '')
+            : (item[rKey] == null ? '' : String(item[rKey]));
+          if (rVal !== String(fVal)) return false;
+        }
+      }
+      if (customFilter) {
+        const attrs = (item.custom_attrs && typeof item.custom_attrs === 'object') ? item.custom_attrs : {};
+        const cKeys = Object.keys(customFilter);
+        for (let j = 0; j < cKeys.length; j += 1) {
+          const ck = cKeys[j];
+          const cv = customFilter[ck];
+          if (cv != null && cv !== '') {
+            const actual = attrs[ck] != null ? String(attrs[ck]) : (item[ck] != null ? String(item[ck]) : '');
+            if (actual !== String(cv)) return false;
+          }
+        }
+      }
+      if (q) {
+        const hay = searchKeys.map(function (k) { return item[k] || ''; }).join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  /* Client-side neutral group partition builder matching partition_entities_by_groups */
+  function partitionListByGroups(rows, groupsConfig, opts) {
+    const list = Array.isArray(rows) ? rows : [];
+    const cfg = normalizeGroupsConfig(groupsConfig);
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const active = list.filter(function (r) { return String((r && r.status) || 'active') === 'active'; });
+    const labelsByDim = (o.dimensionLabels && typeof o.dimensionLabels === 'object') ? o.dimensionLabels : {};
+    const habMap = (o.habitatLabels && typeof o.habitatLabels === 'object') ? o.habitatLabels : {};
+    const savedGroups = Array.isArray(o.groups) ? o.groups : [];
+    const buckets = [];
+
+    if (cfg.grouping_mode === 'unconditional') {
+      const seen = {};
+      savedGroups.filter(function (g) { return g && g.is_manual; }).forEach(function (g) {
+        seen[g.name] = true;
+        buckets.push({
+          id: 'manual:' + (g.id || g.name),
+          name: g.name,
+          kind: 'unconditional',
+          dimension: 'group',
+          value: g.name,
+          headcount: Number(g.headcount || 0),
+          batch_count: Number(g.members_count || 0),
+          members: Array.isArray(g.members) ? g.members : [],
+        });
+      });
+      const byName = {};
+      active.forEach(function (r) {
+        const gn = String((r && r.group_name) || '').trim();
+        if (gn && !seen[gn]) {
+          (byName[gn] = byName[gn] || []).push(r);
+        }
+      });
+      Object.keys(byName).sort().forEach(function (gn) {
+        const mems = byName[gn];
+        buckets.push({
+          id: 'group:' + gn,
+          name: gn,
+          kind: 'unconditional',
+          dimension: 'group',
+          value: gn,
+          headcount: mems.reduce(function (s, m) { return s + Number(m.count || 0); }, 0),
+          batch_count: mems.length,
+          members: mems,
+        });
+      });
+    } else if (cfg.grouping_mode === 'conditional') {
+      savedGroups.filter(function (g) { return g && !g.is_manual; }).forEach(function (g) {
+        buckets.push({
+          id: 'rule:' + (g.id || g.name),
+          name: g.name,
+          kind: 'conditional',
+          dimension: 'group',
+          value: g.name,
+          headcount: Number(g.headcount || 0),
+          batch_count: Number(g.members_count || 0),
+          criteria: g.criteria || {},
+          members: Array.isArray(g.members) ? g.members : [],
+        });
+      });
+      const pushDimBuckets = function (dimKey, getter, labelFn) {
+        if (cfg.enabled_dimensions.indexOf(dimKey) === -1) return;
+        const map = {};
+        active.forEach(function (r) {
+          const val = String(getter(r) || '').trim();
+          if (val) (map[val] = map[val] || []).push(r);
+        });
+        Object.keys(map).forEach(function (val) {
+          const mems = map[val];
+          buckets.push({
+            id: dimKey + ':' + val,
+            name: labelFn(val),
+            kind: 'dimension',
+            dimension: dimKey,
+            value: val,
+            headcount: mems.reduce(function (s, m) { return s + Number(m.count || 0); }, 0),
+            batch_count: mems.length,
+            members: mems,
+          });
+        });
+      };
+      pushDimBuckets('purpose', function (r) { return r.production_purpose; }, function (v) { return (labelsByDim.purpose && labelsByDim.purpose[v]) || v; });
+      pushDimBuckets('age_stage', function (r) { return r.age_stage; }, function (v) { return (labelsByDim.age_stage && labelsByDim.age_stage[v]) || v; });
+      pushDimBuckets('sex', function (r) { return r.sex; }, function (v) { return (labelsByDim.sex && labelsByDim.sex[v]) || v; });
+      pushDimBuckets('housing', function (r) { return r.pen_id == null ? '' : String(r.pen_id); }, function (v) { return habMap[v] || ('#' + v); });
+      pushDimBuckets('batch_cycle', function (r) { return r.batch_cycle || r.lot || ''; }, function (v) { return v; });
+      if (cfg.enabled_dimensions.indexOf('custom') !== -1) {
+        cfg.custom_dimensions.forEach(function (cd) {
+          const ck = cd && cd.key;
+          if (!ck) return;
+          const map = {};
+          active.forEach(function (r) {
+            const attrs = (r && r.custom_attrs && typeof r.custom_attrs === 'object') ? r.custom_attrs : {};
+            const val = String(attrs[ck] != null ? attrs[ck] : (r[ck] || '')).trim();
+            if (val) (map[val] = map[val] || []).push(r);
+          });
+          Object.keys(map).forEach(function (val) {
+            const mems = map[val];
+            buckets.push({
+              id: 'custom:' + ck + ':' + val,
+              name: (cd.label_fr || ck) + ': ' + val,
+              kind: 'custom_dimension',
+              dimension: 'custom:' + ck,
+              custom_key: ck,
+              value: val,
+              headcount: mems.reduce(function (s, m) { return s + Number(m.count || 0); }, 0),
+              batch_count: mems.length,
+              members: mems,
+            });
+          });
+        });
+      }
+    }
+
+    return {
+      grouping_mode: cfg.grouping_mode,
+      buckets,
+      total_active_headcount: active.reduce(function (s, r) { return s + Number(r.count || 0); }, 0),
+    };
+  }
+
   globalThis.PreloadBackend = {
     safeNum,
     safePos,
@@ -153,5 +398,9 @@
     computeProductionCalculation,
     computeHarvestYield,
     computeMarginMetrics,
+    normalizeListConfig,
+    normalizeGroupsConfig,
+    filterListRows,
+    partitionListByGroups,
   };
 })();

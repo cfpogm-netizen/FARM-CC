@@ -102,6 +102,30 @@ FRONTEND_UI_CATALOG: dict[str, dict[str, Any]] = {
         "options": ["shape", "containerType", "label", "length_m", "width_m", "depth_m", "dimParts"],
         "description": "Neutral geometry SVG badge (rectangle, square, l_shape, circle_oval).",
     },
+    "modeSelector": {
+        "js": "GT.preload.modeSelector",
+        "css_class": ".sp-mode-grid",
+        "options": ["name", "options", "selectedValue", "radioAttr", "toggle", "gridCls", "cardCls", "cls"],
+        "description": "Neutral radio card selector shell with optional switch.",
+    },
+    "headcountCard": {
+        "js": "GT.preload.headcountCard",
+        "css_class": ".sp-headcount-card",
+        "options": ["label", "formattedCount", "count", "unit", "note", "deltas", "deltaAttr", "inputAttr", "inputValue", "inputLabel", "applyAttr", "applyLabel", "settingsRoute", "settingsLabel", "displayAttr", "cls"],
+        "description": "Neutral count display and quick adjustment card.",
+    },
+    "groupPartitionView": {
+        "js": "GT.preload.groupPartitionView",
+        "css_class": ".sp-group-view",
+        "options": ["buckets", "groupingMode", "modeLabel", "activeBucketId", "unit", "batchLabel", "summaryText", "emptyTitle", "emptyText", "filterAttr", "clearFilterAttr", "clearLabel", "createAttr", "createLabel", "settingsRoute", "settingsLabel", "criteriaFormatter", "cls"],
+        "description": "Neutral unconditional & conditional group cards view.",
+    },
+    "criteriaConfigurator": {
+        "js": "GT.preload.criteriaConfigurator",
+        "css_class": ".sp-criteria-box",
+        "options": ["groupingMode", "modeName", "modeOptions", "modeAttr", "scalePresets", "scalePresetLabel", "scalePresetAttr", "dimensions", "dimensionAttr", "dimensionsTitle", "optionSections", "customDimensionsTitle", "customDimensions", "customLabels", "alwaysShowCriteria", "showCustomBuilder", "cls"],
+        "description": "Neutral grouping criteria & option configurator.",
+    },
 }
 
 

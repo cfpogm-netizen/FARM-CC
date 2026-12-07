@@ -79,6 +79,14 @@ class ExpansionMixin:
         return True
 
     @expose
+    def set_species_headcount(self, code: str, target_count=None, delta=None) -> dict:
+        return fe.set_species_headcount(self.db, code, target_count=target_count, delta=delta)
+
+    @expose
+    def set_species_animal_status(self, row_id: int, status: str) -> dict:
+        return fe.set_species_animal_status(self.db, int(row_id), status)
+
+    @expose
     def save_habitat(self, data: dict) -> dict:
         return fe.save_habitat(self.db, dict(data or {}))
 

@@ -7,13 +7,20 @@ import re
 from datetime import date
 
 from preload.default_values import (
+    AGGREGATE_HEADCOUNT_ROW,
     BASE_MENU_ITEMS,
     BASE_MENU_KEYS,
     DEFAULT_BIOLOGY_BY_SPECIES,
     DEFAULT_PRODUCTION_BY_SPECIES,
+    LIST_DISPLAY_MODES,
+    LIST_DISPLAY_MODE_ALIASES,
+    LIST_ORG_FLAG_KEY,
+    POULTRY_PURPOSE_CHOICES,
+    POULTRY_STAGE_CHOICES,
     PRODUCTION_DISPOSITIONS,
     default_sheep_program as _preload_default_sheep_program,
     get_animal_default_profile,
+    get_animal_list_profile,
 )
 from preload.backend import (
     apply_template_patch,
@@ -31,12 +38,14 @@ from preload.backend import (
     normalize_custom_types,
     normalize_group_criteria,
     normalize_item_prefs,
+    normalize_list_config,
     normalize_menu_config,
     normalize_traits,
     opt_num,
     opt_str,
     parse_age_range_days,
     parse_iso_date,
+    plan_headcount_update,
     slug_hash,
     summarize_characteristics,
     summarize_growth,
@@ -549,6 +558,20 @@ def _default_characteristics(code: str) -> dict:
     return default_characteristics()
 
 
+def _normalize_list_config(raw_cfg, default_cfg: dict | None = None) -> dict:
+    """Delegate list display config normalization to preload.backend.normalize_list_config."""
+    return normalize_list_config(
+        raw_cfg,
+        default_cfg,
+        allowed_modes=LIST_DISPLAY_MODES,
+        mode_aliases=LIST_DISPLAY_MODE_ALIASES,
+        default_mode="table",
+        org_key=LIST_ORG_FLAG_KEY,
+        org_aliases=("organization_enabled",),
+        default_org=False,
+    )
+
+
 def default_species_settings(code: str, animal_type: dict | None = None) -> dict:
     c = str(code or "cows").strip()
     profile = get_animal_default_profile(c, animal_type)
@@ -565,6 +588,7 @@ def default_species_settings(code: str, animal_type: dict | None = None) -> dict
         module_defaults=_default_modules(c),
         characteristics=_default_characteristics(c),
         cycle_program=profile.get("cycle_program"),
+        list_config=profile.get("list_config"),
     )
 
 
@@ -667,6 +691,11 @@ def get_species_settings(db, code: str) -> dict:
         key: bool(raw_mods.get(key, default_mods.get(key, False)))
         for key in ANIMAL_MODULE_KEYS
     }
+
+    merged["list_config"] = _normalize_list_config(
+        merged.get("list_config"), defaults.get("list_config")
+    )
+    merged["list_meta"] = get_animal_list_profile(code, sp, merged["list_config"])
 
     merged["menu_config"] = _normalize_menu_config(
         _default_menu_config(code, sp), merged.get("menu_config")
@@ -1187,9 +1216,16 @@ def save_species_settings(db, code: str, data: dict) -> dict:
         else current.get("menu_config"),
     )
 
+    # Validate & normalize optional list display config (number vs table + optional poultry divisions).
+    raw_lc = dict(current.get("list_config") or {})
+    if isinstance(data.get("list_config"), dict):
+        raw_lc.update(data["list_config"])
+    lc = _normalize_list_config(raw_lc, current.get("list_config"))
+
     doc = {
         "characteristics": chars,
         "modules": mods,
+        "list_config": lc,
         "general_breeding": gb,
         "alert_thresholds": at,
         "production": pr,
@@ -1232,7 +1268,16 @@ def save_species_animal(db, data: dict) -> dict:
     avg_w = _pos(data.get("avg_weight_kg"), "Poids moyen", 0.0) if data.get("avg_weight_kg") not in (None, "") else None
     pen_id = int(data["pen_id"]) if data.get("pen_id") not in (None, "", 0, "0") else None
     status = str(data.get("status") or "active").strip()
-    # Attributs optionnels (programme ovin : lot, poids croissance, lait, filiation, couleur)
+    purpose = _opt_str(data.get("production_purpose"))
+    if purpose is not None:
+        p_clean = purpose.strip().lower()
+        purpose = p_clean if p_clean in POULTRY_PURPOSE_CHOICES else purpose
+    stage = _opt_str(data.get("age_stage"))
+    if stage is not None:
+        s_clean = stage.strip().lower()
+        stage = s_clean if s_clean in POULTRY_STAGE_CHOICES else stage
+
+    # Attributs optionnels (programme ovin / avicole : lot, poids croissance, lait, filiation, couleur, type/stade)
     ext = {
         "lot": _opt_str(data.get("lot")),
         "bw_kg": _opt_num(data.get("bw_kg"), "Poids naissance"),
@@ -1245,6 +1290,8 @@ def save_species_animal(db, data: dict) -> dict:
         "group_name": _opt_str(data.get("group_name")),
         "dam_id": int(data["dam_id"]) if data.get("dam_id") not in (None, "", 0, "0") else None,
         "sire_id": int(data["sire_id"]) if data.get("sire_id") not in (None, "", 0, "0") else None,
+        "production_purpose": purpose,
+        "age_stage": stage,
     }
     row_id = data.get("id")
     if row_id not in (None, "", 0, "0"):
@@ -1252,14 +1299,15 @@ def save_species_animal(db, data: dict) -> dict:
             """UPDATE species_animals SET tag_or_batch=?, name=?, breed=?, pen_id=?, sex=?,
                birth_or_stock_date=?, count=?, avg_weight_kg=?, status=?, notes=?,
                lot=?, bw_kg=?, w30_kg=?, w90_kg=?, milk_yield=?, sire_ref=?, dam_ref=?, color=?,
-               group_name=?, dam_id=?, sire_id=?
+               group_name=?, dam_id=?, sire_id=?, production_purpose=?, age_stage=?
                WHERE id=?""",
             (
                 tag, data.get("name") or "", data.get("breed") or "", pen_id, data.get("sex") or "",
                 data.get("birth_or_stock_date") or None, count, avg_w, status, data.get("notes") or "",
                 ext["lot"], ext["bw_kg"], ext["w30_kg"], ext["w90_kg"], ext["milk_yield"],
                 ext["sire_ref"], ext["dam_ref"], ext["color"],
-                ext["group_name"], ext["dam_id"], ext["sire_id"], int(row_id),
+                ext["group_name"], ext["dam_id"], ext["sire_id"],
+                ext["production_purpose"], ext["age_stage"], int(row_id),
             ),
         )
         new_id = int(row_id)
@@ -1269,19 +1317,97 @@ def save_species_animal(db, data: dict) -> dict:
                 animal_type_code, tag_or_batch, name, breed, pen_id, sex,
                 birth_or_stock_date, count, avg_weight_kg, status, notes,
                 lot, bw_kg, w30_kg, w90_kg, milk_yield, sire_ref, dam_ref, color,
-                group_name, dam_id, sire_id
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                group_name, dam_id, sire_id, production_purpose, age_stage
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 code, tag, data.get("name") or "", data.get("breed") or "", pen_id, data.get("sex") or "",
                 data.get("birth_or_stock_date") or None, count, avg_w, status, data.get("notes") or "",
                 ext["lot"], ext["bw_kg"], ext["w30_kg"], ext["w90_kg"], ext["milk_yield"],
                 ext["sire_ref"], ext["dam_ref"], ext["color"],
                 ext["group_name"], ext["dam_id"], ext["sire_id"],
+                ext["production_purpose"], ext["age_stage"],
             ),
         )
         new_id = int(cur.lastrowid)
     db.con.commit()
     return dict(db.con.execute("SELECT * FROM species_animals WHERE id=?", (new_id,)).fetchone())
+
+
+def set_species_headcount(
+    db,
+    code: str,
+    target_count: int | float | None = None,
+    delta: int | float | None = None,
+) -> dict:
+    """Update active headcount for a species without deleting existing batches/rows."""
+    code = str(code or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    if code == "cows":
+        raise ValueError("Pour les vaches, utilisez l'écran Troupeau.")
+
+    rows = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT * FROM species_animals WHERE animal_type_code=? ORDER BY id ASC",
+            (code,),
+        ).fetchall()
+    ]
+    plan = plan_headcount_update(
+        rows,
+        target_count=target_count,
+        delta=delta,
+        aggregate_tag=AGGREGATE_HEADCOUNT_ROW["tag_or_batch"],
+        aggregate_name=AGGREGATE_HEADCOUNT_ROW["name"],
+        aggregate_sex=AGGREGATE_HEADCOUNT_ROW["sex"],
+        active_status=AGGREGATE_HEADCOUNT_ROW["status"],
+    )
+    for upd in plan["updates"]:
+        if "status" in upd:
+            db.con.execute(
+                "UPDATE species_animals SET status=?, count=? WHERE id=?",
+                (upd["status"], int(upd["count"]), int(upd["id"])),
+            )
+        else:
+            db.con.execute(
+                "UPDATE species_animals SET count=? WHERE id=?",
+                (int(upd["count"]), int(upd["id"])),
+            )
+    if plan["insert"] is not None:
+        ins = plan["insert"]
+        db.con.execute(
+            """INSERT INTO species_animals(
+                animal_type_code, tag_or_batch, name, sex, count, status
+            ) VALUES(?,?,?,?,?,?)""",
+            (code, ins["tag_or_batch"], ins["name"], ins["sex"], int(ins["count"]), ins["status"]),
+        )
+    if plan["updates"] or plan["insert"] is not None:
+        db.con.commit()
+
+    active_after = db.con.execute(
+        "SELECT COUNT(*) AS cnt, COALESCE(SUM(count), 0) AS total FROM species_animals WHERE animal_type_code=? AND status='active'",
+        (code,),
+    ).fetchone()
+    return {
+        "animal_type_code": code,
+        "previous_count": plan["previous_count"],
+        "total_count": int(active_after["total"] or 0),
+        "batches_count": int(active_after["cnt"] or 0),
+    }
+
+
+def set_species_animal_status(db, row_id: int, status: str) -> dict:
+    """Update the status (e.g., active / closed / sold) of a species batch or animal."""
+    rid = int(row_id)
+    row = db.con.execute("SELECT * FROM species_animals WHERE id=?", (rid,)).fetchone()
+    if not row:
+        raise ValueError("Sujet ou lot introuvable.")
+    st = str(status or "active").strip().lower()
+    if st not in ("active", "closed", "sold", "sick", "dead"):
+        raise ValueError(f"Statut invalide : {st}")
+    db.con.execute("UPDATE species_animals SET status=? WHERE id=?", (st, rid))
+    db.con.commit()
+    return dict(db.con.execute("SELECT * FROM species_animals WHERE id=?", (rid,)).fetchone())
 
 
 def save_species_nutrition(db, data: dict) -> dict:
@@ -1642,6 +1768,7 @@ def apply_species_template(
         patch = {
             "characteristics": src_settings.get("characteristics") or {},
             "modules": src_settings.get("modules") or {},
+            "list_config": src_settings.get("list_config") or {},
             "general_breeding": src_settings.get("general_breeding") or {},
             "alert_thresholds": src_settings.get("alert_thresholds") or {},
             "production": src_settings.get("production") or {},

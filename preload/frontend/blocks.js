@@ -428,6 +428,277 @@
     );
   }
 
+  /* ------------------------------------------------------------ modeSelector */
+  function modeSelector(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const options = Array.isArray(o.options) ? o.options : [];
+    const name = String(o.name || 'display_mode');
+    const selected = o.selectedValue != null ? String(o.selectedValue) : '';
+    const radioAttr = String(o.radioAttr || 'data-mode-opt').replace(/[^a-z0-9_-]/gi, '') || 'data-mode-opt';
+    const gridCls = 'sp-mode-grid' + (o.gridCls ? ' ' + esc(o.gridCls) : '');
+    const cardsHtml = options.map(function (item) {
+      const it = item || {};
+      const valStr = String(it.value != null ? it.value : '');
+      const isSel = it.selected != null ? !!it.selected : (valStr === selected);
+      const cls = 'panel sp-mode-card' + (isSel ? ' is-selected' : '') + (o.cardCls ? ' ' + esc(o.cardCls) : '');
+      const badgeHtml = it.badge ? ' <span class="pill dry">' + unwrap(it.badge) + '</span>' : '';
+      const descHtml = it.description
+        ? '<small class="muted" style="display:block">' + unwrap(it.description) + '</small>'
+        : '';
+      return '<label class="' + cls + '">'
+        + '<input type="radio" name="' + esc(name) + '" value="' + esc(valStr) + '" ' + radioAttr + (isSel ? ' checked' : '') + '>'
+        + '<span><b>' + unwrap(it.label != null ? it.label : valStr) + '</b>' + badgeHtml + descHtml + '</span>'
+        + '</label>';
+    }).join('');
+
+    let toggleHtml = '';
+    if (o.toggle && typeof o.toggle === 'object') {
+      const tg = o.toggle;
+      const tAttr = String(tg.attr || 'data-mode-toggle').replace(/[^a-z0-9_-]/gi, '') || 'data-mode-toggle';
+      const tDesc = tg.description
+        ? '<small class="muted" style="display:block">' + unwrap(tg.description) + '</small>'
+        : '';
+      toggleHtml = '<div class="switch-list" style="margin-top:12px">'
+        + '<label class="switch-line">'
+        + '<input type="checkbox" ' + tAttr + (tg.checked ? ' checked' : '') + '>'
+        + '<span><b>' + unwrap(tg.label || '') + '</b>' + tDesc + '</span>'
+        + '</label></div>';
+    }
+
+    const cls = o.cls ? ' class="' + esc(o.cls) + '"' : '';
+    return wrapRaw('<div' + cls + '><div class="' + gridCls + '">' + cardsHtml + '</div>' + toggleHtml + '</div>');
+  }
+
+  /* ------------------------------------------------------------ headcountCard */
+  function headcountCard(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const labelStr = o.label != null ? unwrap(o.label) : '';
+    const countVal = o.formattedCount != null ? unwrap(o.formattedCount) : esc(o.count != null ? o.count : 0);
+    const unitHtml = o.unit ? ' <small>' + unwrap(o.unit) + '</small>' : '';
+    const noteHtml = o.note ? '<div class="muted" style="margin-top:4px">' + unwrap(o.note) + '</div>' : '';
+    const displayAttr = String(o.displayAttr || 'data-hc-display').replace(/[^a-z0-9_-]/gi, '') || 'data-hc-display';
+    const deltaAttr = String(o.deltaAttr || 'data-hc-delta').replace(/[^a-z0-9_-]/gi, '') || 'data-hc-delta';
+    const inputAttr = String(o.inputAttr || 'data-hc-input').replace(/[^a-z0-9_-]/gi, '') || 'data-hc-input';
+    const applyAttr = String(o.applyAttr || 'data-hc-apply').replace(/[^a-z0-9_-]/gi, '') || 'data-hc-apply';
+    const deltas = Array.isArray(o.deltas) ? o.deltas : [-10, -1, 1, 10];
+    const quickBtns = deltas.map(function (d) {
+      const n = Number(d);
+      const lbl = n > 0 ? ('+' + n) : String(n);
+      return '<button type="button" class="btn" ' + deltaAttr + '="' + esc(n) + '">' + esc(lbl) + '</button>';
+    }).join('');
+    const inVal = o.inputValue != null ? o.inputValue : (o.count != null ? o.count : 0);
+    const ariaLbl = o.inputLabel ? ' aria-label="' + esc(o.inputLabel) + '"' : '';
+    const applyLbl = o.applyLabel != null ? unwrap(o.applyLabel) : 'OK';
+    const settingsBtn = o.settingsRoute
+      ? '<button type="button" class="btn ghost small" data-go="#/' + esc(String(o.settingsRoute).replace(/^#?\//, '')) + '">'
+        + renderIcon('settings') + unwrap(o.settingsLabel || '') + '</button>'
+      : '';
+    const cls = 'sp-headcount-card' + (o.cls ? ' ' + esc(o.cls) : '');
+    return wrapRaw(
+      '<div class="' + cls + '">'
+      + '<div class="sp-hc-main">'
+      + (labelStr ? '<div class="sp-hc-label">' + labelStr + '</div>' : '')
+      + '<div class="sp-hc-value"><span ' + displayAttr + '>' + countVal + '</span>' + unitHtml + '</div>'
+      + noteHtml
+      + '</div>'
+      + '<div class="sp-hc-controls">'
+      + (quickBtns ? '<div class="sp-hc-quick">' + quickBtns + '</div>' : '')
+      + '<div class="sp-hc-set">'
+      + '<input class="field-in in-sm" type="number" min="0" step="1" ' + inputAttr + ' value="' + esc(inVal) + '"' + ariaLbl + '>'
+      + '<button type="button" class="btn primary" ' + applyAttr + '>' + applyLbl + '</button>'
+      + settingsBtn
+      + '</div>'
+      + '</div>'
+      + '</div>'
+    );
+  }
+
+  /* ------------------------------------------------------------ groupPartitionView */
+  function groupPartitionView(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const buckets = Array.isArray(o.buckets) ? o.buckets : [];
+    const mode = String(o.groupingMode || 'none');
+    const activeId = o.activeBucketId != null ? String(o.activeBucketId) : '';
+    const unit = o.unit != null ? String(o.unit) : '';
+    const batchLbl = o.batchLabel != null ? String(o.batchLabel) : 'lots';
+    const filterAttr = String(o.filterAttr || 'data-group-filter').replace(/[^a-z0-9_-]/gi, '') || 'data-group-filter';
+    const clearAttr = String(o.clearFilterAttr || 'data-group-clear').replace(/[^a-z0-9_-]/gi, '') || 'data-group-clear';
+    const createAttr = String(o.createAttr || 'data-group-create').replace(/[^a-z0-9_-]/gi, '') || 'data-group-create';
+    const headModePill = o.modeLabel
+      ? '<span class="pill ok">' + unwrap(o.modeLabel) + '</span>'
+      : '';
+    const clearBtn = activeId
+      ? '<button type="button" class="btn small ghost" ' + clearAttr + '>' + unwrap(o.clearLabel || 'Tout afficher') + '</button>'
+      : '';
+    const createBtn = o.createLabel
+      ? '<button type="button" class="btn small" ' + createAttr + '>' + renderIcon('plus') + unwrap(o.createLabel) + '</button>'
+      : '';
+    const settingsBtn = o.settingsRoute
+      ? '<button type="button" class="btn small ghost" data-go="#/' + esc(String(o.settingsRoute).replace(/^#?\//, '')) + '">'
+        + renderIcon('settings') + unwrap(o.settingsLabel || '') + '</button>'
+      : '';
+
+    const headerHtml = (headModePill || clearBtn || createBtn || settingsBtn || o.summaryText)
+      ? '<div class="sp-group-head">'
+        + '<div class="sp-group-meta">' + headModePill
+        + (o.summaryText ? '<span class="muted">' + unwrap(o.summaryText) + '</span>' : '')
+        + '</div>'
+        + '<div class="sp-group-actions">' + clearBtn + createBtn + settingsBtn + '</div>'
+        + '</div>'
+      : '';
+
+    let bodyHtml = '';
+    if (!buckets.length) {
+      bodyHtml = unwrap(emptyState({
+        title: o.emptyTitle || 'Aucun groupe actif',
+        text: o.emptyText || '',
+      }));
+    } else {
+      const cards = buckets.map(function (b) {
+        const item = b || {};
+        const bid = String(item.id || item.name || '');
+        const isSel = !!(activeId && activeId === bid);
+        const hc = Number(item.headcount || 0);
+        const bc = Number(item.batch_count || 0);
+        const pills = typeof o.criteriaFormatter === 'function'
+          ? (o.criteriaFormatter(item) || [])
+          : (item.dimension ? [String(item.dimension)] : []);
+        const pillsHtml = Array.isArray(pills) && pills.length
+          ? '<div class="sp-group-pills">' + pills.map(function (p) {
+              return '<span class="pill dry">' + unwrap(p) + '</span>';
+            }).join('') + '</div>'
+          : '';
+        const members = Array.isArray(item.members) ? item.members : [];
+        const previewTags = members.slice(0, 4).map(function (m) {
+          return esc((m && (m.tag_or_batch || m.name)) || '');
+        }).filter(Boolean).join(', ');
+        const moreCount = members.length > 4 ? (' +' + (members.length - 4)) : '';
+        return '<button type="button" class="sp-group-card' + (isSel ? ' is-selected' : '') + '" '
+          + filterAttr + '="' + esc(bid) + '" '
+          + 'data-group-dim="' + esc(item.dimension || '') + '" '
+          + 'data-group-val="' + esc(item.value != null ? item.value : (item.name || '')) + '" '
+          + 'data-group-custom-key="' + esc(item.custom_key || '') + '">'
+          + '<div class="sp-group-card-top">'
+          + '<strong class="sp-group-name">' + esc(item.name || bid) + '</strong>'
+          + '<span class="sp-group-count">' + esc(hc) + (unit ? ' <small>' + esc(unit) + '</small>' : '') + '</span>'
+          + '</div>'
+          + '<div class="sp-group-sub muted">' + esc(bc) + ' ' + esc(batchLbl) + '</div>'
+          + pillsHtml
+          + (previewTags ? '<div class="sp-group-members muted">' + previewTags + esc(moreCount) + '</div>' : '')
+          + '</button>';
+      }).join('');
+      bodyHtml = '<div class="sp-group-grid">' + cards + '</div>';
+    }
+
+    const cls = 'sp-group-view is-mode-' + esc(mode) + (o.cls ? ' ' + esc(o.cls) : '');
+    return wrapRaw('<div class="' + cls + '">' + headerHtml + bodyHtml + '</div>');
+  }
+
+  /* ------------------------------------------------------------ criteriaConfigurator */
+  function criteriaConfigurator(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const mode = String(o.groupingMode || 'none');
+    const modeName = String(o.modeName || 'grouping_mode');
+    const modeAttr = String(o.modeAttr || 'data-gc-mode').replace(/[^a-z0-9_-]/gi, '') || 'data-gc-mode';
+    const presetAttr = String(o.scalePresetAttr || 'data-gc-preset').replace(/[^a-z0-9_-]/gi, '') || 'data-gc-preset';
+    const dimAttr = String(o.dimensionAttr || 'data-gc-dim').replace(/[^a-z0-9_-]/gi, '') || 'data-gc-dim';
+
+    const scalePresets = Array.isArray(o.scalePresets) ? o.scalePresets : [];
+    const presetsHtml = scalePresets.length
+      ? '<div class="sp-criteria-presets">'
+        + (o.scalePresetLabel ? '<div class="sp-criteria-subhead">' + unwrap(o.scalePresetLabel) + '</div>' : '')
+        + '<div class="sp-preset-row">'
+        + scalePresets.map(function (sp) {
+            const p = sp || {};
+            const act = p.active ? ' is-selected' : '';
+            return '<button type="button" class="sp-preset-chip' + act + '" ' + presetAttr + '="' + esc(p.key || '') + '">'
+              + '<strong>' + unwrap(p.label || p.key || '') + '</strong>'
+              + (p.description ? '<small class="muted">' + unwrap(p.description) + '</small>' : '')
+              + '</button>';
+          }).join('')
+        + '</div></div>'
+      : '';
+
+    const modeOptions = Array.isArray(o.modeOptions) ? o.modeOptions : [];
+    const modesHtml = modeOptions.length
+      ? unwrap(modeSelector({
+          name: modeName,
+          options: modeOptions,
+          selectedValue: mode,
+          radioAttr: modeAttr,
+          cls: 'sp-criteria-modes',
+        }))
+      : '';
+
+    const showDetails = (o.alwaysShowCriteria || mode === 'conditional');
+    const dimensions = Array.isArray(o.dimensions) ? o.dimensions : [];
+    const dimsHtml = (showDetails && dimensions.length)
+      ? '<div class="sp-criteria-dims">'
+        + (o.dimensionsTitle ? '<div class="sp-criteria-subhead">' + unwrap(o.dimensionsTitle) + '</div>' : '')
+        + '<div class="sp-dim-checks">'
+        + dimensions.map(function (d) {
+            const dim = d || {};
+            return '<label class="switch-line sp-dim-check">'
+              + '<input type="checkbox" ' + dimAttr + '="' + esc(dim.key || '') + '"' + (dim.checked ? ' checked' : '') + '>'
+              + '<span><b>' + unwrap(dim.label || dim.key || '') + '</b></span>'
+              + '</label>';
+          }).join('')
+        + '</div></div>'
+      : '';
+
+    const optSections = Array.isArray(o.optionSections) ? o.optionSections : [];
+    const cl = (o.customLabels && typeof o.customLabels === 'object') ? o.customLabels : {};
+    const optEditorsHtml = (showDetails && optSections.length)
+      ? '<div class="sp-criteria-opts">'
+        + optSections.map(function (sec) {
+            const s = sec || {};
+            const list = Array.isArray(s.options) ? s.options : [];
+            const rowsHtml = list.map(function (opt, idx) {
+              const op = opt || {};
+              return '<div class="sp-opt-row">'
+                + '<input class="field-in in-sm" type="text" data-gc-opt-fr="' + esc(s.dimKey || '') + ':' + idx + '" value="' + esc(op.label_fr || op.key || '') + '" placeholder="' + esc(cl.optFrPlaceholder || 'Nom (FR)') + '">'
+                + '<input class="field-in in-sm" type="text" data-gc-opt-ar="' + esc(s.dimKey || '') + ':' + idx + '" value="' + esc(op.label_ar || '') + '" placeholder="' + esc(cl.optArPlaceholder || 'Nom (AR)') + '">'
+                + '<button type="button" class="btn small ghost" data-gc-del-opt="' + esc(s.dimKey || '') + ':' + idx + '" title="' + esc(cl.removeLabel || 'Supprimer') + '">×</button>'
+                + '</div>';
+            }).join('');
+            return '<div class="sp-opt-card">'
+              + '<div class="sp-opt-card-head">'
+              + '<strong>' + unwrap(s.dimLabel || s.dimKey || '') + '</strong>'
+              + '<button type="button" class="btn small" data-gc-add-opt="' + esc(s.dimKey || '') + '">' + renderIcon('plus') + unwrap(s.addLabel || cl.addOptLabel || '+') + '</button>'
+              + '</div>'
+              + (rowsHtml || '<div class="muted" style="font-size:12px">' + unwrap(cl.emptyOptions || '') + '</div>')
+              + '</div>';
+          }).join('')
+        + '</div>'
+      : '';
+
+    const customDims = Array.isArray(o.customDimensions) ? o.customDimensions : [];
+    const customDimRows = customDims.map(function (cd, idx) {
+      const c = cd || {};
+      const optsText = Array.isArray(c.options)
+        ? c.options.map(function (x) { return (x && (x.label_fr || x.key)) || ''; }).filter(Boolean).join(', ')
+        : '';
+      return '<div class="sp-opt-row sp-cdim-row">'
+        + '<input class="field-in in-sm" type="text" data-gc-cdim-fr="' + idx + '" value="' + esc(c.label_fr || c.key || '') + '" placeholder="' + esc(cl.dimFrPlaceholder || 'Critère (FR)') + '">'
+        + '<input class="field-in in-sm" type="text" data-gc-cdim-ar="' + idx + '" value="' + esc(c.label_ar || '') + '" placeholder="' + esc(cl.dimArPlaceholder || 'Critère (AR)') + '">'
+        + '<input class="field-in in-sm" type="text" data-gc-cdim-opts="' + idx + '" value="' + esc(optsText) + '" placeholder="' + esc(cl.optsPlaceholder || 'A, B, C') + '">'
+        + '<button type="button" class="btn small ghost" data-gc-del-cdim="' + idx + '" title="' + esc(cl.removeLabel || 'Supprimer') + '">×</button>'
+        + '</div>';
+    }).join('');
+    const customHtml = showDetails && o.showCustomBuilder !== false
+      ? '<div class="sp-opt-card sp-custom-dims">'
+        + '<div class="sp-opt-card-head">'
+        + '<strong>' + unwrap(o.customDimensionsTitle || 'Critères personnalisés') + '</strong>'
+        + '<button type="button" class="btn small" data-gc-add-cdim>' + renderIcon('plus') + unwrap(cl.addDimLabel || '+') + '</button>'
+        + '</div>'
+        + (customDimRows || '<div class="muted" style="font-size:12px">' + unwrap(cl.emptyCustom || '') + '</div>')
+        + '</div>'
+      : '';
+
+    const cls = 'sp-criteria-box' + (o.cls ? ' ' + esc(o.cls) : '');
+    return wrapRaw('<div class="' + cls + '">' + presetsHtml + modesHtml + dimsHtml + optEditorsHtml + customHtml + '</div>');
+  }
+
   /* ------------------------------------------------------------ CATALOG */
   const CATALOG = {
     emptyState: { options: ['title', 'text', 'cls'], description: 'Empty neutral state placeholder box' },
@@ -445,6 +716,10 @@
     chartShell: { options: ['kind', 'points', 'items', 'colors', 'height', 'label', 'emptyTitle', 'emptyText'], description: 'Empty SVG chart shell wrapping Charts.line / Charts.bars' },
     widgetCard: { options: ['addon', 'theme', 'icon', 'title', 'subtitle', 'heroValue', 'heroUnit', 'heroNote', 'metrics', 'bodyHtml', 'actionsHtml', 'footLeft', 'pageRoute'], description: 'Empty widget / dashboard card shell (.gt-wcard)' },
     shapeBadge: { options: ['shape', 'containerType', 'label', 'length_m', 'width_m', 'depth_m', 'dimParts'], description: 'Neutral enclosure / container geometry SVG shell (.shape-badge)' },
+    modeSelector: { options: ['name', 'options', 'selectedValue', 'radioAttr', 'toggle', 'gridCls', 'cardCls', 'cls'], description: 'Neutral radio card selector shell with optional switch (.sp-mode-grid)' },
+    headcountCard: { options: ['label', 'formattedCount', 'count', 'unit', 'note', 'deltas', 'deltaAttr', 'inputAttr', 'inputValue', 'inputLabel', 'applyAttr', 'applyLabel', 'settingsRoute', 'settingsLabel', 'displayAttr', 'cls'], description: 'Neutral count display and quick adjustment card (.sp-headcount-card)' },
+    groupPartitionView: { options: ['buckets', 'groupingMode', 'modeLabel', 'activeBucketId', 'unit', 'batchLabel', 'summaryText', 'emptyTitle', 'emptyText', 'filterAttr', 'clearFilterAttr', 'clearLabel', 'createAttr', 'createLabel', 'settingsRoute', 'settingsLabel', 'criteriaFormatter', 'cls'], description: 'Neutral unconditional & conditional group cards view (.sp-group-view)' },
+    criteriaConfigurator: { options: ['groupingMode', 'modeName', 'modeOptions', 'modeAttr', 'scalePresets', 'scalePresetLabel', 'scalePresetAttr', 'dimensions', 'dimensionAttr', 'dimensionsTitle', 'optionSections', 'customDimensionsTitle', 'customDimensions', 'customLabels', 'alwaysShowCriteria', 'showCustomBuilder', 'cls'], description: 'Neutral grouping criteria & option configurator (.sp-criteria-box)' },
   };
 
   root.PreloadUI = {
@@ -468,6 +743,10 @@
     chartShell,
     widgetCard,
     shapeBadge,
+    modeSelector,
+    headcountCard,
+    groupPartitionView,
+    criteriaConfigurator,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

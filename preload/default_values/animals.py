@@ -3,8 +3,302 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from preload.backend import resolve_groups_profile, resolve_list_profile
+
 HABITAT_TYPES = ("pen", "pond", "coop", "loft", "corral")
 HABITAT_SHAPES = ("rectangle", "square", "l_shape", "circle_oval")
+POULTRY_SPECIES_CODES = ("chicken", "turkey", "pigeons")
+POULTRY_HABITAT_TYPES = ("coop", "loft")
+LIST_DISPLAY_MODES = ("number", "table", "groups")
+LIST_DISPLAY_MODE_ALIASES = {
+    "count": "number",
+    "list": "table",
+    "group": "groups",
+    "grouped": "groups",
+    "flock": "groups",
+}
+LIST_ORG_FLAG_KEY = "poultry_organization"
+AGGREGATE_HEADCOUNT_ROW = {
+    "tag_or_batch": "EFFECTIF",
+    "name": "Effectif global",
+    "sex": "Mixte",
+    "status": "active",
+}
+
+POULTRY_PURPOSE_CATALOG = [
+    {"key": "broilers", "label_fr": "Chair (viande)", "label_ar": "تسمين / لحم"},
+    {"key": "layers", "label_fr": "Pondeuses (œufs)", "label_ar": "دجاج بياض (بيض)"},
+    {"key": "breeders", "label_fr": "Reproducteurs", "label_ar": "أمهات التكاثر"},
+    {"key": "dual_purpose", "label_fr": "Double fin (œufs & viande)", "label_ar": "ثنائي الغرض (بيض ولحم)"},
+]
+POULTRY_STAGE_CATALOG = [
+    {"key": "chicks", "label_fr": "Poussins / Démarrage", "label_ar": "كتاكيت / انطلاق"},
+    {"key": "pullets", "label_fr": "Poulettes / Pré-ponte", "label_ar": "فراخ / قبل الإنتاج"},
+    {"key": "grow_out", "label_fr": "Croissance / Engraissement", "label_ar": "نمو / تسمين"},
+    {"key": "production", "label_fr": "Production / Finition", "label_ar": "إنتاج / إنهاء"},
+]
+DEFAULT_SEX_CATALOG = [
+    {"key": "Femelle", "label_fr": "Femelle", "label_ar": "أنثى"},
+    {"key": "Mâle", "label_fr": "Mâle", "label_ar": "ذكر"},
+    {"key": "Mixte", "label_fr": "Mixte", "label_ar": "مختلط"},
+]
+POULTRY_PURPOSE_CHOICES = tuple(x["key"] for x in POULTRY_PURPOSE_CATALOG) + ("mixed",)
+POULTRY_STAGE_CHOICES = tuple(x["key"] for x in POULTRY_STAGE_CATALOG) + ("growers", "layers_finishers")
+
+ANIMAL_GROUP_DIMENSIONS_CATALOG = [
+    {"key": "purpose", "label_fr": "Type de production / Objectif", "label_ar": "الغرض الإنتاجي", "editable_options": True},
+    {"key": "age_stage", "label_fr": "Âge / Stade de croissance", "label_ar": "العمر / مرحلة النمو", "editable_options": True},
+    {"key": "sex", "label_fr": "Sexe", "label_ar": "الجنس", "editable_options": True},
+    {"key": "housing", "label_fr": "Habitat / Lieu de repos", "label_ar": "المسكن / مكان الراحة", "editable_options": False},
+    {"key": "batch_cycle", "label_fr": "Lot / Cycle de bande", "label_ar": "الدفعة / الدورة", "editable_options": False},
+    {"key": "custom", "label_fr": "Critères personnalisés", "label_ar": "معايير مخصصة", "editable_options": True},
+]
+
+GENERIC_SCALE_PRESETS = [
+    {
+        "key": "small_simple",
+        "label_fr": "Petit élevage (simple)",
+        "label_ar": "تربية صغيرة (بسيطة)",
+        "description_fr": "Un seul compteur ou liste simple sans groupes imposés.",
+        "description_ar": "عداد بسيط أو قائمة مباشرة دون مجموعات معقدة.",
+        "display_mode": "number",
+        "grouping_mode": "none",
+        "enabled_dimensions": [],
+    },
+    {
+        "key": "medium_batches",
+        "label_fr": "Élevage moyen (lots simples)",
+        "label_ar": "تربية متوسطة (دفعات بسيطة)",
+        "description_fr": "Groupes manuels simples sans règles automatiques.",
+        "description_ar": "مجموعات يدوية بسيطة دون شروط تلقائية.",
+        "display_mode": "groups",
+        "grouping_mode": "unconditional",
+        "enabled_dimensions": ["housing", "batch_cycle"],
+    },
+    {
+        "key": "large_structured",
+        "label_fr": "Élevage structuré (conditionnel)",
+        "label_ar": "تربية مهيكلة (حسب المعايير)",
+        "description_fr": "Partition par objectif, stade d’âge, sexe, habitat et cycle.",
+        "description_ar": "تقسيم حسب الغرض، المرحلة العمرية، الجنس، المسكن والدورة.",
+        "display_mode": "groups",
+        "grouping_mode": "conditional",
+        "enabled_dimensions": ["purpose", "age_stage", "sex", "housing", "batch_cycle"],
+    },
+]
+
+POULTRY_SCALE_PRESETS = [
+    {
+        "key": "small_simple",
+        "label_fr": "Basse-cour familiale (nombre)",
+        "label_ar": "تربية منزلية (بالعدد)",
+        "description_fr": "Suivi rapide par effectif global uniquement.",
+        "description_ar": "متابعة سريعة للعدد الإجمالي فقط.",
+        "display_mode": "number",
+        "grouping_mode": "none",
+        "enabled_dimensions": [],
+    },
+    {
+        "key": "medium_batches",
+        "label_fr": "Poulailler multi-bandes (simple)",
+        "label_ar": "عنبر بدفعات بسيطة",
+        "description_fr": "Bandes et poulaillers en groupes simples manuels.",
+        "description_ar": "مجموعات بسيطة للدفعات والعنابر.",
+        "display_mode": "groups",
+        "grouping_mode": "unconditional",
+        "enabled_dimensions": ["housing", "batch_cycle"],
+    },
+    {
+        "key": "large_structured",
+        "label_fr": "Élevage avicole structuré (conditionnel)",
+        "label_ar": "تربية دواجن مهيكلة (بالمعايير)",
+        "description_fr": "Séparation automatique par vocation, stade d’âge, sexe, poulailler et bande.",
+        "description_ar": "تقسيم تلقائي حسب الغرض، العمر، الجنس، العنبر والدفعة.",
+        "display_mode": "groups",
+        "grouping_mode": "conditional",
+        "enabled_dimensions": ["purpose", "age_stage", "sex", "housing", "batch_cycle"],
+    },
+]
+
+DEFAULT_LIST_PROFILE_NEUTRAL = {
+    "default_display_mode": "table",
+    "batch_unit": False,
+    "show_organization_option": False,
+    "suppress_individual_growth": False,
+    "default_sex": "",
+    "habitat_title": "Enclos",
+    "habitat_singular": "Enclos",
+    "add_habitat_label": "Enclos",
+    "organization_toggle": {
+        "label_fr": "Organisation avancée par lots (facultatif)",
+        "description_fr": "Active le suivi structuré par lot/bande, objectif, stade et habitat.",
+    },
+    "divisions": {
+        "purpose": [],
+        "stage": [],
+        "sex": DEFAULT_SEX_CATALOG,
+    },
+    "labels": {
+        "list_title": "{name} — liste des sujets et lots",
+        "org_list_title": "{name} — lots structurés",
+        "groups_list_title": "{name} — groupes et lots",
+        "overview_list_title": "Aperçu des sujets & lots récents",
+        "org_overview_list_title": "Aperçu des lots / bandes récents",
+        "tag_column": "Boucle / Lot",
+        "org_tag_column": "Lot / Bande",
+        "tag_field": "N° boucle / code lot",
+        "name_field": "Nom / Désignation",
+        "breed_column": "Race",
+        "breed_field": "Race / Souche",
+        "date_column": "Âge",
+        "org_date_column": "Mise en place",
+        "date_field": "Naissance / Entrée",
+        "add_item": "Ajouter un sujet / lot",
+        "org_add_item": "Nouveau lot / bande",
+        "head_add_item": "Sujet / Lot",
+        "empty_title": "Aucun sujet ou lot enregistré",
+        "empty_text": "Ajustez les filtres ou ajoutez un sujet / lot.",
+        "org_empty_title": "Aucun lot ou bande enregistré",
+        "org_empty_text": "Ajustez les filtres ou ajoutez un lot / bande.",
+        "purpose_column": "Type / Objectif",
+        "stage_column": "Stade / Âge",
+        "batch_cycle_column": "Lot / Cycle",
+        "purpose_filter_all": "Tous types",
+        "stage_filter_all": "Tous stades",
+        "purpose_field": "Type de production / Objectif",
+        "stage_field": "Âge / Stade",
+        "batch_cycle_field": "Code bande / Cycle",
+        "org_toast": "Option d’organisation enregistrée.",
+    },
+}
+
+DEFAULT_GROUPS_PROFILE_NEUTRAL = {
+    "default_groups_config": {
+        "grouping_mode": "none",
+        "enabled_dimensions": [],
+        "custom_dimensions": [],
+        "dimension_options": {
+            "purpose": [],
+            "age_stage": [],
+            "sex": DEFAULT_SEX_CATALOG,
+        },
+        "scale_preset": "",
+    },
+    "dimension_catalog": ANIMAL_GROUP_DIMENSIONS_CATALOG,
+    "scale_presets": GENERIC_SCALE_PRESETS,
+    "labels": {
+        "section_title": "Organisation en groupes (facultatif)",
+        "none_label": "Aucun groupement (liste ou nombre simple)",
+        "unconditional_label": "Groupes simples (manuels / non conditionnels)",
+        "conditional_label": "Groupes conditionnels (selon critères)",
+    },
+}
+
+_POULTRY_BASE_PROFILE = {
+    "default_display_mode": "number",
+    "batch_unit": True,
+    "show_organization_option": True,
+    "suppress_individual_growth": True,
+    "default_sex": "Mixte",
+    "organization_toggle": {
+        "label_fr": "Organisation avicole avancée (facultatif)",
+        "description_fr": "Active le suivi facultatif par lot/bande, type de production (chair, pondeuses, reproducteurs), stade d’âge et poulailler.",
+    },
+    "divisions": {
+        "purpose": POULTRY_PURPOSE_CATALOG,
+        "stage": POULTRY_STAGE_CATALOG,
+        "sex": DEFAULT_SEX_CATALOG,
+    },
+    "labels": {
+        "org_list_title": "{name} — lots et bandes avicoles",
+        "groups_list_title": "{name} — bandes et groupes avicoles",
+        "tag_column": "Lot / Bande",
+        "tag_field": "Code du lot / bande",
+        "name_field": "Nom du lot / bande",
+        "breed_column": "Souche / Race",
+        "breed_field": "Souche / Race",
+        "date_field": "Date de mise en place",
+        "org_toast": "Option d’organisation avicole enregistrée.",
+    },
+}
+
+_POULTRY_GROUPS_PROFILE = {
+    "default_groups_config": {
+        "grouping_mode": "none",
+        "enabled_dimensions": ["purpose", "age_stage", "housing", "batch_cycle"],
+        "custom_dimensions": [],
+        "dimension_options": {
+            "purpose": POULTRY_PURPOSE_CATALOG,
+            "age_stage": POULTRY_STAGE_CATALOG,
+            "sex": DEFAULT_SEX_CATALOG,
+        },
+        "scale_preset": "small_simple",
+    },
+    "dimension_catalog": ANIMAL_GROUP_DIMENSIONS_CATALOG,
+    "scale_presets": POULTRY_SCALE_PRESETS,
+}
+
+DEFAULT_GROUPS_PROFILES_BY_HABITAT = {
+    "coop": _POULTRY_GROUPS_PROFILE,
+    "loft": _POULTRY_GROUPS_PROFILE,
+}
+
+DEFAULT_GROUPS_PROFILES_BY_SPECIES = {
+    "chicken": _POULTRY_GROUPS_PROFILE,
+    "turkey": _POULTRY_GROUPS_PROFILE,
+    "pigeons": _POULTRY_GROUPS_PROFILE,
+}
+
+DEFAULT_LIST_PROFILES_BY_HABITAT = {
+    "pond": {
+        "habitat_title": "Bassins",
+        "habitat_singular": "Bassin",
+        "add_habitat_label": "Bassin",
+    },
+    "coop": {
+        **_POULTRY_BASE_PROFILE,
+        "habitat_title": "Poulaillers",
+        "habitat_singular": "Poulailler",
+        "add_habitat_label": "Poulailler",
+    },
+    "loft": {
+        **_POULTRY_BASE_PROFILE,
+        "habitat_title": "Colombiers",
+        "habitat_singular": "Colombier",
+        "add_habitat_label": "Colombier",
+    },
+    "corral": {
+        "habitat_title": "Enclos",
+        "habitat_singular": "Enclos",
+        "add_habitat_label": "Enclos",
+    },
+}
+
+DEFAULT_LIST_PROFILES_BY_SPECIES = {
+    "chicken": {
+        **_POULTRY_BASE_PROFILE,
+        "habitat_title": "Poulaillers",
+        "habitat_singular": "Poulailler",
+        "add_habitat_label": "Poulailler",
+    },
+    "turkey": {
+        **_POULTRY_BASE_PROFILE,
+        "habitat_title": "Poulaillers",
+        "habitat_singular": "Poulailler",
+        "add_habitat_label": "Poulailler",
+    },
+    "pigeons": {
+        **_POULTRY_BASE_PROFILE,
+        "habitat_title": "Colombiers",
+        "habitat_singular": "Colombier",
+        "add_habitat_label": "Colombier",
+    },
+    "fish": {
+        "habitat_title": "Bassins",
+        "habitat_singular": "Bassin",
+        "add_habitat_label": "Bassin",
+    },
+}
 
 PRODUCTION_TYPES_CATALOG = [
     {"key": "milk", "name": "Milk", "name_fr": "Lait", "name_ar": "الحليب", "default_unit": "L", "icon": "milk", "default_method": "per_animal"},
@@ -158,6 +452,17 @@ SPECIES_TEMPLATES = [
         "unit_label": "volaille",
         "tracking_mode": "batch",
         "patch": {
+            "list_config": {"display_mode": "number", "poultry_organization": False},
+            "groups_config": {
+                "grouping_mode": "none",
+                "enabled_dimensions": ["purpose", "age_stage", "housing", "batch_cycle"],
+                "dimension_options": {
+                    "purpose": POULTRY_PURPOSE_CATALOG,
+                    "age_stage": POULTRY_STAGE_CATALOG,
+                    "sex": DEFAULT_SEX_CATALOG,
+                },
+                "scale_preset": "small_simple",
+            },
             "modules": {
                 "genealogy": False, "groups": True, "resting_place": False,
                 "habitats": True, "growth": False, "rations": True,
@@ -193,6 +498,17 @@ SPECIES_TEMPLATES = [
         "unit_label": "volaille",
         "tracking_mode": "batch",
         "patch": {
+            "list_config": {"display_mode": "number", "poultry_organization": False},
+            "groups_config": {
+                "grouping_mode": "none",
+                "enabled_dimensions": ["purpose", "age_stage", "housing", "batch_cycle"],
+                "dimension_options": {
+                    "purpose": POULTRY_PURPOSE_CATALOG,
+                    "age_stage": POULTRY_STAGE_CATALOG,
+                    "sex": DEFAULT_SEX_CATALOG,
+                },
+                "scale_preset": "small_simple",
+            },
             "modules": {
                 "genealogy": False, "groups": True, "resting_place": False,
                 "habitats": True, "growth": True, "rations": True,
@@ -528,6 +844,45 @@ def default_sheep_program(today: date | None = None) -> dict:
     }
 
 
+def get_animal_groups_profile(
+    code: str,
+    animal_type: dict | None = None,
+    groups_config: dict | None = None,
+    list_config: dict | None = None,
+) -> dict:
+    """Resolve group dimensions, scale presets, and editable options for an animal type."""
+    profile = resolve_groups_profile(
+        code,
+        animal_type,
+        groups_config,
+        profiles_by_code=DEFAULT_GROUPS_PROFILES_BY_SPECIES,
+        profiles_by_habitat=DEFAULT_GROUPS_PROFILES_BY_HABITAT,
+        default_profile=DEFAULT_GROUPS_PROFILE_NEUTRAL,
+    )
+    lc = dict(list_config or {})
+    profile["display_mode"] = str(lc.get("display_mode") or "table")
+    return profile
+
+
+def get_animal_list_profile(
+    code: str,
+    animal_type: dict | None = None,
+    list_config: dict | None = None,
+    groups_config: dict | None = None,
+) -> dict:
+    """Resolve species/habitat UI metadata and optional division catalogs from default_values."""
+    return resolve_list_profile(
+        code,
+        animal_type,
+        list_config,
+        profiles_by_code=DEFAULT_LIST_PROFILES_BY_SPECIES,
+        profiles_by_habitat=DEFAULT_LIST_PROFILES_BY_HABITAT,
+        default_profile=DEFAULT_LIST_PROFILE_NEUTRAL,
+        org_flag_key=LIST_ORG_FLAG_KEY,
+        groups_config=groups_config,
+    )
+
+
 def get_animal_default_profile(code: str, animal_type: dict | None = None) -> dict:
     """Return animal-specific preset defaults for a given species code."""
     c = str(code or "").strip()
@@ -596,6 +951,9 @@ def get_animal_default_profile(code: str, animal_type: dict | None = None) -> di
             "icon": "pond",
         }
 
+    groups_profile = get_animal_groups_profile(c, at)
+    default_gc = dict(groups_profile.get("default_groups_config") or {})
+    list_profile = get_animal_list_profile(c, at, groups_config=default_gc)
     return {
         "code": c,
         "biology": dict(bio),
@@ -604,5 +962,12 @@ def get_animal_default_profile(code: str, animal_type: dict | None = None) -> di
         "feed_rations": feed_rations,
         "health_stages": health_stages,
         "menu_overrides": menu_overrides,
+        "list_config": {
+            "display_mode": list_profile["default_display_mode"],
+            LIST_ORG_FLAG_KEY: False,
+        },
+        "list_meta": list_profile,
+        "groups_config": default_gc,
+        "groups_meta": groups_profile,
         "cycle_program": default_sheep_program() if c == "sheep" else {},
     }

@@ -106,11 +106,46 @@ const renderedEmpty = {{
   chartShell: String(ui.chartShell({{ emptyTitle: 'No data' }})),
   widgetCard: String(ui.widgetCard({{ title: 'Widget', heroValue: 42, metrics: [{{ label: 'A', value: 1 }}] }})),
   shapeBadge: String(ui.shapeBadge({{ shape: 'rectangle', length_m: 4, width_m: 3 }})),
+  modeSelector: String(ui.modeSelector({{}})),
+  headcountCard: String(ui.headcountCard({{}})),
+  groupPartitionView: String(ui.groupPartitionView({{}})),
+  criteriaConfigurator: String(ui.criteriaConfigurator({{}})),
 }};
 for (const [k, html] of Object.entries(renderedEmpty)) {{
   if (!html || typeof html !== 'string' || !html.includes('<')) {{
     throw new Error('Block failed to render HTML: ' + k);
   }}
+}}
+const configuredMode = String(ui.modeSelector({{
+  name: 'lm',
+  selectedValue: 'number',
+  options: [{{ value: 'number', label: 'Count' }}, {{ value: 'table', label: 'Table' }}],
+  toggle: {{ attr: 'data-org', checked: true, label: 'Org' }},
+}}));
+if (!configuredMode.includes('sp-mode-grid') || !configuredMode.includes('data-org')) {{
+  throw new Error('modeSelector failed with configured options: ' + configuredMode);
+}}
+const configuredHc = String(ui.headcountCard({{ count: 25, unit: 'units', deltas: [-1, 1] }}));
+if (!configuredHc.includes('sp-headcount-card') || !configuredHc.includes('25')) {{
+  throw new Error('headcountCard failed with configured options: ' + configuredHc);
+}}
+const configuredGrpView = String(ui.groupPartitionView({{
+  groupingMode: 'conditional',
+  modeLabel: 'Cond',
+  buckets: [{{ id: 'b1', name: 'Batch A', headcount: 40, batch_count: 2, dimension: 'purpose', members: [{{ tag_or_batch: 'L1' }}] }}],
+}}));
+if (!configuredGrpView.includes('sp-group-grid') || !configuredGrpView.includes('Batch A')) {{
+  throw new Error('groupPartitionView failed with configured buckets: ' + configuredGrpView);
+}}
+const configuredCrit = String(ui.criteriaConfigurator({{
+  groupingMode: 'conditional',
+  scalePresets: [{{ key: 's', label: 'Small', active: true }}],
+  dimensions: [{{ key: 'purpose', label: 'Purpose', checked: true }}],
+  optionSections: [{{ dimKey: 'purpose', dimLabel: 'Purpose', options: [{{ key: 'opt1', label_fr: 'Opt 1' }}] }}],
+  customDimensions: [{{ key: 'zone', label_fr: 'Zone', options: [{{ key: 'z1', label_fr: 'Z1' }}] }}],
+}}));
+if (!configuredCrit.includes('sp-criteria-box') || !configuredCrit.includes('data-gc-opt-fr="purpose:0"') || !configuredCrit.includes('data-gc-cdim-fr="0"')) {{
+  throw new Error('criteriaConfigurator failed with configured options: ' + configuredCrit);
 }}
 const composed = String(ui.panel({{
   title: 'Custom',
@@ -134,6 +169,54 @@ process.stdout.write(JSON.stringify({{ ok: true, count: catalogKeys.length }}));
         self.assertEqual(neutral["animal_type_code"], "entity_x")
         self.assertEqual(neutral["production"]["enabled_types"], [])
         self.assertEqual(neutral["modules"], {})
+        self.assertEqual(neutral["list_config"], {"display_mode": "table", "organization_enabled": False})
+        self.assertEqual(neutral["groups_config"]["grouping_mode"], "none")
+
+        # Generic list config normalizer, headcount planner, and list profile resolver
+        lc = preload_backend.normalize_list_config({"display_mode": "count", "organization_enabled": True})
+        self.assertEqual(lc, {"display_mode": "number", "organization_enabled": True})
+        lc_grp = preload_backend.normalize_list_config({"display_mode": "flock"})
+        self.assertEqual(lc_grp["display_mode"], "groups")
+        hc_plan = preload_backend.plan_headcount_update(
+            [{"id": 1, "tag_or_batch": "B1", "count": 5, "status": "active"}],
+            delta=3,
+        )
+        self.assertEqual(hc_plan["previous_count"], 5)
+        self.assertEqual(hc_plan["new_total"], 8)
+        self.assertEqual(hc_plan["updates"], [{"id": 1, "count": 8}])
+        prof = preload_backend.resolve_list_profile(
+            "custom_entity",
+            {"habitat_type": "pen"},
+            {"display_mode": "number", "organization_enabled": True},
+            profiles_by_code={"custom_entity": {"default_display_mode": "number", "habitat_title": "Zones"}},
+        )
+        self.assertEqual(prof["display_mode"], "number")
+        self.assertTrue(prof["organization_enabled"])
+        self.assertEqual(prof["habitat_title"], "Zones")
+
+        # Generic groups config normalization & dynamic partitioning (unconditional + conditional + custom)
+        gc = preload_backend.normalize_groups_config({
+            "grouping_mode": "rules",
+            "enabled_dimensions": ["purpose", "custom"],
+            "custom_dimensions": [{"label_fr": "Zone", "options": [{"label_fr": "Nord"}, {"label_fr": "Sud"}]}],
+        })
+        self.assertEqual(gc["grouping_mode"], "conditional")
+        self.assertEqual(gc["enabled_dimensions"], ["purpose", "custom"])
+        self.assertEqual(gc["custom_dimensions"][0]["key"], "zone")
+
+        sample_rows = [
+            {"id": 1, "tag_or_batch": "R1", "status": "active", "count": 10, "production_purpose": "p_a", "group_name": "G1", "custom_attrs": {"zone": "nord"}},
+            {"id": 2, "tag_or_batch": "R2", "status": "active", "count": 15, "production_purpose": "p_b", "group_name": "G1", "custom_attrs": {"zone": "sud"}},
+        ]
+        uncond_part = preload_backend.partition_entities_by_groups(sample_rows, groups_config={"grouping_mode": "unconditional"})
+        self.assertEqual(uncond_part["total_active_headcount"], 25)
+        self.assertEqual(len(uncond_part["active_buckets"]), 1)
+        self.assertEqual(uncond_part["active_buckets"][0]["name"], "G1")
+
+        cond_part = preload_backend.partition_entities_by_groups(sample_rows, groups_config=gc)
+        dim_names = {b["dimension"] for b in cond_part["active_buckets"]}
+        self.assertIn("purpose", dim_names)
+        self.assertIn("custom:zone", dim_names)
 
         # Generic calculators work purely from supplied inputs
         prod = preload_backend.calculate_production_metrics(
@@ -161,9 +244,20 @@ const pb = globalThis.PreloadBackend;
 const p = pb.computeProductionCalculation({{ quantity: 2, calculation_method: 'per_head', head_count: 4, unit_weight: 15, unit_price: 100, disposition: 'sold' }});
 const h = pb.computeHarvestYield({{ area_harvested_ha: 2, yield_rate: 1000, moisture_pct: 20, loss_pct: 10, production_cost: 1000 }}, {{ moistureThresholdPct: 15 }});
 const m = pb.computeMarginMetrics({{ units: 10, yieldPerUnit: 20, pricePerOutput: 50, costPerUnit: 400, periodDays: 30 }});
+const nl = pb.normalizeListConfig({{ display_mode: 'count', organization_enabled: true }}, {{ display_mode: 'table' }}, {{ orgKey: 'organization_enabled' }});
+const ng = pb.normalizeGroupsConfig({{ grouping_mode: 'conditional', enabled_dimensions: ['purpose', 'custom'], custom_dimensions: [{{ key: 'zone', label_fr: 'Zone', options: [{{ key: 'z1', label_fr: 'Z1' }}] }}] }});
+const rows = [
+  {{ tag_or_batch: 'LOT-1', status: 'active', count: 10, production_purpose: 'A', age_stage: 'S1', batch_cycle: 'C1', group_name: 'Grp 1', custom_attrs: {{ zone: 'z1' }} }},
+  {{ tag_or_batch: 'LOT-2', status: 'closed', count: 5, production_purpose: 'B', age_stage: 'S2', batch_cycle: 'C2', group_name: 'Grp 2', custom_attrs: {{ zone: 'z2' }} }},
+];
+const fl = pb.filterListRows(rows, {{ q: 'lot-1', status: 'active', purpose: 'A', custom: {{ zone: 'z1' }} }});
+const part = pb.partitionListByGroups(rows, ng, {{ includeInactive: false }});
 if (p.computedValue !== 120 || p.revenue !== 12000) throw new Error('JS calc mismatch: ' + JSON.stringify(p));
 if (h.netYieldKg !== 1710) throw new Error('JS harvest mismatch: ' + JSON.stringify(h));
 if (m.margin !== 6000 || m.periodMargin !== 180000) throw new Error('JS margin mismatch: ' + JSON.stringify(m));
+if (nl.display_mode !== 'number' || nl.organization_enabled !== true) throw new Error('JS normalizeListConfig mismatch: ' + JSON.stringify(nl));
+if (fl.length !== 1 || fl[0].tag_or_batch !== 'LOT-1') throw new Error('JS filterListRows mismatch: ' + JSON.stringify(fl));
+if (part.total_active_headcount !== 10 || !part.buckets.some(b => b.dimension === 'custom:zone' && b.value === 'z1')) throw new Error('JS partitionListByGroups mismatch: ' + JSON.stringify(part));
 process.stdout.write('OK');
 """
             proc = subprocess.run([node_bin, "-e", js_check], capture_output=True, text=True, check=False)
@@ -291,6 +385,57 @@ def handle(action: str, params: dict, sdk) -> dict:
         )
         res = ai_harness.test_addon("lego_crop_calc", addons_root=addons, core_db=self.db)
         self.assertTrue(res["ok"], f"Scaffolded preload addon failed: {res}")
+
+    def test_list_mode_and_organization_reusable_for_other_animals(self):
+        # Add a custom animal (rabbits) without touching preload/backend or preload/frontend code
+        add_res = self.api.call("save_animal_type", [{
+            "code": "rabbits",
+            "name_fr": "Lapins",
+            "name_ar": "الأرانب",
+            "habitat_type": "pen",
+            "unit_label": "têtes",
+            "enabled": 1,
+        }])
+        self.assertTrue(add_res["ok"], add_res)
+
+        # Default list_meta comes neutrally from preload/default_values via preload/backend
+        settings = self.api.call("get_species_settings", ["rabbits"])["data"]
+        self.assertEqual(settings["list_config"]["display_mode"], "table")
+        self.assertFalse(settings["list_config"]["poultry_organization"])
+        self.assertEqual(settings["list_meta"]["habitat_title"], "Enclos")
+
+        # Switch rabbits to Number mode and update headcount via the generic endpoint
+        saved = self.api.call("save_species_settings", [
+            "rabbits",
+            {"list_config": {"display_mode": "number", "poultry_organization": True}},
+        ])["data"]
+        self.assertEqual(saved["list_config"]["display_mode"], "number")
+        self.assertTrue(saved["list_config"]["poultry_organization"])
+        self.assertTrue(saved["list_meta"]["show_organization_option"])
+
+        hc = self.api.call("set_species_headcount", ["rabbits", 18, None])["data"]
+        self.assertEqual(hc["total_count"], 18)
+
+        # Create a structured batch with custom division values (non-poultry)
+        lot = self.api.call("save_species_animal", [{
+            "animal_type_code": "rabbits",
+            "tag_or_batch": "CLAPIER-1",
+            "name": "Lot engraissement",
+            "production_purpose": "chair",
+            "age_stage": "sevrage",
+            "count": 12,
+        }])["data"]
+        self.assertEqual(lot["production_purpose"], "chair")
+        self.assertEqual(lot["age_stage"], "sevrage")
+
+        # Toggling back to number/simple preserves all rows without deletion
+        self.api.call("save_species_settings", [
+            "rabbits",
+            {"list_config": {"display_mode": "number", "poultry_organization": False}},
+        ])
+        overview = self.api.call("species_overview", ["rabbits"])["data"]
+        self.assertEqual(overview["kpis"]["total_count"], 30)
+        self.assertGreaterEqual(len(overview["animals"]), 2)
 
 
 if __name__ == "__main__":

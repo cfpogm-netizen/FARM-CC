@@ -1,10 +1,11 @@
 """Generic catalog, preferences, custom sections, menu & characteristics normalizers (neutral defaults)."""
 from __future__ import annotations
 
+import copy
 from datetime import date
 from typing import Any, Iterable
 
-from .utils import opt_float, slugify, unique_key
+from .utils import deep_merge, opt_float, slugify, unique_key
 
 _DEFAULT_SEASONALITY_DEFS = (
     ("activity_seasonal", "activity_season_months", "Activité saisonnière", "نشاط موسمي"),
@@ -265,3 +266,121 @@ def build_template_metadata(templates: Iterable[dict] = ()) -> list[dict]:
             "enabled_modules": [k for k, v in mods.items() if v],
         })
     return out
+
+
+def resolve_list_profile(
+    entity_code: str = "",
+    entity_meta: dict | None = None,
+    list_config: dict | None = None,
+    *,
+    profiles_by_code: dict[str, dict] | None = None,
+    profiles_by_habitat: dict[str, dict] | None = None,
+    default_profile: dict | None = None,
+    org_flag_key: str = "organization_enabled",
+    groups_config: dict | None = None,
+) -> dict:
+    """Resolve neutral UI & division metadata for any entity list without hardcoding domains."""
+    code = str(entity_code or "").strip()
+    meta = dict(entity_meta or {})
+    habitat = str(meta.get("habitat_type") or "").strip().lower()
+
+    profile = copy.deepcopy(dict(default_profile or {
+        "default_display_mode": "table",
+        "batch_unit": False,
+        "show_organization_option": False,
+        "suppress_individual_growth": False,
+        "default_sex": "",
+        "habitat_title": "",
+        "habitat_singular": "",
+        "add_habitat_label": "",
+        "organization_toggle": {"label_fr": "", "description_fr": ""},
+        "divisions": {},
+        "labels": {},
+    }))
+
+    if habitat and isinstance(profiles_by_habitat, dict) and isinstance(profiles_by_habitat.get(habitat), dict):
+        profile = deep_merge(profile, copy.deepcopy(profiles_by_habitat[habitat]))
+
+    if code and isinstance(profiles_by_code, dict) and isinstance(profiles_by_code.get(code), dict):
+        profile = deep_merge(profile, copy.deepcopy(profiles_by_code[code]))
+
+    lc = dict(list_config or {})
+    if "display_mode" in lc:
+        profile["display_mode"] = str(lc.get("display_mode") or profile.get("default_display_mode") or "table")
+    else:
+        profile["display_mode"] = str(profile.get("default_display_mode") or "table")
+
+    org_enabled = bool(lc.get(org_flag_key, lc.get("organization_enabled", False)))
+    profile["organization_enabled"] = org_enabled
+    if org_enabled:
+        profile["show_organization_option"] = True
+
+    gc = groups_config if isinstance(groups_config, dict) else {}
+    dim_opts = gc.get("dimension_options") if isinstance(gc.get("dimension_options"), dict) else {}
+    divs = dict(profile.get("divisions") or {})
+    if isinstance(dim_opts.get("purpose"), list):
+        divs["purpose"] = copy.deepcopy(dim_opts["purpose"])
+    if isinstance(dim_opts.get("age_stage"), list):
+        divs["stage"] = copy.deepcopy(dim_opts["age_stage"])
+    if isinstance(dim_opts.get("sex"), list):
+        divs["sex"] = copy.deepcopy(dim_opts["sex"])
+    if isinstance(gc.get("custom_dimensions"), list):
+        divs["custom_dimensions"] = copy.deepcopy(gc["custom_dimensions"])
+    profile["divisions"] = divs
+    return profile
+
+
+def resolve_groups_profile(
+    entity_code: str = "",
+    entity_meta: dict | None = None,
+    groups_config: dict | None = None,
+    *,
+    profiles_by_code: dict[str, dict] | None = None,
+    profiles_by_habitat: dict[str, dict] | None = None,
+    default_profile: dict | None = None,
+) -> dict:
+    """Resolve neutral group dimensions, scale presets, and editable options for any entity."""
+    code = str(entity_code or "").strip()
+    meta = dict(entity_meta or {})
+    habitat = str(meta.get("habitat_type") or "").strip().lower()
+
+    profile = copy.deepcopy(dict(default_profile or {
+        "default_groups_config": {
+            "grouping_mode": "none",
+            "enabled_dimensions": [],
+            "custom_dimensions": [],
+            "dimension_options": {},
+            "scale_preset": "",
+        },
+        "dimension_catalog": [],
+        "scale_presets": [],
+        "labels": {},
+    }))
+
+    if habitat and isinstance(profiles_by_habitat, dict) and isinstance(profiles_by_habitat.get(habitat), dict):
+        profile = deep_merge(profile, copy.deepcopy(profiles_by_habitat[habitat]))
+    if code and isinstance(profiles_by_code, dict) and isinstance(profiles_by_code.get(code), dict):
+        profile = deep_merge(profile, copy.deepcopy(profiles_by_code[code]))
+
+    base_cfg = dict(profile.get("default_groups_config") or {})
+    gc = groups_config if isinstance(groups_config, dict) else {}
+    merged_dim_opts = copy.deepcopy(base_cfg.get("dimension_options") or {})
+    if isinstance(gc.get("dimension_options"), dict):
+        for dk, dv in gc["dimension_options"].items():
+            if isinstance(dv, list):
+                merged_dim_opts[str(dk)] = copy.deepcopy(dv)
+
+    profile["resolved_dimension_options"] = merged_dim_opts
+    profile["grouping_mode"] = str(gc.get("grouping_mode") or base_cfg.get("grouping_mode") or "none")
+    profile["enabled_dimensions"] = list(
+        gc["enabled_dimensions"] if "enabled_dimensions" in gc else (base_cfg.get("enabled_dimensions") or [])
+    )
+    profile["custom_dimensions"] = copy.deepcopy(
+        gc["custom_dimensions"] if "custom_dimensions" in gc else (base_cfg.get("custom_dimensions") or [])
+    )
+    profile["scale_preset"] = str(
+        gc.get("scale_preset") if "scale_preset" in gc else (base_cfg.get("scale_preset") or "")
+    )
+    return profile
+
+

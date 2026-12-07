@@ -911,6 +911,215 @@ class TestFarmExpansion(unittest.TestCase):
         self.assertFalse(res.get("ok"))
         self.assertIn("Destination", str(res.get("error") or res))
 
+    def test_poultry_list_display_mode_defaults_and_toggle(self):
+        self._ok(self.api.call("toggle_animal_type", ["chicken", True]))
+        self._ok(self.api.call("toggle_animal_type", ["sheep", True]))
+        self._ok(self.api.call("toggle_animal_type", ["fish", True]))
+
+        ch_set = self._ok(self.api.call("get_species_settings", ["chicken"]))
+        self.assertEqual(ch_set["list_config"]["display_mode"], "number")
+        self.assertFalse(ch_set["list_config"]["poultry_organization"])
+
+        sh_set = self._ok(self.api.call("get_species_settings", ["sheep"]))
+        self.assertEqual(sh_set["list_config"]["display_mode"], "table")
+        self.assertFalse(sh_set["list_config"]["poultry_organization"])
+
+        fs_set = self._ok(self.api.call("get_species_settings", ["fish"]))
+        self.assertEqual(fs_set["list_config"]["display_mode"], "table")
+
+        # Save production setting first, then toggle list_config using aliases ('list' / 'count')
+        self._ok(self.api.call("save_species_settings", ["chicken", {
+            "production": {"enabled_types": ["eggs", "meat"]},
+        }]))
+        toggled = self._ok(self.api.call("save_species_settings", ["chicken", {
+            "list_config": {"display_mode": "list", "poultry_organization": True},
+        }]))
+        self.assertEqual(toggled["list_config"]["display_mode"], "table")
+        self.assertTrue(toggled["list_config"]["poultry_organization"])
+        self.assertEqual(toggled["production"]["enabled_types"], ["eggs", "meat"])
+
+        back = self._ok(self.api.call("save_species_settings", ["chicken", {
+            "list_config": {"display_mode": "count"},
+        }]))
+        self.assertEqual(back["list_config"]["display_mode"], "number")
+        self.assertTrue(back["list_config"]["poultry_organization"])
+
+    def test_poultry_headcount_updates_preserve_existing_rows(self):
+        self._ok(self.api.call("toggle_animal_type", ["chicken", True]))
+
+        # Empty -> set 40 -> +5 -> 45 -> -100 clamps to 0 without deleting row
+        r1 = self._ok(self.api.call("set_species_headcount", ["chicken", 40, None]))
+        self.assertEqual(r1["total_count"], 40)
+        r2 = self._ok(self.api.call("set_species_headcount", ["chicken", None, 5]))
+        self.assertEqual(r2["total_count"], 45)
+        r3 = self._ok(self.api.call("set_species_headcount", ["chicken", None, -100]))
+        self.assertEqual(r3["total_count"], 0)
+        rows_now = self._ok(self.api.call("species_overview", ["chicken"]))["animals"]
+        self.assertEqual(len(rows_now), 1)
+        self.assertEqual(rows_now[0]["tag_or_batch"], "EFFECTIF")
+
+        # Multi-row DB: add 2 existing batches (180 + 220 = 400); quick updates never delete rows
+        b1 = self._ok(self.api.call("save_species_animal", [{
+            "animal_type_code": "chicken", "tag_or_batch": "LOT-POND-01",
+            "name": "Pondeuses A", "count": 180, "status": "active",
+        }]))
+        b2 = self._ok(self.api.call("save_species_animal", [{
+            "animal_type_code": "chicken", "tag_or_batch": "LOT-CHAIR-02",
+            "name": "Chair B", "count": 220, "status": "active",
+        }]))
+        inc = self._ok(self.api.call("set_species_headcount", ["chicken", None, 25]))
+        self.assertEqual(inc["total_count"], 425)
+
+        ov = self._ok(self.api.call("species_overview", ["chicken"]))
+        by_id = {x["id"]: x for x in ov["animals"]}
+        self.assertEqual(by_id[b1["id"]]["count"], 180)
+        self.assertEqual(by_id[b2["id"]]["count"], 220)
+
+        dec = self._ok(self.api.call("set_species_headcount", ["chicken", 390, None]))
+        self.assertEqual(dec["total_count"], 390)
+        ov_after = self._ok(self.api.call("species_overview", ["chicken"]))
+        self.assertGreaterEqual(len(ov_after["animals"]), 2)
+
+    def test_optional_poultry_divisions_purpose_stage_coop_and_closed_status(self):
+        self._ok(self.api.call("toggle_animal_type", ["chicken", True]))
+        coop = self._ok(self.api.call("save_habitat", [{
+            "animal_type_code": "chicken", "code": "POUL-1", "name": "Poulailler Nord",
+            "habitat_type": "coop", "shape": "rectangle", "capacity": 500,
+        }]))
+        batch = self._ok(self.api.call("save_species_animal", [{
+            "animal_type_code": "chicken",
+            "tag_or_batch": "BANDE-2026-01",
+            "name": "Lot Pondeuses Nord",
+            "breed": "ISA Brown",
+            "production_purpose": "layers",
+            "age_stage": "growers",
+            "birth_or_stock_date": "2026-09-01",
+            "pen_id": coop["id"],
+            "count": 150,
+            "status": "active",
+        }]))
+        self.assertEqual(batch["production_purpose"], "layers")
+        self.assertEqual(batch["age_stage"], "growers")
+        self.assertEqual(batch["pen_id"], coop["id"])
+
+        ov = self._ok(self.api.call("species_overview", ["chicken"]))
+        self.assertEqual(ov["kpis"]["total_count"], 150)
+        self.assertEqual(ov["habitats"][0]["occupied"], 150)
+
+        # Closing batch preserves row while removing it from active occupancy & headcount
+        closed = self._ok(self.api.call("set_species_animal_status", [batch["id"], "closed"]))
+        self.assertEqual(closed["status"], "closed")
+        ov_closed = self._ok(self.api.call("species_overview", ["chicken"]))
+        self.assertEqual(ov_closed["kpis"]["total_count"], 0)
+        self.assertEqual(ov_closed["habitats"][0]["occupied"], 0)
+        self.assertEqual(len(ov_closed["animals"]), 1)
+
+        reopened = self._ok(self.api.call("set_species_animal_status", [batch["id"], "active"]))
+        self.assertEqual(reopened["status"], "active")
+        self.assertEqual(self._ok(self.api.call("species_overview", ["chicken"]))["kpis"]["total_count"], 150)
+
+    def test_customizable_groups_modes_custom_criteria_and_zero_data_loss(self):
+        self._ok(self.api.call("toggle_animal_type", ["chicken", True]))
+
+        # Default chicken keeps small-farmer friendly defaults (number + none grouping)
+        ch_set = self._ok(self.api.call("get_species_settings", ["chicken"]))
+        self.assertEqual(ch_set["groups_config"]["grouping_mode"], "none")
+        self.assertGreaterEqual(len(ch_set["groups_meta"]["scale_presets"]), 3)
+
+        coop = self._ok(self.api.call("save_habitat", [{
+            "animal_type_code": "chicken", "code": "COOP-A", "name": "Bâtiment A",
+            "habitat_type": "coop", "shape": "rectangle", "capacity": 400,
+        }]))
+
+        # Configure conditional grouping with custom option + custom dimension
+        saved_cfg = self._ok(self.api.call("save_species_settings", ["chicken", {
+            "list_config": {"display_mode": "groups", "poultry_organization": True},
+            "groups_config": {
+                "grouping_mode": "conditional",
+                "scale_preset": "large_structured",
+                "enabled_dimensions": ["purpose", "age_stage", "sex", "housing", "batch_cycle", "custom"],
+                "dimension_options": {
+                    "purpose": [
+                        {"key": "layers", "label_fr": "Pondeuses", "label_ar": "بياض"},
+                        {"key": "free_range", "label_fr": "Plein air", "label_ar": "رعي حر"},
+                    ],
+                    "age_stage": [
+                        {"key": "chicks", "label_fr": "Poussins", "label_ar": "كتاكيت"},
+                        {"key": "production", "label_fr": "Production", "label_ar": "إنتاج"},
+                    ],
+                    "sex": [
+                        {"key": "Femelle", "label_fr": "Femelle", "label_ar": "أنثى"},
+                        {"key": "Mâle", "label_fr": "Mâle", "label_ar": "ذكر"},
+                        {"key": "Mixte", "label_fr": "Mixte", "label_ar": "مختلط"},
+                    ],
+                },
+                "custom_dimensions": [
+                    {
+                        "label_fr": "Programme",
+                        "label_ar": "البرنامج",
+                        "options": [{"key": "bio", "label_fr": "Bio"}, {"key": "standard", "label_fr": "Standard"}],
+                    },
+                ],
+            },
+        }]))
+        self.assertEqual(saved_cfg["list_config"]["display_mode"], "groups")
+        self.assertEqual(saved_cfg["groups_config"]["grouping_mode"], "conditional")
+        self.assertEqual(saved_cfg["groups_config"]["custom_dimensions"][0]["key"], "programme")
+
+        # Save batches with batch_cycle + custom_attrs + division attributes
+        b1 = self._ok(self.api.call("save_species_animal", [{
+            "animal_type_code": "chicken",
+            "tag_or_batch": "CYC-01",
+            "name": "Pondeuses Bio",
+            "production_purpose": "layers",
+            "age_stage": "production",
+            "batch_cycle": "2026-C1",
+            "sex": "Femelle",
+            "pen_id": coop["id"],
+            "count": 120,
+            "custom_attrs": {"programme": "bio"},
+        }]))
+        self.assertEqual(b1["batch_cycle"], "2026-C1")
+        self.assertEqual(b1["custom_attrs"], {"programme": "bio"})
+
+        # Create a conditional animal_group matching purpose + age_stage + batch_cycle + custom_criteria
+        grp = self._ok(self.api.call("save_animal_group", ["chicken", {
+            "name": "Pondeuses Bio C1",
+            "is_manual": False,
+            "criteria": {
+                "production_purpose": "layers",
+                "age_stage": "production",
+                "batch_cycle": "2026-C1",
+                "pen_id": coop["id"],
+                "custom_criteria": {"programme": "bio"},
+            },
+        }]))
+        ev = self._ok(self.api.call("evaluate_animal_groups", ["chicken", True]))
+        matched = next(g for g in ev["groups"] if g["id"] == grp["id"])
+        self.assertEqual(matched["headcount"], 120)
+        self.assertEqual([m["tag_or_batch"] for m in matched["members"]], ["CYC-01"])
+
+        # Add a production log and verify switching back to simple 'number' + 'none' keeps all data intact
+        prod = self._ok(self.api.call("save_species_production", [{
+            "animal_type_code": "chicken",
+            "log_date": "2026-12-05",
+            "metric_type": "eggs",
+            "quantity": 95,
+            "unit": "œufs",
+            "disposition": "sold",
+            "unit_price": 20,
+        }]))
+        self._ok(self.api.call("save_species_settings", ["chicken", {
+            "list_config": {"display_mode": "number", "poultry_organization": False},
+            "groups_config": {"grouping_mode": "none", "scale_preset": "small_simple"},
+        }]))
+        ov = self._ok(self.api.call("species_overview", ["chicken"]))
+        self.assertEqual(ov["kpis"]["total_count"], 120)
+        self.assertEqual(ov["animals"][0]["batch_cycle"], "2026-C1")
+        self.assertEqual(ov["animals"][0]["custom_attrs"], {"programme": "bio"})
+        self.assertEqual(len(ov["groups_summary"]["groups"]), 1)
+        self.assertTrue(any(p["id"] == prod["id"] for p in ov["production_logs"]))
+
 
 if __name__ == "__main__":
     unittest.main()

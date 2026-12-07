@@ -2096,3 +2096,288 @@ ul.pedigree li.rel > span:first-child {
   color: var(--ink-2);
 }
 
+/* ------------------------------------------- Species List Display Mode & Headcount Card */
+.sp-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.sp-mode-card {
+  display: flex;
+  align-items: flex-start;
+  padding: 12px 14px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  transition: border-color .15s ease, background .15s ease;
+}
+.sp-mode-card input[type="radio"] {
+  margin-top: 3px;
+  margin-inline-end: 10px;
+  flex-shrink: 0;
+}
+.sp-mode-card.is-selected {
+  border-color: var(--conifer);
+  background: var(--paper-2);
+}
+.sp-headcount-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.sp-hc-main {
+  min-width: 200px;
+  margin-inline-end: 16px;
+  margin-bottom: 8px;
+}
+.sp-hc-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+.sp-hc-value {
+  margin-top: 4px;
+  font: 800 36px/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.sp-hc-value small {
+  font: 600 15px/1 var(--body);
+  color: var(--ink-2);
+}
+.sp-hc-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.sp-hc-quick,
+.sp-hc-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.sp-hc-quick {
+  margin-bottom: 8px;
+}
+.sp-hc-quick > * + *,
+.sp-hc-set > * + * {
+  margin-inline-start: 6px;
+}
+
+/* ------------------------------------------- Group Partition View & Criteria Configurator (Chromium 83 safe) */
+.sp-group-view {
+  display: grid;
+  gap: 12px;
+}
+.sp-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.sp-group-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.sp-group-meta > * {
+  margin-inline-end: 8px;
+  margin-bottom: 4px;
+}
+.sp-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.sp-group-actions > * + * {
+  margin-inline-start: 6px;
+}
+.sp-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 12px;
+}
+.sp-group-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: start;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.sp-group-card:hover {
+  border-color: var(--conifer-3);
+  background: var(--paper-2);
+}
+.sp-group-card.is-selected {
+  border-color: var(--conifer);
+  background: var(--paper-2);
+  box-shadow: 0 0 0 2px rgba(46, 108, 79, .18);
+}
+[data-theme="dark"] .sp-group-card.is-selected {
+  box-shadow: 0 0 0 2px rgba(122, 201, 155, .24);
+}
+.sp-group-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.sp-group-name {
+  font: 700 14.5px/1.25 var(--display);
+  color: var(--ink);
+  margin-inline-end: 8px;
+  word-break: break-word;
+}
+.sp-group-count {
+  font: 800 18px/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--conifer);
+  flex-shrink: 0;
+}
+[data-theme="dark"] .sp-group-count {
+  color: var(--tag-y);
+}
+.sp-group-count small {
+  font: 600 11.5px/1 var(--body);
+  color: var(--ink-2);
+}
+.sp-group-sub {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.sp-group-pills {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.sp-group-pills .pill {
+  margin-inline-end: 5px;
+  margin-bottom: 4px;
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.sp-group-members {
+  font-size: 11.5px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-criteria-box {
+  display: grid;
+  gap: 14px;
+}
+.sp-criteria-subhead {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  margin-bottom: 8px;
+}
+.sp-preset-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.sp-preset-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.sp-preset-chip:hover {
+  border-color: var(--conifer-3);
+}
+.sp-preset-chip.is-selected {
+  border-color: var(--conifer);
+  background: var(--paper-2);
+}
+.sp-preset-chip strong {
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+.sp-preset-chip small {
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.sp-dim-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+.sp-dim-check {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+.sp-criteria-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+.sp-opt-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+.sp-opt-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.sp-opt-card-head strong {
+  font-size: 13.5px;
+  margin-inline-end: 8px;
+}
+.sp-opt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.sp-opt-row:last-child {
+  margin-bottom: 0;
+}
+.sp-cdim-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+}
+@media (max-width: 680px) {
+  .sp-mode-grid,
+  .sp-group-grid,
+  .sp-preset-row,
+  .sp-dim-checks,
+  .sp-criteria-opts {
+    grid-template-columns: 1fr;
+  }
+  .sp-hc-controls { align-items: flex-start; }
+  .sp-opt-row,
+  .sp-cdim-row {
+    grid-template-columns: 1fr;
+  }
+}
