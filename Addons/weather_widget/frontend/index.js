@@ -90,7 +90,7 @@
           const lat = parseFloat(form.elements.lat.value);
           const lon = parseFloat(form.elements.lon.value);
           const next = await ctx.call('set_location', { city, lat, lon });
-          GT.toast(ar ? 'تم تحديث الموقع والطقس' : 'Position et météo mises à jour', { type: 'ok' });
+          GT.toast(ar ? 'تم تحديث الموقع والطقس' : 'Position et météo mises à jour', { type: 'success' });
           this.renderPage(host, next, Object.assign({}, ctx, { data: next }));
         });
       }

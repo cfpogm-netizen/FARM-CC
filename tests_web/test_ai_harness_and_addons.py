@@ -346,7 +346,7 @@ def test_widget_template_themes_and_dashboard_top_placement(tmp_path, api, monke
     dash_js = Path(ROOT, "webui", "static", "pages", "dashboard.js").read_text(encoding="utf-8")
     slot_pos = dash_js.find('id="gt-addons-dashboard-slot"')
     filter_pos = dash_js.find('class="dash-filter-bar"')
-    kpi_pos = dash_js.find('class="kpi-strip"')
+    kpi_pos = dash_js.find('class="kpi-strip')
     assert 0 < slot_pos < filter_pos < kpi_pos
 
     app_css = Path(ROOT, "webui", "static", "app.css").read_text(encoding="utf-8")
@@ -789,3 +789,134 @@ def test_agent_code_edit_history_in_office_and_hidden_from_addons_ui(tmp_path, a
     assert "history_agent/weather_widget.md" in hist_res["files"]
     assert any("approved_and_applied" in d["content"] for d in hist_res["documents"])
     assert any(tr["id"] == turn_id for tr in hist_res["turns"])
+
+
+def test_starter_templates_glass_theme_migration_and_function_panels(tmp_path, api, monkeypatch):
+    # 1) Glass theme migrated out of Addons/widget_template_1 into Addons/_templates/themes/glass
+    assert not (Path(ROOT, "Addons") / "widget_template_1").exists()
+    live_addons = loader.discover_addons()
+    assert all(a["id"] != "widget_template_1" and not a["id"].startswith("_") for a in live_addons)
+
+    tpls = ok(api.call("addon_templates"))
+    widget_ids = [w["id"] for w in tpls["widgets"]]
+    panel_ids = [p["id"] for p in tpls["panels"]]
+    theme_ids = [t["id"] for t in tpls["themes"]]
+    assert "animated_widget" in widget_ids
+    assert "function_panel" in panel_ids
+    assert "glass" in theme_ids
+    assert (Path(ROOT, "Addons", "_templates", "themes", "glass", "theme.css")).is_file()
+    assert (Path(ROOT, "Addons", "_templates", "themes", "glass", "theme.json")).is_file()
+
+    # CSS and JS wiring for animations + prefers-reduced-motion + dynamic function panel slots
+    app_css = Path(ROOT, "webui", "static", "app.css").read_text(encoding="utf-8")
+    addons_rt = Path(ROOT, "webui", "static", "app", "addons.js").read_text(encoding="utf-8")
+    router_js = Path(ROOT, "webui", "static", "app", "router.js").read_text(encoding="utf-8")
+    assert "@keyframes gtWcardEnter" in app_css
+    assert "prefers-reduced-motion: reduce" in app_css
+    assert ".gt-fn-slots" in app_css and ".gt-fn-panel" in app_css
+    assert "mountPagePanels" in addons_rt and "renderFunctionPanel" in addons_rt and "animateCard" in addons_rt
+    assert "mountPagePanels" in router_js
+
+    # 2) Agent tool lists templates cleanly and scaffolds animated widget + dynamic function panel
+    addons = tmp_path / "Addons"
+    addons.mkdir()
+    monkeypatch.setattr(ai_harness, "ADDONS_ROOT", addons)
+    monkeypatch.setattr(loader, "ADDONS_ROOT", addons)
+
+    ex, _ = ai_harness.make_harness_executor(api.db, api, addons_root=addons)
+    listed_tpls = ex("addon_list_templates", {})
+    assert any(w["id"] == "animated_widget" for w in listed_tpls["widgets"])
+    assert any(p["id"] == "function_panel" for p in listed_tpls["panels"])
+    assert any(t["id"] == "glass" for t in listed_tpls["themes"])
+
+    w_res = ex("addon_scaffold", {
+        "addon_id": "anim_kpi",
+        "name": "KPI Animé",
+        "name_ar": "مؤشر متحرك",
+        "category": "widget",
+        "slot": "nav,dashboard",
+        "theme": "glass",
+        "template": "animated_widget",
+    })
+    assert w_res["created"] is True
+    assert w_res["template"] == "animated_widget"
+    w_js = (addons / "anim_kpi" / "frontend" / "index.js").read_text(encoding="utf-8")
+    assert "data-wcard-slot=\"header\"" in w_js and "data-wcard-slot=\"body\"" in w_js and "data-wcard-slot=\"footer\"" in w_js
+    assert "animated: true" in w_js
+    assert ai_harness.test_addon("anim_kpi", addons_root=addons, core_db=api.db)["ok"] is True
+
+    # Dynamic function panel for an existing page (e.g. page:milk)
+    p_res = ok(api.call("addon_create_panel_template", ["milk", "surface", "milk_panel_demo", "Panneau Lait", False]))
+    assert p_res["addon_id"] == "milk_panel_demo"
+    assert p_res["template"] == "function_panel"
+    p_manifest = loader.load_addon_manifest(addons / "milk_panel_demo")
+    assert p_manifest["slots"] == ["page:milk"]
+    p_test = ai_harness.test_addon("milk_panel_demo", addons_root=addons, core_db=api.db)
+    assert p_test["ok"] is True, p_test
+    assert any(c["check"] == "test:frontend_runtime" and c["ok"] for c in p_test["checks"])
+
+    # Empty renderPanel must be rejected by test_addon
+    ai_harness.write_addon_file(
+        "milk_panel_demo",
+        "frontend/index.js",
+        "(function(){ GT.addons.register('milk_panel_demo', { renderPanel: function(){ return ''; } }); })();\n",
+        addons_root=addons,
+    )
+    bad_panel = ai_harness.test_addon("milk_panel_demo", addons_root=addons, core_db=api.db)
+    assert bad_panel["ok"] is False and bad_panel["frontend_ok"] is False
+
+
+def test_dashboard_kpi_charts_only_and_widgets_on_top():
+    dash_js = Path(ROOT, "webui", "static", "pages", "dashboard.js").read_text(encoding="utf-8")
+    charts_js = Path(ROOT, "webui", "static", "charts.js").read_text(encoding="utf-8")
+    css = Path(ROOT, "webui", "static", "app.css").read_text(encoding="utf-8")
+
+    slot_pos = dash_js.find('id="gt-addons-dashboard-slot"')
+    filter_pos = dash_js.find('class="dash-filter-bar"')
+    kpi_pos = dash_js.find('class="kpi-strip')
+    assert 0 < slot_pos < filter_pos < kpi_pos
+
+    # No tables, unordered/ordered lists, or row-line list blocks in dashboard view
+    view_section = dash_js[dash_js.find("view(d)"):dash_js.find("bind(root, d)")]
+    assert "<table" not in view_section
+    assert "<ul" not in view_section
+    assert "<ol" not in view_section
+    assert "row-line" not in view_section
+    assert "board-grid" not in view_section
+
+    # Big KPIs + curves + donut charts + benchmark gauges present
+    assert "dash-kpi-card" in view_section
+    assert "chartLine(" in view_section and "smooth: true" in view_section
+    assert "chartDonut(" in view_section
+    assert "chartBars(" in view_section
+    assert "dash-bench-list" in view_section
+    assert "dash-bench-track" in dash_js
+
+    # Charts API & CSS support
+    assert "donut: donut" in charts_js
+    assert "smoothPath" in charts_js
+    assert ".chart-donut" in css and ".dash-kpi-hero" in css
+
+
+def test_equal_height_panels_and_8_row_table_cap():
+    css = Path(ROOT, "webui", "static", "app.css").read_text(encoding="utf-8")
+    tables_js = Path(ROOT, "webui", "static", "app", "tables.js").read_text(encoding="utf-8")
+
+    # 1) Equal heights and exact horizontal row alignment for side-by-side panels
+    assert ".cols > .panel," in css and "height: 100%;" in css
+    assert ".cols > .panel + .panel," in css and ".dash-grid-main > .panel + .panel," in css
+    assert ".cols > * > .section:first-child { margin-top: 0; }" in css
+    assert ".cols > .section { margin-top: 0; display: flex; flex-direction: column; height: 100%; }" in css
+    assert ".cols > .stack { height: 100%; align-content: stretch;" in css
+    assert ".gt-fn-slots {" in css and "align-items: stretch;" in css
+    assert ".dash-grid-main > .panel," in css
+    assert "max-height: 268px" not in css
+    assert ".shed-bay { min-height: 256px; height: 100%;" in css
+
+    # 2) Table 8-row cap + sticky header + short/print exemptions
+    assert ".table-wrap { background: var(--paper); border-radius: var(--radius); overflow-x: auto; overflow-y: auto; max-height: 406px;" in css
+    assert ".table-wrap.is-short-table { max-height: none; overflow-y: visible; }" in css
+    assert ".table-wrap thead th { position: sticky; top: 0; z-index: 2;" in css
+    assert ".gt-print-doc .table-wrap { width: 100% !important; max-width: 100% !important; max-height: none !important; overflow: visible !important;" in css
+    assert "TABLE_MAX_VISIBLE_ROWS = 8" in tables_js
+    assert "applyTableRowCap(table);" in tables_js

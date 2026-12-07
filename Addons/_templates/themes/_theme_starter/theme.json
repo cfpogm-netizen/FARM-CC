@@ -1,0 +1,23 @@
+{
+  "id": "custom_theme",
+  "name": "Modèle Thème Vierge",
+  "name_ar": "قالب سمة فارغ",
+  "description": "Modèle vide de thème pour widgets et panneaux fonctionnels compatible clair/sombre.",
+  "description_ar": "قالب سمة فارغ للأدوات واللوحات متوافق مع الوضعين الفاتح والداكن.",
+  "css_class": "is-theme-custom",
+  "supports_light_dark": true,
+  "tokens": {
+    "light": {
+      "surface": "var(--paper)",
+      "border": "var(--line)",
+      "ink": "var(--ink)",
+      "stat_bg": "var(--bg)"
+    },
+    "dark": {
+      "surface": "var(--paper)",
+      "border": "var(--line)",
+      "ink": "var(--ink)",
+      "stat_bg": "var(--paper-2)"
+    }
+  }
+}

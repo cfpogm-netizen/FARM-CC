@@ -197,7 +197,7 @@
       if (!aiChatState.status) await refreshAIStatus();
       next = resolveUserProvider();
       if (!next) {
-        GT.toast(t('Aucun fournisseur configuré. Configurez votre clé API dans Agent Settings.'), { type: 'warn' });
+        GT.toast(t('Aucun fournisseur configuré. Configurez votre clé API dans Agent Settings.'), { type: 'warning' });
         AC.renderAssistantDrawer();
         openAIProviderSettings('');
         return;
@@ -220,7 +220,7 @@
     } catch (er) {
       // Fournisseur non configuré : renvoyer vers l'onglet « AI Agent ».
       if (next) {
-        GT.toast(t('Clé API manquante. Saisissez votre clé pour ce fournisseur.'), { type: 'warn' });
+        GT.toast(t('Clé API manquante. Saisissez votre clé pour ce fournisseur.'), { type: 'warning' });
         AC.renderAssistantDrawer();
         openAIProviderSettings(next);
       }
@@ -882,7 +882,7 @@
     if (!aiChatState.engine) {
       const prov = resolveUserProvider();
       if (!prov) {
-        GT.toast(t('Aucun fournisseur configuré. Configurez votre clé API dans Agent Settings.'), { type: 'warn' });
+        GT.toast(t('Aucun fournisseur configuré. Configurez votre clé API dans Agent Settings.'), { type: 'warning' });
         openAIProviderSettings('');
         return;
       }

@@ -93,8 +93,22 @@ FRONTEND_UI_CATALOG: dict[str, dict[str, Any]] = {
     "widgetCard": {
         "js": "GT.preload.widgetCard",
         "css_class": ".gt-wcard",
-        "options": ["addon", "theme", "icon", "title", "subtitle", "heroValue", "heroUnit", "heroNote", "metrics", "bodyHtml", "actionsHtml", "footLeft", "pageRoute"],
-        "description": "Empty dashboard/slot widget shell supporting glass, forest, and surface themes.",
+        "options": [
+            "addon", "theme", "icon", "title", "subtitle", "headerHtml",
+            "heroValue", "heroUnit", "heroNote", "metrics", "bodyHtml",
+            "actionsHtml", "footerHtml", "footLeft", "pageRoute",
+            "animated", "focusable", "emptySlots",
+        ],
+        "description": "Empty animated dashboard/slot widget shell supporting glass, forest, and surface themes.",
+    },
+    "functionPanel": {
+        "js": "GT.preload.functionPanel",
+        "css_class": ".gt-fn-panel",
+        "options": [
+            "addon", "id", "theme", "icon", "title", "subtitle", "badge",
+            "actions", "body", "foot", "collapsible", "collapsed", "compact", "cls",
+        ],
+        "description": "Dynamic responsive function panel container for embedding into existing pages.",
     },
     "shapeBadge": {
         "js": "GT.preload.shapeBadge",

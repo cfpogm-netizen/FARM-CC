@@ -89,6 +89,10 @@ class AddonsMixin:
         return {**res, "addons": addons_loader.discover_addons()}
 
     @expose
+    def addon_templates(self) -> dict:
+        return addons_loader.discover_templates()
+
+    @expose
     def addon_create_widget_template(
         self, theme: str = "glass", addon_id: str = "", name: str = "", enable: bool = True
     ) -> dict:
@@ -108,17 +112,62 @@ class AddonsMixin:
             aid,
             title_fr,
             name_ar=title_ar,
-            description="Modèle de widget tableau de bord prêt à personnaliser par l’agent.",
-            description_ar="قالب أداة لوحة تحكم جاهز للتخصيص بواسطة الوكيل.",
+            description="Modèle de widget tableau de bord animé prêt à personnaliser par l’agent.",
+            description_ar="قالب أداة لوحة تحكم متحركة جاهز للتخصيص بواسطة الوكيل.",
             category="widget",
             slot="nav,dashboard",
             icon="dashboard",
             theme=th,
             scopes=["read_farm"],
+            template="animated_widget",
         )
         ver = ai_harness.verify_addon(aid)
         if not ver.get("ok"):
             raise ValueError("; ".join(ver.get("errors") or ["Erreur vérification modèle"]))
+        if enable:
+            addons_loader.set_addon_enabled(aid, True)
+            res["enabled"] = True
+        return {**res, "addons": addons_loader.discover_addons()}
+
+    @expose
+    def addon_create_panel_template(
+        self,
+        target_page: str = "dashboard",
+        theme: str = "surface",
+        addon_id: str = "",
+        name: str = "",
+        enable: bool = True,
+    ) -> dict:
+        clean_target = str(target_page or "dashboard").strip().lower().lstrip("#/")
+        slot_val = clean_target if clean_target.startswith("page:") else f"page:{clean_target or 'dashboard'}"
+        th = ai_harness.normalize_widget_theme(str(theme or "surface"), slot=slot_val, category="panel")
+        base_id = str(addon_id or "").strip()
+        if base_id:
+            aid = ai_harness.validate_addon_id(base_id)
+        else:
+            existing = {a["id"] for a in addons_loader.discover_addons()}
+            idx = 1
+            while f"panel_template_{idx}" in existing:
+                idx += 1
+            aid = f"panel_template_{idx}"
+        title_fr = str(name or "").strip() or f"Panneau ({clean_target or 'page'})"
+        title_ar = f"لوحة ({clean_target or 'page'})" if not str(name or "").strip() else str(name).strip()
+        res = ai_harness.scaffold_addon(
+            aid,
+            title_fr,
+            name_ar=title_ar,
+            description="Modèle de panneau fonctionnel dynamique prêt à intégrer dans une page existante.",
+            description_ar="قالب لوحة وظائف ديناميكية جاهز للإدماج في صفحة حالية.",
+            category="panel",
+            slot=slot_val,
+            icon="tools",
+            theme=th,
+            scopes=["read_farm"],
+            template="function_panel",
+        )
+        ver = ai_harness.verify_addon(aid)
+        if not ver.get("ok"):
+            raise ValueError("; ".join(ver.get("errors") or ["Erreur vérification panneau"]))
         if enable:
             addons_loader.set_addon_enabled(aid, True)
             res["enabled"] = True

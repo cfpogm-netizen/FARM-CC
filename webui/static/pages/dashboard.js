@@ -1,14 +1,63 @@
-/* Page Tableau de bord — extrait de pages.js (comportement inchangé). */
+/* Page Tableau de bord — KPIs, courbes et répartition visuelle sans listes ni tableaux. */
 (function () {
   'use strict';
-  let firstBoard = true;
-  const { html, raw, esc, t, fmt, $, $$, tag, icon, P, call, chartLine, chartBars, COLORS, num, sub, dateLabels, monthYearLabel, seriesPts, head, btn, section, panel, moreBtn, AGENDA } = PageCommon;
+  const { html, raw, esc, t, fmt, $, $$, icon, P, call, chartLine, chartBars, chartDonut, COLORS, dateLabels, monthYearLabel, seriesPts, head, btn, section, panel } = PageCommon;
+
+  function compactNum(v) {
+    const n = Number(v || 0);
+    const abs = Math.abs(n);
+    if (abs >= 1000000) return (Math.round(n / 100000) / 10) + 'M';
+    if (abs >= 10000) return Math.round(n / 1000) + 'k';
+    if (abs >= 1000) return (Math.round(n / 100) / 10) + 'k';
+    return fmt.int(n);
+  }
+
+  function sumNums(arr, getter) {
+    return arr.reduce((acc, item) => acc + (Number(getter(item)) || 0), 0);
+  }
+
+  function buildMilkStats(series) {
+    const valid = (series || []).filter(s => s && s.liters != null && isFinite(s.liters));
+    if (!valid.length) return { total: 0, avgDay: 0, peak: 0, deltaPct: null };
+    const total = sumNums(valid, s => s.liters);
+    const avgDay = total / valid.length;
+    const peak = valid.reduce((m, s) => Math.max(m, Number(s.liters) || 0), 0);
+    let deltaPct = null;
+    if (valid.length >= 8) {
+      const half = Math.floor(valid.length / 2);
+      const prev = sumNums(valid.slice(0, half), s => s.liters) / half;
+      const cur = sumNums(valid.slice(valid.length - half), s => s.liters) / half;
+      if (prev > 0) deltaPct = Math.round(((cur - prev) / prev) * 100);
+    }
+    return { total, avgDay, peak, deltaPct };
+  }
+
+  function renderBenchRow(label, actual, target) {
+    const val = actual == null || !isFinite(actual) ? null : Number(actual);
+    const maxScale = Math.max(target * 1.5, val || 0, 1);
+    const pct = val != null ? Math.min(100, Math.round((val / maxScale) * 100)) : 0;
+    const targetPct = Math.min(96, Math.round((target / maxScale) * 100));
+    const ok = val != null && val <= target;
+    const warn = val != null && val > target && val <= target * 1.25;
+    const cls = val == null ? 'is-empty' : ok ? 'is-ok' : warn ? 'is-warn' : 'is-bad';
+    return html`<div class="dash-bench-item ${cls}">
+      <div class="dash-bench-top">
+        <span class="dash-bench-lbl">${label}</span>
+        <span class="dash-bench-val num">${val != null ? fmt.int(val) : '—'} <small>${t('j')} / ${t('cible')} ${fmt.int(target)}${t('j')}</small></span>
+      </div>
+      <div class="dash-bench-track">
+        <div class="dash-bench-fill" style="width:${pct}%"></div>
+        <span class="dash-bench-target" style="--target:${targetPct}%" title="${t('Cible')}: ${target} ${t('j')}"></span>
+      </div>
+    </div>`;
+  }
 
   P.dashboard = {
     title: () => t('Tableau de bord'),
     _dateFrom: '',
     _dateTo: '',
     _scope: 'all',
+    _donutMode: 'phases',
     async load() {
       const df = P.dashboard._dateFrom || null;
       const dt = P.dashboard._dateTo || null;
@@ -21,29 +70,14 @@
       return Object.assign({}, cowDash, { farm: farmDash, catalog: cat });
     },
     view(d) {
-      const c = d.counts, items = d.agenda, tasks = d.tasks, total = items.length + tasks.length;
-      const order = ['ia_repeat', 'heifer_ia_repeat', 'calving', 'dry', 'dg', 'ia'], rank = x => { const i = order.indexOf(x.type); return i < 0 ? 99 : i; };
-      const rows = items.slice().sort((a, b) => rank(a) - rank(b) || (a.days_to_calving ?? a.days_to_dry ?? 0) - (b.days_to_calving ?? b.days_to_dry ?? 0));
-      const when = it => {
-        if (it.type === 'ia_repeat' || it.type === 'heifer_ia_repeat') return [t('{n} IA · véto / paillette', { n: it.n_ia || 4 }), true];
-        if (it.type === 'calving') { const n = it.days_to_calving; return n < 0 ? [fmt.late(n), true] : [fmt.rel(n), false]; }
-        if (it.type === 'dry') return [fmt.rel(it.days_to_dry), false];
-        if (it.type === 'ia') return [t('vêlée il y a {n} j', { n: it.days_since_calving }), false];
-        return [t('IA à contrôler'), false];
-      };
-      const board = d.board, phases = ['pregnant', 'inseminated', 'heat', 'open', 'dry'];
-      const count = p => board.filter(b => b.phase === p).length;
-      const pts = seriesPts(d.milk_series, 'liters', 'L');
-      const withdrawals = d.withdrawals;
-      const k = d.kpis;
-      const MAX_BOARD = 18;
-      const visibleBoard = board.slice(0, MAX_BOARD);
-      const maxRows = Math.min(4, rows.length), maxTasks = Math.max(0, 6 - maxRows);
-      const combinedShown = rows.slice(0, maxRows).length + tasks.slice(0, maxTasks).length;
-      const extraSignals = d.heifer_dg.length + d.weaning.length;
-      const agendaFoot = (total > combinedShown || extraSignals > 0)
-        ? html`<button type="button" class="more-chip" data-more="dash-agenda">${total > combinedShown ? `+${total - combinedShown} · ` : ''}${t('Voir tout ({n})', { n: total + extraSignals })}</button>`
-        : '';
+      const c = d.counts || { cows: 0, heifers: 0, calves: 0 };
+      const items = d.agenda || [];
+      const tasks = d.tasks || [];
+      const board = d.board || [];
+      const withdrawals = d.withdrawals || [];
+      const k = d.kpis || {};
+      const pts = seriesPts(d.milk_series || [], 'liters', 'L');
+      const milkStats = buildMilkStats(d.milk_series || []);
 
       const farm = d.farm || null;
       const fk = (farm && farm.kpis) || {};
@@ -51,15 +85,64 @@
       const crops = (farm && farm.enabled_crops) || [];
       const plots = (farm && farm.cultivations) || [];
       const farmAlerts = (farm && farm.alerts) || [];
-      const finMonths = (farm && farm.finance && farm.finance.months) || [];
+      const fin = (farm && farm.finance) || {};
+      const finMonths = fin.months || [];
       const catSp = (d.catalog && d.catalog.animal_types) || [];
       const catCr = (d.catalog && d.catalog.crop_types) || [];
       const spLabel = s => I18N.lang === 'ar' ? (s.name_ar || s.name_fr || s.code) : (s.name_fr || s.name_ar || s.code);
       const scopeCur = P.dashboard._scope || 'all';
 
+      const totalAnimals = fk.total_animals != null ? fk.total_animals : (c.cows + c.heifers + c.calves);
+      const activeSpecies = fk.active_species || Math.max(1, spCards.length);
+      const totalCalvingsUpcoming = sumNums(d.upcoming_calvings || [], m => (m.cows || 0) + (m.heifers || 0));
+
+      const overdueTasks = tasks.filter(x => x.overdue || (x.due_date && fmt.days(x.due_date) < 0)).length;
+      const critCount = farmAlerts.filter(a => a.severity === 'critical').length + withdrawals.length;
+      const warnCount = farmAlerts.filter(a => a.severity === 'warning').length + items.length;
+      const infoCount = farmAlerts.filter(a => a.severity === 'info').length;
+      const attentionTotal = critCount + (fk.low_stock_count || 0) + overdueTasks + items.length;
+      const attentionRoute = withdrawals.length ? '#/health' : (fk.low_stock_count ? '#/warehouse' : (overdueTasks || tasks.length ? '#/tasks' : '#/alerts'));
+      const primarySpeciesRoute = spCards.length && spCards[0].code !== 'cows' ? `#/species/${spCards[0].code}` : '#/herd';
+      const primaryCropRoute = crops.length ? `#/crop/${crops[0].code}` : '#/warehouse';
+
+      const phaseDefs = [
+        { key: 'pregnant', label: t(GT.PHASE.pregnant), color: COLORS.cow },
+        { key: 'inseminated', label: t(GT.PHASE.inseminated), color: COLORS.blue },
+        { key: 'heat', label: t(GT.PHASE.heat), color: '#de8729' },
+        { key: 'open', label: t(GT.PHASE.open), color: '#f2c316' },
+        { key: 'dry', label: t(GT.PHASE.dry), color: COLORS.hay },
+      ];
+      const phaseSegs = phaseDefs.map(p => ({
+        label: p.label,
+        value: board.filter(b => b.phase === p.key).length,
+        color: p.color,
+        route: '#/repro',
+      }));
+
+      const spPalette = [COLORS.cow, COLORS.blue, '#de8729', '#7a6aa8', '#c6a05a', COLORS.red];
+      const speciesSegs = spCards.map((s, idx) => ({
+        label: spLabel(s),
+        value: Number(s.headcount || 0),
+        color: spPalette[idx % spPalette.length],
+        route: s.code === 'cows' ? '#/herd' : `#/species/${s.code}`,
+      }));
+
+      const hasMultiSpecies = spCards.length > 1;
+      const donutMode = hasMultiSpecies && P.dashboard._donutMode === 'species' ? 'species' : 'phases';
+
+      const profitVal = Number(fk.profit || 0);
+      const revVal = Number(fk.revenue || 0);
+      const expVal = Number(fk.expenses || 0);
+      const revShare = (revVal + expVal) > 0 ? Math.round((revVal / (revVal + expVal)) * 100) : 50;
+
+      const sevTotal = critCount + warnCount + infoCount;
+      const critW = sevTotal > 0 ? Math.round((critCount / sevTotal) * 100) : 0;
+      const warnW = sevTotal > 0 ? Math.round((warnCount / sevTotal) * 100) : 0;
+      const infoW = sevTotal > 0 ? Math.max(0, 100 - critW - warnW) : 0;
+
       return html`
         ${head(fmt.long(GT.meta.today).replace(/^./, s => s.toUpperCase()),
-          t('{a} espèce(s) · {n} sujets · {h} ha cultivés.', { a: fk.active_species || 1, n: fk.total_animals || (c.cows + c.heifers + c.calves), h: fmt.num(fk.total_crop_ha || 0, 1) }),
+          t('{a} espèce(s) · {n} sujets · {h} ha cultivés.', { a: activeSpecies, n: totalAnimals, h: fmt.num(fk.total_crop_ha || 0, 1) }),
           html`${btn('event', t('Événement'), 'primary', 'plus')}${btn('herdmilk', t('Lait du jour'), '', 'plus')}<button type="button" class="btn" data-scan-qr>${icon('qrcode')}${t('Scanner QR')}</button>`)}
 
         <div id="gt-intervention-slot"></div>
@@ -89,116 +172,331 @@
             <button type="button" class="btn small" data-df-apply>${t('Appliquer')}</button>
             ${(P.dashboard._dateFrom || P.dashboard._dateTo || scopeCur !== 'all') ? html`<button type="button" class="btn small ghost" data-df-reset>${t('Réinitialiser')}</button>` : ''}
           </div>
-
-          <dl class="kpi-strip five">
-            <div><dt>${t('Total animaux')}</dt><dd>${fmt.int(fk.total_animals || 0)}<small>${t('{n} esp.', { n: fk.active_species || 1 })}</small></dd></div>
-            <div><dt>${t('Occupation enclos / bassins')}</dt><dd>${fmt.num(fk.occupancy_pct || 0, 1)} %<small>${t('{n} hab.', { n: fk.total_habitats || 0 })}</small></dd></div>
-            <div><dt>${t('Parcelles actives')}</dt><dd>${fmt.int(fk.active_plots_count || 0)}<small>${fmt.num(fk.total_crop_ha || 0, 1)} ${t('ha')}</small></dd></div>
-            <div><dt>${t('Stocks faibles entrepôt')}</dt><dd style="color:${fk.low_stock_count ? 'var(--red)' : 'inherit'}">${fmt.int(fk.low_stock_count || 0)}<small>${fmt.int(fk.warehouse_value || 0)} ${t('DA')}</small></dd></div>
-            <div><dt>${t('Recettes / Dépenses')}</dt><dd style="color:${(fk.profit || 0) < 0 ? 'var(--red)' : 'var(--green)'}">${fmt.int(fk.profit || 0)}<small>${t('DA')}</small></dd></div>
-          </dl>
         ` : ''}
 
-        ${withdrawals.length ? html`<div class="alert-band" role="alert">${icon('warn')}<div><b>${t('Lait à écarter')}</b><div>${withdrawals.slice(0, 5).map(w => html`${tag({ id: w.animal_id, kind: w.animal_type, number: w.animal_number, phase: 'open' }, { size: 'sm', plain: 1 })} ${t("jusqu'au {d}", { d: fmt.date(w.withdrawal_until, { day: 'numeric', month: 'long' }) })} `)}${withdrawals.length > 5 ? html`<button type="button" class="btn small" style="margin-inline-start:8px" data-more="dash-wd">+${withdrawals.length - 5} · ${t('Voir tout')}</button>` : ''}</div></div></div>` : ''}
+        <div class="kpi-strip dash-kpi-hero" role="region" aria-label="${t('Indicateurs clés')}">
+          <button type="button" class="dash-kpi-card" data-go="${primarySpeciesRoute}">
+            <div class="dash-kpi-top">
+              <span class="dash-kpi-lbl">${t('Cheptel actif')}</span>
+              <span class="dash-kpi-ic">${icon('cow')}</span>
+            </div>
+            <div class="dash-kpi-val num">${fmt.int(totalAnimals)}</div>
+            <div class="dash-kpi-sub">
+              <span>${t('{n} esp.', { n: activeSpecies })} · ${fmt.num(fk.occupancy_pct || 0, 0)}% ${t('occ.')}</span>
+            </div>
+            <div class="dash-kpi-bar"><i style="width:${Math.min(100, Math.round(fk.occupancy_pct || 0))}%;background:var(--green)"></i></div>
+          </button>
 
-        ${farmAlerts.length ? html`
-          <div class="panel" style="margin-top:16px">
-            <div class="panel-head"><h2>${t('Alertes opérationnelles de la ferme')}</h2><span class="aside">${fmt.int(farmAlerts.length)}</span></div>
-            <div class="panel-body">
-              ${farmAlerts.slice(0, 5).map(al => html`<div class="row-line go" data-go="${al.route || '#/dashboard'}">
-                <span class="badge-soft ${al.severity === 'critical' ? 'bad' : al.severity === 'warning' ? 'warn' : 'ok'}">${al.kind === 'low_stock' ? t('Stock') : al.kind === 'upcoming_harvest' ? t('Récolte') : al.kind === 'characteristics_season' ? t('Saison') : al.kind === 'species_task' ? t('Tâche') : t('Alerte')}</span>
-                <div class="grow"><b>${al.title}</b>${al.detail ? html` <span class="muted">· ${al.detail}</span>` : ''}</div>
-              </div>`)}
+          <button type="button" class="dash-kpi-card" data-go="#/milk">
+            <div class="dash-kpi-top">
+              <span class="dash-kpi-lbl">${t('Lait moyen / vache')}</span>
+              <span class="dash-kpi-ic is-blue">${icon('milk')}</span>
+            </div>
+            <div class="dash-kpi-val num">${d.recent_avg != null ? fmt.num(d.recent_avg, 1) : '—'}<small>${d.recent_avg != null ? t('L/j') : ''}</small></div>
+            <div class="dash-kpi-sub">
+              <span>${t('30 j')}: <b>${compactNum(milkStats.total)} ${t('L')}</b></span>
+              ${milkStats.deltaPct != null ? html`<span class="dash-delta ${milkStats.deltaPct >= 0 ? 'is-up' : 'is-down'}">${milkStats.deltaPct >= 0 ? '+' : ''}${milkStats.deltaPct}%</span>` : ''}
+            </div>
+            <div class="dash-kpi-bar"><i style="width:${milkStats.peak > 0 ? Math.min(100, Math.round((milkStats.avgDay / milkStats.peak) * 100)) : 0}%;background:var(--blue)"></i></div>
+          </button>
+
+          <button type="button" class="dash-kpi-card" data-go="#/costs">
+            <div class="dash-kpi-top">
+              <span class="dash-kpi-lbl">${t('Résultat net')}</span>
+              <span class="dash-kpi-ic ${profitVal < 0 ? 'is-red' : 'is-green'}">${icon('calendar')}</span>
+            </div>
+            <div class="dash-kpi-val num" style="color:${profitVal < 0 ? 'var(--red)' : 'var(--green)'}">${profitVal > 0 ? '+' : ''}${compactNum(profitVal)}<small>${t('DA')}</small></div>
+            <div class="dash-kpi-sub">
+              <span>${t('Marge')}: <b>${fmt.num(fk.margin_pct || 0, 1)}%</b></span>
+              <span>${compactNum(revVal)} / ${compactNum(expVal)}</span>
+            </div>
+            <div class="dash-kpi-bar"><i style="width:${revShare}%;background:${profitVal < 0 ? 'var(--red)' : 'var(--green)'}"></i></div>
+          </button>
+
+          <button type="button" class="dash-kpi-card" data-go="${attentionRoute}">
+            <div class="dash-kpi-top">
+              <span class="dash-kpi-lbl">${t('Vigilance ferme')}</span>
+              <span class="dash-kpi-ic ${attentionTotal ? 'is-warn' : 'is-green'}">${icon('warn')}</span>
+            </div>
+            <div class="dash-kpi-val num" style="color:${critCount ? 'var(--red)' : attentionTotal ? 'var(--orange)' : 'var(--green)'}">${fmt.int(attentionTotal)}</div>
+            <div class="dash-kpi-sub">
+              <span>${attentionTotal ? t('Points à suivre') : t('Tout est à jour')}</span>
+            </div>
+            <div class="dash-kpi-bar"><i style="width:${attentionTotal ? Math.min(100, attentionTotal * 14) : 100}%;background:${critCount ? 'var(--red)' : attentionTotal ? 'var(--orange)' : 'var(--green)'}"></i></div>
+          </button>
+
+          <button type="button" class="dash-kpi-card" data-go="${crops.length ? primaryCropRoute : '#/warehouse'}">
+            <div class="dash-kpi-top">
+              <span class="dash-kpi-lbl">${crops.length ? t('Cultures & Stocks') : t('Entrepôt')}</span>
+              <span class="dash-kpi-ic">${icon(crops.length ? 'sprout' : 'warehouse')}</span>
+            </div>
+            <div class="dash-kpi-val num">${crops.length ? fmt.num(fk.total_crop_ha || 0, 1) : compactNum(fk.warehouse_value || 0)}<small>${crops.length ? t('ha') : t('DA')}</small></div>
+            <div class="dash-kpi-sub">
+              <span>${crops.length ? t('{n} parcelle(s)', { n: fk.active_plots_count || 0 }) : t('Valeur stock')} · ${t('{n} faible(s)', { n: fk.low_stock_count || 0 })}</span>
+            </div>
+            <div class="dash-kpi-bar"><i style="width:${fk.low_stock_count ? 35 : 88}%;background:${fk.low_stock_count ? 'var(--orange)' : 'var(--conifer-3)'}"></i></div>
+          </button>
+        </div>
+
+        ${withdrawals.length ? html`<div class="dash-wd-strip" role="alert">
+          <div class="dash-wd-info">
+            ${icon('warn')}
+            <div>
+              <strong>${t('Lait à écarter')} : ${fmt.int(withdrawals.length)}</strong>
+              <span>${t("Délai d'attente sanitaire actif sur le troupeau laitier")}</span>
             </div>
           </div>
-        ` : ''}
+          <div class="dash-wd-acts">
+            <button type="button" class="btn small" data-more="dash-wd">${t('Voir les numéros')}</button>
+            <button type="button" class="btn small ghost" data-go="#/health">${t('Santé')} →</button>
+          </div>
+        </div>` : ''}
 
-        ${spCards.length ? section(t('Élevages actifs'), html`
-          <div class="species-cards-grid">
+        <div class="dash-grid-main">
+          ${panel(t('Courbe de production laitière (30 j)'), html`
+            <div class="dash-chart-stats">
+              <div class="dash-mini-stat">
+                <span>${t('Volume 30 j')}</span>
+                <strong class="num">${fmt.int(milkStats.total)} <small>${t('L')}</small></strong>
+              </div>
+              <div class="dash-mini-stat">
+                <span>${t('Moyenne / jour')}</span>
+                <strong class="num">${fmt.int(milkStats.avgDay)} <small>${t('L')}</small></strong>
+              </div>
+              <div class="dash-mini-stat">
+                <span>${t('Pic journalier')}</span>
+                <strong class="num">${fmt.int(milkStats.peak)} <small>${t('L')}</small></strong>
+              </div>
+            </div>
+            ${chartLine({
+              points: pts,
+              smooth: true,
+              area: true,
+              color: COLORS.blue,
+              height: 225,
+              xLabels: dateLabels(pts, 5),
+              yFmt: v => fmt.int(v),
+              avg: milkStats.avgDay > 0 ? { value: milkStats.avgDay, label: `${t('Moy.')} ${fmt.int(milkStats.avgDay)} L` } : null,
+              label: t('Lait livré'),
+              emptyHtml: `<p class="muted" style="margin:0 0 10px">${esc(t('Pas encore de lait saisi.'))}</p><button type="button" class="btn small primary" data-do="herdmilk">${esc(t('Lait du jour'))}</button>`,
+            })}
+          `, {
+            cls: 'dash-panel',
+            aside: html`<a href="#/milk" class="dash-aside-link">${t('Analyse lait')} →</a>`,
+            foot: html`<span class="muted">${d.recent_avg != null ? t('Moyenne récente : {v} L par vache et par jour.', { v: fmt.num(d.recent_avg) }) : t('Saisissez le lait du jour pour suivre la moyenne par vache.')}</span>`,
+          })}
+
+          <div class="panel dash-panel">
+            <div class="panel-head">
+              <h2>${donutMode === 'species' ? t('Répartition par espèce') : t('Cycle du troupeau bovin')}</h2>
+              ${hasMultiSpecies ? html`
+                <div class="tabs dash-mini-tabs" role="tablist">
+                  <button type="button" role="tab" data-dash-donut="phases" aria-selected="${donutMode === 'phases'}">${t('Cycle')}</button>
+                  <button type="button" role="tab" data-dash-donut="species" aria-selected="${donutMode === 'species'}">${t('Espèces')}</button>
+                </div>
+              ` : html`<a href="#/herd" class="dash-aside-link">${t('Troupeau')} →</a>`}
+            </div>
+            <div class="panel-body dash-donut-body">
+              ${donutMode === 'species'
+                ? chartDonut({
+                    segments: speciesSegs,
+                    centerValue: fmt.int(totalAnimals),
+                    centerLabel: t('Sujets'),
+                    size: 174,
+                    thickness: 22,
+                    label: t('Répartition par espèce'),
+                  })
+                : chartDonut({
+                    segments: phaseSegs,
+                    centerValue: fmt.int(board.length),
+                    centerLabel: t('Vaches'),
+                    size: 174,
+                    thickness: 22,
+                    label: t('Cycle du troupeau bovin'),
+                  })}
+            </div>
+            <div class="panel-foot">
+              <span class="muted">${t('Cliquez sur un segment pour ouvrir la section')}</span>
+              <a href="${donutMode === 'species' ? primarySpeciesRoute : '#/repro'}" class="dash-aside-link">${t('Ouvrir')} →</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-grid-split">
+          ${panel(t('Flux financiers mensuels'), finMonths.length ? html`
+            <div class="dash-chart-stats">
+              <div class="dash-mini-stat">
+                <span>${t('Recettes (DA)')}</span>
+                <strong class="num" style="color:var(--green)">${compactNum(revVal)} <small>${t('DA')}</small></strong>
+              </div>
+              <div class="dash-mini-stat">
+                <span>${t('Dépenses (DA)')}</span>
+                <strong class="num" style="color:var(--red)">${compactNum(expVal)} <small>${t('DA')}</small></strong>
+              </div>
+              <div class="dash-mini-stat">
+                <span>${t('Marge')}</span>
+                <strong class="num" style="color:${profitVal < 0 ? 'var(--red)' : 'var(--green)'}">${fmt.num(fk.margin_pct || 0, 1)}%</strong>
+              </div>
+            </div>
+            <div class="legend-inline">
+              <span><i style="background:${COLORS.cow}"></i>${t('Recettes (DA)')}</span>
+              <span><i style="background:${COLORS.red}"></i>${t('Dépenses (DA)')}</span>
+            </div>
+            ${chartBars({
+              mode: 'grouped',
+              items: finMonths.map(m => ({ label: m.month.length >= 7 ? m.month.slice(2) : m.month, values: [m.revenue, m.expenses] })),
+              seriesLabels: [t('Recettes (DA)'), t('Dépenses (DA)')],
+              colors: [COLORS.cow, COLORS.red],
+              left: 48,
+              height: 196,
+              w: 640,
+              yFmt: v => compactNum(v),
+              valueFmt: v => fmt.int(v) + ' ' + t('DA'),
+              label: t('Recettes vs Dépenses'),
+            })}
+          ` : html`<div class="empty-state muted">
+            <b>${t('Aucune donnée financière')}</b>
+            <p style="margin:0 0 12px">${t('Ajoutez une dépense ou une recette pour afficher la courbe mensuelle.')}</p>
+            <button type="button" class="btn small primary" data-go="#/costs">${t('Coûts et finances')} →</button>
+          </div>`, {
+            cls: 'dash-panel',
+            aside: html`<a href="#/costs" class="dash-aside-link">${t('Finances')} →</a>`,
+          })}
+
+          ${panel(t('Vêlages attendus (6 mois)'), (d.upcoming_calvings && d.upcoming_calvings.length) ? html`
+            <div class="legend-inline">
+              <span><i style="background:${COLORS.cow}"></i>${t('Vaches')}</span>
+              <span><i style="background:${COLORS.heifer}"></i>${t('Génisses')}</span>
+            </div>
+            ${chartBars({
+              items: d.upcoming_calvings.map(m => ({ label: monthYearLabel(m), values: [m.cows, m.heifers] })),
+              seriesLabels: [t('Vaches'), t('Génisses')],
+              colors: [COLORS.cow, COLORS.heifer],
+              height: 205,
+              w: 600,
+              label: t('Vêlages attendus'),
+            })}
+          ` : html`<div class="empty-state muted">
+            <b>${t('Aucune naissance prévue.')}</b>
+            <button type="button" class="btn small" data-go="#/repro">${t('Reproduction')} →</button>
+          </div>`, {
+            cls: 'dash-panel',
+            aside: html`<span class="aside num">${t('{n} prévu(s)', { n: totalCalvingsUpcoming })}</span>`,
+            foot: html`<span class="muted">${t('Prévisions basées sur les gestations confirmées')}</span><a href="#/repro" class="dash-aside-link">${t('Calendrier')} →</a>`,
+          })}
+        </div>
+
+        <div class="dash-grid-split">
+          <div class="panel dash-panel">
+            <div class="panel-head">
+              <h2>${t('Pouls opérationnel & risques')}</h2>
+              <a href="#/alerts" class="dash-aside-link">${t('Centre alertes')} →</a>
+            </div>
+            <div class="panel-body">
+              <div class="dash-pulse-grid">
+                <button type="button" class="dash-pulse-tile ${withdrawals.length ? 'is-crit' : 'is-ok'}" data-go="#/health">
+                  <span class="dash-pulse-lbl">${t('Retraits lait')}</span>
+                  <strong class="num">${fmt.int(withdrawals.length)}</strong>
+                  <small>${withdrawals.length ? t('À écarter') : t('Tout livrable')}</small>
+                </button>
+                <button type="button" class="dash-pulse-tile ${(overdueTasks || tasks.length) ? 'is-warn' : 'is-ok'}" data-go="#/tasks">
+                  <span class="dash-pulse-lbl">${t('Tâches ouvertes')}</span>
+                  <strong class="num">${fmt.int(tasks.length)}</strong>
+                  <small>${overdueTasks ? t('{n} en retard', { n: overdueTasks }) : t('À jour')}</small>
+                </button>
+                <button type="button" class="dash-pulse-tile ${fk.low_stock_count ? 'is-crit' : 'is-ok'}" data-go="#/warehouse">
+                  <span class="dash-pulse-lbl">${t('Stocks faibles')}</span>
+                  <strong class="num">${fmt.int(fk.low_stock_count || 0)}</strong>
+                  <small>${compactNum(fk.warehouse_value || 0)} ${t('DA')}</small>
+                </button>
+                <button type="button" class="dash-pulse-tile ${items.length ? 'is-warn' : 'is-ok'}" data-go="#/alerts">
+                  <span class="dash-pulse-lbl">${t('Rappels repro')}</span>
+                  <strong class="num">${fmt.int(items.length)}</strong>
+                  <small>${d.heifer_dg && d.heifer_dg.length ? t('+{n} génisses DG', { n: d.heifer_dg.length }) : t('Cycle suivi')}</small>
+                </button>
+              </div>
+
+              <div class="dash-sev-box">
+                <div class="dash-sev-head">
+                  <span>${t('Répartition des alertes actives')}</span>
+                  <strong class="num">${fmt.int(sevTotal)}</strong>
+                </div>
+                <div class="dash-sev-bar" aria-label="${t('Gravité des alertes')}">
+                  ${sevTotal > 0 ? html`
+                    ${critW > 0 ? html`<i class="is-crit" style="width:${critW}%"></i>` : ''}
+                    ${warnW > 0 ? html`<i class="is-warn" style="width:${warnW}%"></i>` : ''}
+                    ${infoW > 0 ? html`<i class="is-info" style="width:${infoW}%"></i>` : ''}
+                  ` : html`<i class="is-ok" style="width:100%"></i>`}
+                </div>
+                <div class="dash-sev-legend">
+                  <span><i style="background:var(--red)"></i>${t('Critiques')} : <b class="num">${fmt.int(critCount)}</b></span>
+                  <span><i style="background:var(--orange)"></i>${t('Attention')} : <b class="num">${fmt.int(warnCount)}</b></span>
+                  <span><i style="background:var(--blue)"></i>${t('Info')} : <b class="num">${fmt.int(infoCount)}</b></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel dash-panel">
+            <div class="panel-head">
+              <h2>${t('Repères de reproduction')}</h2>
+              <a href="#/repro" class="dash-aside-link">${t('Reproduction')} →</a>
+            </div>
+            <div class="panel-body">
+              <div class="dash-bench-list">
+                ${renderBenchRow(t('Vêlage à première chaleur'), k.avg_ivc1, 45)}
+                ${renderBenchRow(t('Vêlage à première IA'), k.avg_vi1, 65)}
+                ${renderBenchRow(t('Vêlage à IA fécondante'), k.avg_vif, 95)}
+                ${renderBenchRow(t('Entre deux vêlages'), k.avg_ivv, 385)}
+              </div>
+            </div>
+            <div class="panel-foot">
+              <span class="muted">${t('Moyennes observées par rapport aux objectifs laitiers')}</span>
+              ${k.avg_lact_months != null ? html`<span class="num muted">${t('Lact. moy.')} ${fmt.num(k.avg_lact_months, 1)} ${t('mois')}</span>` : ''}
+            </div>
+          </div>
+        </div>
+
+        ${(spCards.length > 1 || crops.length) ? section(t('Ateliers & surfaces'), html`
+          <div class="dash-atelier-grid">
             ${spCards.map(s => {
-              const ch = s.characteristics || {};
-              const pills = []
-                .concat((ch.badges || []).slice(0, 2).map(b => ({ label: I18N.lang === 'ar' ? (b.label_ar || b.label_fr) : (b.label_fr || b.label_ar), cls: b.active_now ? 'green' : 'dry' })))
-                .concat((ch.traits || []).slice(0, 2).map(tr => ({ label: I18N.lang === 'ar' ? (tr.label_ar || tr.label_fr) : (tr.label_fr || tr.label_ar), cls: 'blue' })))
-                .filter(p => p.label)
-                .slice(0, 3);
-              return html`<button type="button" class="species-card" data-go="${s.code === 'cows' ? '#/herd' : ('#/species/' + s.code)}">
-                <div class="sp-card-top">
+              const occPct = Math.min(100, Math.round(s.occupancy_pct || 0));
+              return html`<button type="button" class="dash-atelier-card" data-go="${s.code === 'cows' ? '#/herd' : ('#/species/' + s.code)}">
+                <div class="dash-atelier-head">
                   <span class="sp-title-ic">${icon(s.icon || 'paw')}</span>
                   <b>${spLabel(s)}</b>
-                  <span class="pill ${s.habitat_type === 'pond' ? 'blue' : 'green'}">${fmt.int(s.headcount || 0)}</span>
+                  <span class="dash-atelier-num num">${fmt.int(s.headcount || 0)}</span>
                 </div>
-                <div class="sp-card-meta">
-                  <span>${s.habitat_type === 'pond' ? t('Bassins') : t('Enclos')}: <b>${fmt.int(s.habitats_count || 0)}</b></span>
-                  <span>${t('Occ.')}: <b>${fmt.num(s.occupancy_pct || 0, 0)} %</b></span>
+                <div class="dash-atelier-meta">
+                  <span>${s.habitat_type === 'pond' ? t('Bassins') : t('Enclos')} : ${fmt.int(s.habitats_count || 0)}</span>
+                  <span class="num">${occPct}% ${t('occ.')}</span>
                 </div>
-                ${pills.length ? html`<div class="tag-row tight" style="margin-top:6px">
-                  ${pills.map(p => html`<span class="pill ${p.cls}" style="font-size:11px">${p.label}</span>`)}
-                </div>` : ''}
+                <div class="dash-kpi-bar"><i style="width:${occPct}%;background:${s.habitat_type === 'pond' ? 'var(--blue)' : 'var(--green)'}"></i></div>
               </button>`;
             })}
-          </div>
-        `) : ''}
-
-        ${(crops.length || plots.length) ? section(t('Cultures fourragères & céréalières'), html`
-          <div class="crop-strip-grid">
             ${crops.map(cr => {
               const pList = plots.filter(p => p.crop_type_code === cr.code);
-              const ha = pList.reduce((acc, p) => acc + Number(p.area_ha || 0), 0);
-              return html`<button type="button" class="species-card is-crop" data-go="#/crop/${cr.code}">
-                <div class="sp-card-top">
+              const ha = sumNums(pList, p => p.area_ha || 0);
+              const maxHa = Math.max(1, Number(fk.total_crop_ha || ha || 1));
+              const share = Math.min(100, Math.round((ha / maxHa) * 100));
+              return html`<button type="button" class="dash-atelier-card is-crop" data-go="#/crop/${cr.code}">
+                <div class="dash-atelier-head">
                   <span class="sp-title-ic">${icon(cr.icon || 'sprout')}</span>
                   <b>${spLabel(cr)}</b>
-                  <span class="pill green">${fmt.int(pList.length)}</span>
+                  <span class="dash-atelier-num num">${fmt.num(ha, 1)} <small>${t('ha')}</small></span>
                 </div>
-                <div class="sp-card-meta">
-                  <span>${t('Surface')}: <b>${fmt.num(ha, 1)} ${t('ha')}</b></span>
-                  <span>${t('Cycle')}: <b>${fmt.int(cr.growth_days || 90)} ${t('j')}</b></span>
+                <div class="dash-atelier-meta">
+                  <span>${t('{n} parcelle(s)', { n: pList.length })}</span>
+                  <span class="num">${fmt.int(cr.growth_days || 90)} ${t('j')}</span>
                 </div>
+                <div class="dash-kpi-bar"><i style="width:${pList.length ? Math.max(12, share) : 0}%;background:var(--green)"></i></div>
               </button>`;
             })}
           </div>
-        `, html`<a href="#/warehouse" class="muted">${t('Entrepôt')} →</a>`) : ''}
-
-        ${finMonths.length ? section(t('Recettes vs Dépenses mensuelles'), panel('', html`
-          <div class="legend-inline"><span><i style="background:${COLORS.cow}"></i>${t('Recettes (DA)')}</span><span><i style="background:${COLORS.red}"></i>${t('Dépenses (DA)')}</span></div>
-          ${chartBars({ items: finMonths.map(m => ({ label: m.month, values: [m.revenue, m.expenses] })), colors: [COLORS.cow, COLORS.red], height: 190, w: 720, label: t('Recettes vs Dépenses') })}
-        `, { cls: 'fixed-sm', aside: `${fmt.int(fk.revenue || 0)} / ${fmt.int(fk.expenses || 0)} ${t('DA')}` })) : ''}
-
-        <div class="cols two">
-          <div class="board fixed-panel" id="board">
-            <div class="board-head"><h2>${t('Le troupeau bovin')}</h2>
-              <div class="legend" role="group" aria-label="${t('Filtrer le troupeau')}">
-                ${phases.map(p => html`<button class="chip" data-f="${p}" aria-pressed="false" style="--c:${{ pregnant: 'var(--green)', inseminated: 'var(--blue)', heat: 'var(--orange)', open: 'var(--tag-y)', dry: 'var(--hay)' }[p]}"><i></i>${t(GT.PHASE[p])} <span class="n">${count(p)}</span></button>`)}
-                <button class="chip" data-f="alert" aria-pressed="false" style="--c:var(--red)"><i></i>${t('Avec alerte')} <span class="n">${board.filter(b => b.alerts.length).length}</span></button>
-              </div></div>
-            <div class="board-grid" id="board-grid">${visibleBoard.length ? visibleBoard.map((b, i) => tag(b, { cls: firstBoard ? 'drop' : '', attrs: `data-phase="${b.phase}" data-alert="${b.alerts.length ? 1 : 0}"`, style: `--i:${i}` })) : html`<div class="none">${t('Aucune vache enregistrée.')}</div>`}</div>
-            <div class="panel-foot" id="board-foot"><span class="muted" style="color:var(--mist);font-size:13px">${t('Total actuel : {n}', { n: board.length })}</span>${moreBtn('dash-board', board.length, MAX_BOARD)}</div>
-          </div>
-          ${panel(total ? t("{n} actions attendent aujourd'hui.", { n: total }) : t("Rien d'urgent aujourd'hui."),
-            rows.length || tasks.length
-              ? html`<ul class="agenda">
-                  ${rows.slice(0, maxRows).map(it => { const [w, late] = when(it); return html`<li class="go" data-go="#/animal/${it.kind}/${it.id}">${tag({ id: it.id, kind: it.kind, number: it.number, phase: 'open' }, { size: 'sm', plain: 1 })}<div class="what"><b>${t(AGENDA[it.type])}</b></div><span class="when ${late ? 'late' : ''}">${w}</span></li>`; })}
-                  ${tasks.slice(0, maxTasks).map(x => html`<li><button class="tick" data-do="done:${x.id}" aria-label="${t('Marquer comme terminée')}"></button><div class="what"><b>${x.title}</b><span class="muted">${x.animal_type === 'herd' ? t('Troupeau') : (x.number ? t(x.number) : '')}</span></div><span class="when ${fmt.days(x.due_date) < 0 ? 'late' : ''}">${fmt.days(x.due_date) < 0 ? fmt.late(fmt.days(x.due_date)) : fmt.rel(fmt.days(x.due_date))}</span></li>`)}
-                </ul>`
-              : GT.empty(t('Tout est à jour'), t('Aucune alerte de reproduction ni tâche en retard.')),
-            { cls: 'fixed-panel', aside: total ? `${total}` : '', foot: agendaFoot })}
-        </div>
-        ${section(t('Vêlages attendus'), panel('', html`<div class="legend-inline"><span><i style="background:${COLORS.cow}"></i>${t('Vaches')}</span><span><i style="background:${COLORS.heifer}"></i>${t('Génisses')}</span></div>
-          ${chartBars({ items: d.upcoming_calvings.map(m => ({ label: monthYearLabel(m), values: [m.cows, m.heifers] })), colors: [COLORS.cow, COLORS.heifer], height: 195, w: 720, label: t('Vêlages attendus') })}`, { cls: 'fixed-sm' }))}
-        <div class="cols two">
-          ${panel(t('Lait livré, 30 derniers jours'), html`${chartLine({ points: pts, area: true, color: COLORS.blue, height: 215, xLabels: dateLabels(pts, 5), yFmt: v => fmt.int(v), label: t('Lait livré'), empty: t('Pas encore de lait saisi.') })}`,
-            { cls: 'fixed-sm', foot: html`<span class="muted">${d.recent_avg != null ? t('Moyenne récente : {v} L par vache et par jour.', { v: fmt.num(d.recent_avg) }) : t('Saisissez le lait du jour pour suivre la moyenne par vache.')}</span>` })}
-          ${panel(t('Reproduction du troupeau'), html`<dl class="kpi-strip stack">
-            <div><dt>${t('Vêlage à première chaleur')}</dt><dd>${sub('', k.avg_ivc1)}<small>${t('jours')}</small></dd></div>
-            <div><dt>${t('Vêlage à première IA')}</dt><dd>${sub('', k.avg_vi1)}<small>${t('jours')}</small></dd></div>
-            <div><dt>${t('Vêlage à IA fécondante')}</dt><dd>${sub('', k.avg_vif)}<small>${t('jours')}</small></dd></div>
-            <div><dt>${t('Entre deux vêlages')}</dt><dd>${sub('', k.avg_ivv)}<small>${t('jours')}</small></dd></div></dl>`,
-            { cls: 'fixed-sm', aside: t('moyennes') })}
-        </div>`;
+        `, html`<a href="#/warehouse" class="dash-aside-link">${t('Entrepôt')} →</a>`) : ''}
+      `;
     },
     bind(root, d) {
-      firstBoard = false;
       const applyBtn = $('[data-df-apply]', root);
       if (applyBtn) {
         applyBtn.onclick = () => {
@@ -217,58 +515,29 @@
           GT.refresh();
         };
       }
-      const MAX_BOARD = 18;
-      let activeFilter = null;
-      const chips = $$('.chip[data-f]', root), grid = $('#board-grid', root), foot = $('#board-foot', root);
-      const getFiltered = () => !activeFilter ? d.board : d.board.filter(b => activeFilter === 'alert' ? (b.alerts && b.alerts.length) : b.phase === activeFilter);
-      const redrawBoard = () => {
-        const list = getFiltered();
-        const shown = list.slice(0, MAX_BOARD);
-        grid.innerHTML = shown.length ? shown.map((b, i) => tag(b, { cls: '', attrs: `data-phase="${b.phase}" data-alert="${b.alerts.length ? 1 : 0}"`, style: `--i:${i}` }).s).join('')
-          : `<div class="none">${esc(t('Aucun résultat'))}</div>`;
-        const mb = moreBtn('dash-board', list.length, MAX_BOARD).s;
-        foot.innerHTML = `<span class="muted" style="color:var(--mist);font-size:13px">${esc(t('Total actuel : {n}', { n: list.length }))}</span>${mb}`;
-      };
-      chips.forEach(ch => ch.addEventListener('click', () => {
-        const on = ch.getAttribute('aria-pressed') !== 'true';
-        chips.forEach(c => c.setAttribute('aria-pressed', 'false'));
-        ch.setAttribute('aria-pressed', String(on));
-        activeFilter = on ? ch.dataset.f : null;
-        redrawBoard();
-      }));
+      $$('[data-dash-donut]', root).forEach(btnEl => {
+        btnEl.addEventListener('click', () => {
+          const mode = btnEl.getAttribute('data-dash-donut');
+          if (mode && mode !== P.dashboard._donutMode) {
+            P.dashboard._donutMode = mode;
+            GT.refresh();
+          }
+        });
+      });
       root.addEventListener('click', e => {
         const more = e.target.closest('[data-more]');
         if (!more) return;
         const kind = more.dataset.more;
-        if (kind === 'dash-board') {
-          const list = getFiltered();
-          GT.openListModal(t('Tous les animaux ({n})', { n: list.length }),
-            `<div class="tag-row">${list.map(b => tag(b, { plain: 0 }).s).join('')}</div>`, true);
-        } else if (kind === 'dash-wd') {
+        if (kind === 'dash-wd') {
+          const withdrawals = d.withdrawals || [];
           GT.openListModal(t('Lait à écarter'),
-            d.withdrawals.map(w => html`<div class="row-line">${tag({ id: w.animal_id, kind: w.animal_type, number: w.animal_number, phase: 'open' }, { size: 'sm', plain: 1 })}<div class="grow"><b>${w.animal_number}</b></div><span class="pill red">${t("jusqu'au {d}", { d: fmt.date(w.withdrawal_until, { day: 'numeric', month: 'long' }) })}</span></div>`.s).join(''), false);
-        } else if (kind === 'dash-agenda') {
-          const order = ['ia_repeat', 'heifer_ia_repeat', 'calving', 'dry', 'dg', 'ia'], rank = x => { const i = order.indexOf(x.type); return i < 0 ? 99 : i; };
-          const rows = d.agenda.slice().sort((a, b) => rank(a) - rank(b) || (a.days_to_calving ?? a.days_to_dry ?? 0) - (b.days_to_calving ?? b.days_to_dry ?? 0));
-          const when = it => {
-            if (it.type === 'ia_repeat' || it.type === 'heifer_ia_repeat') return [t('{n} IA · véto / paillette', { n: it.n_ia || 4 }), true];
-            if (it.type === 'calving') { const n = it.days_to_calving; return n < 0 ? [fmt.late(n), true] : [fmt.rel(n), false]; }
-            if (it.type === 'dry') return [fmt.rel(it.days_to_dry), false];
-            if (it.type === 'ia') return [t('vêlée il y a {n} j', { n: it.days_since_calving }), false];
-            return [t('IA à contrôler'), false];
-          };
-          let body = '';
-          if (rows.length || d.tasks.length) {
-            body += '<ul class="agenda">' +
-              rows.map(it => { const [w, late] = when(it); return html`<li class="go" data-go="#/animal/${it.kind}/${it.id}">${tag({ id: it.id, kind: it.kind, number: it.number, phase: 'open' }, { size: 'sm', plain: 1 })}<div class="what"><b>${t(AGENDA[it.type])}</b></div><span class="when ${late ? 'late' : ''}">${w}</span></li>`.s; }).join('') +
-              d.tasks.map(x => html`<li><button class="tick" data-do="done:${x.id}" aria-label="${t('Marquer comme terminée')}"></button><div class="what"><b>${x.title}</b><span class="muted">${x.animal_type === 'herd' ? t('Troupeau') : (x.number ? t(x.number) : '')}</span></div><span class="when ${fmt.days(x.due_date) < 0 ? 'late' : ''}">${fmt.days(x.due_date) < 0 ? fmt.late(fmt.days(x.due_date)) : fmt.rel(fmt.days(x.due_date))}</span></li>`.s).join('') +
-              '</ul>';
-          }
-          if (d.heifer_dg.length) body += `<p class="muted">${esc(t('Génisses à diagnostiquer : {l}', { l: d.heifer_dg.join(', ') }))}</p>`;
-          if (d.weaning.length) body += `<p class="muted">${esc(t('Veaux proches du sevrage : {l}', { l: d.weaning.join(', ') }))}</p>`;
-          GT.openListModal(t('Toutes les actions ({n})', { n: rows.length + d.tasks.length + d.heifer_dg.length + d.weaning.length }), body, true);
+            withdrawals.map(w => html`<div class="row-line go" data-go="#/animal/${w.animal_type}/${w.animal_id}">
+              <div class="grow"><b>${w.animal_number}</b></div>
+              <span class="pill red">${t("jusqu'au {d}", { d: fmt.date(w.withdrawal_until, { day: 'numeric', month: 'long' }) })}</span>
+            </div>`.s).join(''), false);
         }
       });
+
       const intvSlot = $('#gt-intervention-slot', root);
       if (GT.runInterventions) {
         const critCount = (d.board || []).filter(b => b.alerts && b.alerts.length).length + (d.withdrawals || []).length + (d.tasks || []).filter(x => x.overdue).length;
@@ -281,5 +550,4 @@
       GT.loadBadge();
     },
   };
-
 })();

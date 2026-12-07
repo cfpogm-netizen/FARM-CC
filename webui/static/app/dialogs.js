@@ -30,9 +30,13 @@
     buttonsStyling: false,
   });
 
+  const SWAL_ICONS = { success: 'success', ok: 'success', error: 'error', err: 'error', danger: 'error', bad: 'error', warning: 'warning', warn: 'warning', info: 'info', question: 'question' };
+  const normalizeSwalIcon = (icon, fallback) => SWAL_ICONS[String(icon || '').toLowerCase()] || fallback;
+
   GT.toast = (msg, o) => {
     o = o || {};
-    const type = o.type || (o.error ? 'error' : o.warning ? 'warning' : o.info ? 'info' : 'success');
+    const rawType = o.type || (o.error ? 'error' : o.warning ? 'warning' : o.info ? 'info' : 'success');
+    const type = normalizeSwalIcon(rawType, 'success');
     if (hasSwal()) {
       const rtl = I18N.lang === 'ar';
       const toneCls = type === 'error' ? ' is-err' : type === 'warning' ? ' is-warn' : type === 'info' ? ' is-info' : '';
@@ -89,7 +93,7 @@
       return Swal.fire(Object.assign(swalBase(), {
         title: String(title || t('Informations')),
         text: String(message || ''),
-        icon: iconType || 'info',
+        icon: normalizeSwalIcon(iconType, 'info'),
         confirmButtonText: t('Compris'),
         customClass: {
           popup: 'gt-swal',

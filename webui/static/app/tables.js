@@ -256,11 +256,70 @@
     }
     return 1;
   }
+  const TABLE_MAX_VISIBLE_ROWS = 8;
+  let tableResizeBound = false;
+  let tableResizeRaf = 0;
+
+  function applyTableRowCap(table) {
+    const wrap = table && table.closest ? table.closest('.table-wrap') : null;
+    if (!wrap) return;
+    if (
+      table.closest('.gt-print-overlay')
+      || table.closest('.gt-print-doc')
+      || table.closest('.gt-swal-info')
+      || table.hasAttribute('data-no-row-cap')
+      || wrap.hasAttribute('data-no-row-cap')
+    ) {
+      wrap.classList.remove('is-row-capped');
+      wrap.classList.add('is-short-table');
+      if (wrap.dataset.gtAutoCap === '1') {
+        wrap.style.maxHeight = '';
+        delete wrap.dataset.gtAutoCap;
+      }
+      return;
+    }
+
+    const tbody = table.tBodies && table.tBodies[0];
+    const rows = tbody ? Array.from(tbody.rows) : [];
+    const customInline = Boolean(wrap.style.maxHeight) && wrap.dataset.gtAutoCap !== '1';
+
+    if (rows.length <= TABLE_MAX_VISIBLE_ROWS) {
+      wrap.classList.add('is-short-table');
+      wrap.classList.remove('is-row-capped');
+      if (wrap.dataset.gtAutoCap === '1') {
+        wrap.style.maxHeight = '';
+        delete wrap.dataset.gtAutoCap;
+      }
+      return;
+    }
+
+    wrap.classList.remove('is-short-table');
+    wrap.classList.add('is-row-capped');
+    if (customInline) return;
+
+    const lastVisible = rows[TABLE_MAX_VISIBLE_ROWS - 1];
+    if (lastVisible && lastVisible.offsetHeight > 0) {
+      const headEl = table.tHead;
+      const headH = headEl ? (headEl.getBoundingClientRect().height || headEl.offsetHeight || 0) : 0;
+      let rowsH = 0;
+      for (let i = 0; i < TABLE_MAX_VISIBLE_ROWS; i++) {
+        const r = rows[i];
+        rowsH += (r.getBoundingClientRect ? r.getBoundingClientRect().height : 0) || r.offsetHeight || 0;
+      }
+      if (rowsH > 0) {
+        const exactPx = Math.max(240, Math.ceil(headH + rowsH + 2));
+        wrap.style.maxHeight = exactPx + 'px';
+        wrap.dataset.gtAutoCap = '1';
+      }
+    }
+  }
+
   function enhanceTables(root) {
     const scope = root || $('#main');
     if (!scope || tableSorting) return;
     const mainRoot = $('#main');
     $$('table.t', scope).forEach(table => {
+      applyTableRowCap(table);
       if (table.closest('.gt-print-overlay') || table.dataset.gtSortIgnore === '1') return;
       const headRow = table.tHead && table.tHead.rows && table.tHead.rows[0];
       const tbody = table.tBodies && table.tBodies[0];
@@ -305,11 +364,13 @@
           const dir = (cur && cur.colIndex === colIndex) ? -cur.dir : defaultDirForColumn(table, th, colIndex);
           tableSortState.set(key, { colIndex, dir });
           sortTableElement(table, colIndex, dir);
+          applyTableRowCap(table);
         });
       }
       const saved = tableSortState.get(tableSortKey(table, mainRoot));
       if (saved && saved.colIndex < ths.length) {
         sortTableElement(table, saved.colIndex, saved.dir);
+        applyTableRowCap(table);
       }
     });
   }
@@ -320,8 +381,23 @@
       enhanceTables(main);
     });
     tableObserver.observe(main, { childList: true, subtree: true });
+    if (!tableResizeBound && typeof window !== 'undefined' && window.addEventListener) {
+      tableResizeBound = true;
+      window.addEventListener('resize', () => {
+        if (tableResizeRaf) return;
+        const schedule = typeof requestAnimationFrame === 'function'
+          ? requestAnimationFrame
+          : (fn => setTimeout(fn, 60));
+        tableResizeRaf = schedule(() => {
+          tableResizeRaf = 0;
+          const curMain = $('#main');
+          if (curMain) $$('table.t', curMain).forEach(applyTableRowCap);
+        });
+      });
+    }
   }
   GT.enhanceTables = enhanceTables;
+  GT.applyTableRowCap = applyTableRowCap;
 
-  Object.assign(AC, { tableSortState, ARABIC_DIGITS, normalizeDigits, localeGroupSep, getMonthMap, parseLocalizedDate, parseNumericValue, cellAtColumn, extractCellSortValue, isPinnedBottomRow, tableSortKey, sortTableElement, defaultDirForColumn, enhanceTables, ensureTableObserver });
+  Object.assign(AC, { TABLE_MAX_VISIBLE_ROWS, applyTableRowCap, tableSortState, ARABIC_DIGITS, normalizeDigits, localeGroupSep, getMonthMap, parseLocalizedDate, parseNumericValue, cellAtColumn, extractCellSortValue, isPinnedBottomRow, tableSortKey, sortTableElement, defaultDirForColumn, enhanceTables, ensureTableObserver });
 })();

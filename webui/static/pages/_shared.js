@@ -5,7 +5,7 @@
   'use strict';
   const { html, raw, esc, t, dual, fmt, $, $$, tag, phasePill, alertPills, icon } = GT;
   const P = GT.pages, call = Bridge.call;
-  const chartLine = o => raw(Charts.line(o)), chartBars = o => raw(Charts.bars(o));
+  const chartLine = o => raw(Charts.line(o)), chartBars = o => raw(Charts.bars(o)), chartDonut = o => raw(Charts.donut(o));
   const COLORS = { cow: '#4c9a3a', heifer: '#a8cf93', blue: '#2c74a7', hay: '#c6a05a', red: '#c13a29' };
 
   const num = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
@@ -1212,5 +1212,5 @@
       </div>`;
   }
 
-  globalThis.PageCommon = { html, raw, esc, t, dual, fmt, $, $$, tag, phasePill, alertPills, icon, P, call, chartLine, chartBars, COLORS, num, sub, dateLabels, monthYearLabel, seriesPts, head, btn, section, optList, panel, moreBtn, REPRO_TYPES, HEALTH_TYPES, HEALTH_LABEL, REPRO_LABEL, evLabel, histLabel, cellText, crudTableHTML, recordForm, bindCrud, printRecords, sheetTable, sheetFacts, forms, AGENDA, GROUP, COST_LABEL, SETTINGS_TABS, MOVED_TO_SPECIES_TABS, rationKpisHtml, rationProposalHtml, rationReportSectionHtml, REPORT_SECTION_LABELS, REPORT_TYPE_LABELS, REPORT_KEY_LABELS, fmtReportValue, reportTables, reportSummaryHTML, fdState, fdDir, fdNum, FD_UNIT_AR_TO_FR, FD_UNIT_FR_TO_AR, fdFeedName, fdUnit, fdCatLabel, fdPlotStatus, fdCalfPhase, fdParseCSV, fdStageBadge, fdAlertBadge, fdStatusBadge, fdActBadge, fodderReportSections, devState, renderDevSandbox, renderKnowledgeTab, renderInterventionsTab, condText, renderHeartbeatTab };
+  globalThis.PageCommon = { html, raw, esc, t, dual, fmt, $, $$, tag, phasePill, alertPills, icon, P, call, chartLine, chartBars, chartDonut, COLORS, num, sub, dateLabels, monthYearLabel, seriesPts, head, btn, section, optList, panel, moreBtn, REPRO_TYPES, HEALTH_TYPES, HEALTH_LABEL, REPRO_LABEL, evLabel, histLabel, cellText, crudTableHTML, recordForm, bindCrud, printRecords, sheetTable, sheetFacts, forms, AGENDA, GROUP, COST_LABEL, SETTINGS_TABS, MOVED_TO_SPECIES_TABS, rationKpisHtml, rationProposalHtml, rationReportSectionHtml, REPORT_SECTION_LABELS, REPORT_TYPE_LABELS, REPORT_KEY_LABELS, fmtReportValue, reportTables, reportSummaryHTML, fdState, fdDir, fdNum, FD_UNIT_AR_TO_FR, FD_UNIT_FR_TO_AR, fdFeedName, fdUnit, fdCatLabel, fdPlotStatus, fdCalfPhase, fdParseCSV, fdStageBadge, fdAlertBadge, fdStatusBadge, fdActBadge, fodderReportSections, devState, renderDevSandbox, renderKnowledgeTab, renderInterventionsTab, condText, renderHeartbeatTab };
 })();

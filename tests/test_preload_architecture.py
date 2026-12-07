@@ -104,7 +104,8 @@ const renderedEmpty = {{
   formFields: String(ui.formFields({{ fields: [{{ name: 'x', label: 'X', type: 'number' }}], values: {{}} }})),
   calcPanel: String(ui.calcPanel({{ title: 'Calc', fields: [{{ name: 'q', label: 'Q', type: 'number' }}], results: [{{ label: 'R', value: 10 }}] }})),
   chartShell: String(ui.chartShell({{ emptyTitle: 'No data' }})),
-  widgetCard: String(ui.widgetCard({{ title: 'Widget', heroValue: 42, metrics: [{{ label: 'A', value: 1 }}] }})),
+  widgetCard: String(ui.widgetCard({{ title: 'Widget', heroValue: 42, metrics: [{{ label: 'A', value: 1 }}], animated: true, focusable: true, emptySlots: true, headerHtml: '<div>H</div>', footerHtml: '<div>F</div>' }})),
+  functionPanel: String(ui.functionPanel({{}})),
   shapeBadge: String(ui.shapeBadge({{ shape: 'rectangle', length_m: 4, width_m: 3 }})),
   modeSelector: String(ui.modeSelector({{}})),
   headcountCard: String(ui.headcountCard({{}})),
@@ -314,7 +315,7 @@ process.stdout.write('OK');
 
     def test_addon_sdk_and_ai_harness_compose_with_preload(self):
         # Built-in sample widget & calculator pass test_addon cleanly
-        for builtin_id in ("farm_kpi_calculator", "widget_template_1"):
+        for builtin_id in ("farm_kpi_calculator", "weather_widget"):
             if (ROOT_DIR / "Addons" / builtin_id).is_dir():
                 res = ai_harness.test_addon(builtin_id, core_db=self.db)
                 self.assertTrue(res["ok"], f"{builtin_id} failed test_addon: {res}")

@@ -118,6 +118,9 @@
       Charts.bind(main);
       activePage = page;
       if (page.bind) page.bind(pageRoot, data, ...r.args);
+      if (GT.addons && typeof GT.addons.mountPagePanels === 'function') {
+        GT.addons.mountPagePanels(pageRoot, r, data);
+      }
       enhanceTables(main);
       ensureTableObserver(main);
       main.scrollTop = scroll;

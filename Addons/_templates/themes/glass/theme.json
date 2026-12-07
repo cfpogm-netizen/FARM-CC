@@ -1,0 +1,26 @@
+{
+  "id": "glass",
+  "name": "Thème Verre (Glass)",
+  "name_ar": "سمة الزجاج (Glass)",
+  "description": "Surface translucide à flou d'arrière-plan, bordure spéculaire fine et contraste sûr en modes clair et sombre.",
+  "description_ar": "سطح زجاجي شبه شفاف مع تمويه الخلفية وحدود دقيقة وتباين آمن في الوضعين الفاتح والداكن.",
+  "css_class": "is-theme-glass",
+  "supports_light_dark": true,
+  "migrated_from": "Addons/widget_template_1",
+  "tokens": {
+    "light": {
+      "surface": "linear-gradient(135deg, rgba(255, 255, 255, 0.80) 0%, rgba(226, 232, 225, 0.62) 100%)",
+      "border": "rgba(255, 255, 255, 0.78)",
+      "ink": "var(--ink)",
+      "stat_bg": "rgba(255, 255, 255, 0.56)",
+      "blur": "blur(14px) saturate(135%)"
+    },
+    "dark": {
+      "surface": "linear-gradient(135deg, rgba(30, 47, 39, 0.84) 0%, rgba(16, 27, 22, 0.74) 100%)",
+      "border": "rgba(169, 194, 179, 0.24)",
+      "ink": "#eef6f0",
+      "stat_bg": "rgba(12, 20, 17, 0.46)",
+      "blur": "blur(14px) saturate(135%)"
+    }
+  }
+}

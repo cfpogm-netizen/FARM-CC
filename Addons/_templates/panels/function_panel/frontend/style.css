@@ -1,0 +1,15 @@
+/* Modèle CSS vide pour panneau fonctionnel dynamique (compatible Chromium 83).
+   Le conteneur parent (.gt-fn-slots > .gt-addon-slot-card > .gt-fn-panel) garantit
+   l'adaptation en grille fluide sans chevauchement ni dépassement horizontal. */
+.gt-fn-panel-slot-body:empty,
+.gt-fn-panel-slot-foot:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt-fn-panel {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

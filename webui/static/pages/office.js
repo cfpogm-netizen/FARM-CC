@@ -185,7 +185,7 @@
       if (copyBtn && d.activeDoc) {
         copyBtn.onclick = async () => {
           try { await navigator.clipboard.writeText(d.activeDoc.content || ''); GT.toast(t('Copié.'), { type: 'info' }); }
-          catch (e) { GT.toast(t('Copie impossible.'), { type: 'warn' }); }
+          catch (e) { GT.toast(t('Copie impossible.'), { type: 'warning' }); }
         };
       }
 

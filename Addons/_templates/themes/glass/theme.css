@@ -1,0 +1,55 @@
+/* Modèle de thème Glass (migré depuis l'ancien addon widget_template_1).
+ * Compatible Chromium 83 : pas d'inset, aspect-ratio, :is(), :has() ni gap sur flexbox.
+ * S'adapte automatiquement aux modes clair (:root) et sombre ([data-theme="dark"]).
+ */
+.gt-wcard.is-theme-glass,
+.gt-fn-panel.is-theme-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, .80) 0%, rgba(226, 232, 225, .62) 100%);
+  border: 1px solid rgba(255, 255, 255, .78);
+  color: var(--ink);
+  box-shadow: 0 10px 28px rgba(18, 48, 38, .09), inset 0 1px 0 rgba(255, 255, 255, .88);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+
+[data-theme="dark"] .gt-wcard.is-theme-glass,
+[data-theme="dark"] .gt-fn-panel.is-theme-glass {
+  background: linear-gradient(135deg, rgba(30, 47, 39, .84) 0%, rgba(16, 27, 22, .74) 100%);
+  border-color: rgba(169, 194, 179, .24);
+  color: #eef6f0;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .09);
+}
+
+.gt-wcard.is-theme-glass .gt-wcard-stat,
+.gt-fn-panel.is-theme-glass .gt-fn-panel-item {
+  background: rgba(255, 255, 255, .56);
+  border: 1px solid rgba(18, 48, 38, .10);
+}
+
+[data-theme="dark"] .gt-wcard.is-theme-glass .gt-wcard-stat,
+[data-theme="dark"] .gt-fn-panel.is-theme-glass .gt-fn-panel-item {
+  background: rgba(12, 20, 17, .46);
+  border-color: rgba(169, 194, 179, .18);
+}
+
+.gt-wcard.is-theme-glass:hover,
+.gt-wcard.is-theme-glass:focus-within,
+.gt-fn-panel.is-theme-glass:focus-within {
+  border-color: rgba(43, 93, 73, .36);
+  box-shadow: 0 14px 32px rgba(18, 48, 38, .13), 0 0 0 2px rgba(242, 195, 22, .35), inset 0 1px 0 rgba(255, 255, 255, .92);
+}
+
+[data-theme="dark"] .gt-wcard.is-theme-glass:hover,
+[data-theme="dark"] .gt-wcard.is-theme-glass:focus-within,
+[data-theme="dark"] .gt-fn-panel.is-theme-glass:focus-within {
+  border-color: rgba(242, 195, 22, .45);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, .44), 0 0 0 2px rgba(242, 195, 22, .28), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt-wcard.is-theme-glass,
+  .gt-fn-panel.is-theme-glass {
+    transition: none !important;
+    transform: none !important;
+  }
+}

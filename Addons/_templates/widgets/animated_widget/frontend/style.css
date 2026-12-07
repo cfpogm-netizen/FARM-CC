@@ -1,0 +1,17 @@
+/* Modèle CSS vide de widget animé (compatible Chromium 83 & prefers-reduced-motion).
+   Les thèmes (.gt-wcard.is-theme-glass / forest / surface) et les animations de focus
+   proviennent de l'application ; ajoutez ici vos styles spécifiques éventuels. */
+.gt-wcard-slot-head:empty,
+.gt-wcard-slot-body:empty,
+.gt-wcard-slot-foot:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt-wcard.is-animated,
+  .gt-wcard.is-animated::before {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

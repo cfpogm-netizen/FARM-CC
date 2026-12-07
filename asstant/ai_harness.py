@@ -47,6 +47,7 @@ from typing import Any, Callable
 ROOT_DIR = Path(__file__).resolve().parent.parent
 OFFICE_ROOT = ROOT_DIR / "asstant" / "ai_office"
 ADDONS_ROOT = ROOT_DIR / "Addons"
+TEMPLATES_ROOT = ADDONS_ROOT / "_templates"
 
 OFFICE_CATEGORIES: tuple[str, ...] = (
     "daily_briefings",
@@ -807,6 +808,38 @@ def normalize_widget_theme(raw_theme: str = "", *, slot: str = "", category: str
     return "surface"
 
 
+def _resolve_templates_root(addons_root: Path | None = None) -> Path:
+    if addons_root is not None:
+        cand = Path(addons_root) / "_templates"
+        if cand.is_dir():
+            return cand
+    if (ADDONS_ROOT / "_templates").is_dir():
+        return ADDONS_ROOT / "_templates"
+    return TEMPLATES_ROOT
+
+
+def list_addon_templates(addons_root: Path | None = None) -> dict[str, Any]:
+    """List empty starter templates (widgets, themes, dynamic function panels)."""
+    from webui.addons_loader import discover_templates
+    data = discover_templates(addons_root=addons_root)
+    return {
+        **data,
+        "usage": {
+            "animated_widget": "Widget animé tableau de bord (template='animated_widget', category='widget', slot='nav,dashboard').",
+            "function_panel": "Panneau fonctionnel dynamique pour page existante (template='function_panel', category='panel', slot='page:<route>').",
+            "page": "Nouvelle page / section autonome (template='page', category='tool', slot='nav').",
+            "themes": "Modèles de thèmes dédiés dans Addons/_templates/themes/ (dont glass).",
+        },
+    }
+
+
+def _apply_template_tokens(text: str, tokens: dict[str, str]) -> str:
+    out = str(text)
+    for k, v in tokens.items():
+        out = out.replace(f"{{{k}}}", str(v))
+    return out
+
+
 _HANDLER_TEMPLATE = '''"""Backend handler for addon {addon_id}."""
 from __future__ import annotations
 
@@ -971,6 +1004,7 @@ def scaffold_addon(
     icon: str = "tools",
     theme: str = "",
     scopes: list[str] | None = None,
+    template: str = "",
     addons_root: Path | None = None,
 ) -> dict[str, Any]:
     """Create a disabled draft Lego addon skeleton inside ``Addons/<addon_id>/``."""
@@ -996,39 +1030,95 @@ def scaffold_addon(
 
     cat_clean = str(category or "tool").strip()
     slot_clean = str(slot or "nav").strip()
-    icon_clean = str(icon or ("dashboard" if cat_clean == "widget" else "tools")).strip()
+    tpl_req = str(template or "").strip().lower()
+    is_panel = (
+        tpl_req in ("panel", "function_panel")
+        or cat_clean.lower() in ("panel", "function_panel")
+        or "page:" in slot_clean.lower()
+    )
+    is_widget = (not is_panel) and (
+        tpl_req in ("widget", "animated_widget")
+        or cat_clean.lower() == "widget"
+        or "dashboard" in slot_clean.lower()
+    )
+    chosen_template = "function_panel" if is_panel else ("animated_widget" if is_widget else "page")
+    icon_clean = str(icon or ("dashboard" if is_widget else "tools")).strip()
     theme_clean = normalize_widget_theme(theme, slot=slot_clean, category=cat_clean)
-    is_widget = cat_clean.lower() == "widget" or "dashboard" in slot_clean.lower()
+    name_clean = str(name or aid).strip()
+    name_ar_clean = str(name_ar or "").strip() or name_clean
+    desc_clean = str(description or "").strip()
+    desc_ar_clean = str(description_ar or "").strip() or desc_clean
+    clean_scopes = [str(s).strip() for s in (scopes or ["read_farm"]) if str(s).strip()]
 
     cfg_text = _format_config_cfg(
         addon_id=aid,
-        name=str(name or aid).strip(),
-        name_ar=str(name_ar or "").strip(),
-        description=str(description or "").strip(),
-        description_ar=str(description_ar or "").strip(),
+        name=name_clean,
+        name_ar=name_ar_clean,
+        description=desc_clean,
+        description_ar=desc_ar_clean,
         category=cat_clean,
         enabled=False,  # always disabled until verified and approved by user
         slot=slot_clean,
         icon=icon_clean,
         theme=theme_clean,
-        scopes=scopes,
+        scopes=clean_scopes,
     )
     (addon_dir / "config.cfg").write_text(cfg_text, encoding="utf-8")
-    (addon_dir / "backend" / "__init__.py").write_text("", encoding="utf-8")
-    (addon_dir / "backend" / "handler.py").write_text(
-        _HANDLER_TEMPLATE.format(addon_id=aid), encoding="utf-8"
+
+    troot = _resolve_templates_root(aroot)
+    tpl_dir: Path | None = None
+    if chosen_template == "function_panel":
+        tpl_dir = troot / "panels" / "function_panel"
+    elif chosen_template == "animated_widget":
+        tpl_dir = troot / "widgets" / "animated_widget"
+
+    tokens = {
+        "addon_id": aid,
+        "name": name_clean,
+        "name_ar": name_ar_clean,
+        "description": desc_clean,
+        "description_ar": desc_ar_clean,
+        "category": cat_clean,
+        "slot": slot_clean,
+        "icon": icon_clean,
+        "theme": theme_clean,
+        "scopes": ", ".join(clean_scopes),
+    }
+
+    init_src = tpl_dir / "backend" / "__init__.py" if tpl_dir else None
+    handler_src = tpl_dir / "backend" / "handler.py" if tpl_dir else None
+    js_src = tpl_dir / "frontend" / "index.js" if tpl_dir else None
+    css_src = tpl_dir / "frontend" / "style.css" if tpl_dir else None
+
+    (addon_dir / "backend" / "__init__.py").write_text(
+        init_src.read_text(encoding="utf-8") if init_src and init_src.is_file() else "",
+        encoding="utf-8",
     )
-    js_tpl = _WIDGET_JS_TEMPLATE if is_widget else _FRONTEND_JS_TEMPLATE
-    css_tpl = _WIDGET_CSS_TEMPLATE if is_widget else _FRONTEND_CSS_TEMPLATE
-    (addon_dir / "frontend" / "index.js").write_text(
-        js_tpl.format(addon_id=aid, theme=theme_clean, icon=icon_clean), encoding="utf-8"
-    )
-    (addon_dir / "frontend" / "style.css").write_text(css_tpl, encoding="utf-8")
+    if handler_src and handler_src.is_file():
+        handler_text = _apply_template_tokens(handler_src.read_text(encoding="utf-8"), tokens)
+    else:
+        handler_text = _HANDLER_TEMPLATE.format(addon_id=aid)
+    (addon_dir / "backend" / "handler.py").write_text(handler_text, encoding="utf-8")
+
+    if js_src and js_src.is_file():
+        js_text = _apply_template_tokens(js_src.read_text(encoding="utf-8"), tokens)
+    else:
+        js_tpl = _WIDGET_JS_TEMPLATE if is_widget else _FRONTEND_JS_TEMPLATE
+        js_text = js_tpl.format(addon_id=aid, theme=theme_clean, icon=icon_clean)
+    (addon_dir / "frontend" / "index.js").write_text(js_text, encoding="utf-8")
+
+    if css_src and css_src.is_file():
+        css_text = _apply_template_tokens(css_src.read_text(encoding="utf-8"), tokens)
+    else:
+        css_text = _WIDGET_CSS_TEMPLATE if is_widget else _FRONTEND_CSS_TEMPLATE
+    (addon_dir / "frontend" / "style.css").write_text(css_text, encoding="utf-8")
+
     return {
         "created": True,
         "addon_id": aid,
         "enabled": False,
         "theme": theme_clean,
+        "template": chosen_template,
         "path": f"Addons/{aid}",
         "files": [
             "config.cfg",
@@ -1330,9 +1420,22 @@ async function runForLang(lang) {
       THEMES: ['glass', 'forest', 'surface'],
       normalizeTheme: (th) => (['glass', 'forest', 'surface'].includes(String(th || '').toLowerCase()) ? String(th).toLowerCase() : 'glass'),
       titleOf: (a) => (lang === 'ar' ? (a.name_ar || a.name || a.id) : (a.name || a.name_ar || a.id)),
+      animateCard() {},
       register(id, def) {
         if (!id || !def || typeof def !== 'object') throw new Error('GT.addons.register attend un objet valide');
         registry[String(id)] = def;
+      },
+      renderFunctionPanel(opts) {
+        if (!opts || typeof opts !== 'object' || Array.isArray(opts) || opts.tagName || opts.nodeType) {
+          throw new Error('GT.addons.renderFunctionPanel(opts) attend un objet { addon: ctx.addon, title, body, ... }.');
+        }
+        if (GT.preload && typeof GT.preload.functionPanel === 'function') {
+          return String(GT.preload.functionPanel(opts));
+        }
+        const addon = opts.addon || null;
+        const title = String(opts.title != null ? opts.title : (addon ? GT.addons.titleOf(addon) : 'Panneau'));
+        const body = opts.body ? (typeof opts.body === 'object' && typeof opts.body.s === 'string' ? opts.body.s : String(opts.body)) : '';
+        return '<section class="gt-fn-panel is-theme-' + esc(opts.theme || 'surface') + '"><div class="gt-fn-panel-head"><h3 class="gt-fn-panel-title">' + esc(title) + '</h3></div><div class="gt-fn-panel-body">' + body + '</div></section>';
       },
       renderWidget(opts) {
         if (arguments.length !== 1) {
@@ -1434,6 +1537,14 @@ async function runForLang(lang) {
     outputs.dashboard_len = trimmed.length;
   }
 
+  const pageSlot = slots.find(s => s.startsWith('page:')) || '';
+  if (typeof def.renderPanel === 'function') {
+    const outP = await def.renderPanel(pageSlot || 'page:dashboard', ctxLoaded, makeEl('div'));
+    const strP = outP && typeof outP === 'object' && typeof outP.s === 'string' ? outP.s : String(outP || '');
+    if (!strP.trim()) throw new Error('renderPanel(slotName, ctx) a retourné une sortie vide.');
+    outputs.panel_len = strP.length;
+  }
+
   if (typeof def.renderPage === 'function') {
     const host = makeEl('div');
     await def.renderPage(host, loaded, ctxLoaded);
@@ -1445,7 +1556,7 @@ async function runForLang(lang) {
     if (!str.trim()) throw new Error('renderSpecies(ctx) a retourné une sortie vide.');
     outputs.species_len = str.length;
   } else if (typeof def.renderSlot === 'function') {
-    const out = await def.renderSlot('species', ctxLoaded);
+    const out = await def.renderSlot(pageSlot || 'species', ctxLoaded);
     const str = out && typeof out === 'object' && typeof out.s === 'string' ? out.s : String(out || '');
     if (!str.trim()) throw new Error('renderSlot(slotName, ctx) a retourné une sortie vide.');
     outputs.slot_len = str.length;
@@ -1458,6 +1569,8 @@ async function runForLang(lang) {
     throw new Error('Slot "nav" déclaré mais ni renderPage(host, data, ctx) ni render(ctx) n\'est défini.');
   } else if (slots.some(s => ['species', 'species_overview', 'species_tab'].includes(s)) && typeof def.renderDashboard !== 'function') {
     throw new Error('Slot espèce déclaré mais renderSpecies / renderSlot / renderPage / render est manquant.');
+  } else if (pageSlot && typeof def.renderPanel !== 'function' && typeof def.renderDashboard !== 'function') {
+    throw new Error('Slot page ("' + pageSlot + '") déclaré mais renderPanel(slotName, ctx) ou renderSlot(slotName, ctx) est manquant.');
   }
   if (typeof def.bind === 'function') {
     await def.bind(makeEl('main'), ctxLoaded);
@@ -1940,8 +2053,16 @@ def harness_tool_definitions() -> list[dict[str, Any]]:
         {
             "type": "function",
             "function": {
+                "name": "addon_list_templates",
+                "description": "Liste les modèles de départ vides dans Addons/_templates/ : widgets animés (animated_widget), panneaux fonctionnels dynamiques (function_panel) et thèmes (dont glass).",
+                "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            },
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "addon_scaffold",
-                "description": "Crée un nouvel addon Lego (désactivé par défaut) dans Addons/<addon_id>/ avec config.cfg, backend, frontend, data, assets et modèle visuel unifié.",
+                "description": "Crée un nouvel addon Lego (désactivé par défaut) dans Addons/<addon_id>/ à partir des modèles vides Addons/_templates/ (widget animé, panneau fonctionnel pour page existante, ou page autonome).",
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -1949,10 +2070,12 @@ def harness_tool_definitions() -> list[dict[str, Any]]:
                         "name": {"type": "string", "description": "Nom affiché en français."},
                         "name_ar": {"type": "string", "description": "Nom affiché en arabe."},
                         "description": {"type": "string", "description": "Description courte."},
-                        "category": {"type": "string", "description": "calculator, driver, widget, report ou tool."},
-                        "slot": {"type": "string", "description": "Emplacement UI : nav, dashboard, species, species_overview, species_tab (séparés par des virgules)."},
+                        "category": {"type": "string", "description": "calculator, driver, widget, panel, report ou tool."},
+                        "slot": {"type": "string", "description": "Emplacement UI : nav (page), dashboard (widget), page:<route> (panneau dynamique dans une page existante : page:herd, page:milk, page:fodder, page:forage, page:finance, page:alerts, page:reports, page:settings), species, species_overview, species_tab."},
+                        "template": {"type": "string", "enum": ["animated_widget", "function_panel", "page"],
+                                     "description": "Modèle de départ : animated_widget (carte animée), function_panel (panneau dynamique dans page existante), ou page (nouvelle page autonome)."},
                         "theme": {"type": "string", "enum": ["glass", "forest", "surface"],
-                                  "description": "Thème visuel unifié du widget : glass (verre dépoli, défaut), forest (conifère foncé) ou surface (papier clair)."},
+                                  "description": "Thème visuel unifié : glass (verre dépoli, défaut widget), forest (conifère foncé) ou surface (papier clair, défaut panneau)."},
                         "icon": {"type": "string", "description": "Icône SVG de l'app (dashboard, sun, milk, herd, tools, growth, tasks, drop, scale)."},
                         "scopes": {"type": "array", "items": {"type": "string"},
                                    "description": "Permissions : read_farm, read_serial, write_office."},
@@ -2306,6 +2429,7 @@ def resolve_approval_request(db, approval_id: str, decision: str,
             icon=args.get("icon") or "",
             theme=args.get("theme") or "",
             scopes=args.get("scopes") if isinstance(args.get("scopes"), list) else None,
+            template=args.get("template") or "",
             addons_root=aroot,
         )
         aid_sc = exec_result.get("addon_id") or str(args.get("addon_id") or "")
@@ -2813,6 +2937,8 @@ def make_harness_executor(
             elif name == "addon_list":
                 from webui.addons_loader import discover_addons
                 res = {"addons": discover_addons(addons_root=aroot)}
+            elif name == "addon_list_templates":
+                res = list_addon_templates(addons_root=aroot)
             elif name == "addon_read_file":
                 res = read_addon_file(
                     str(a.get("addon_id") or ""),
@@ -2830,6 +2956,7 @@ def make_harness_executor(
                     icon=str(a.get("icon") or ""),
                     theme=str(a.get("theme") or ""),
                     scopes=a.get("scopes") if isinstance(a.get("scopes"), list) else None,
+                    template=str(a.get("template") or ""),
                     addons_root=aroot,
                 )
                 tracker["addons_touched"].append(res["addon_id"])

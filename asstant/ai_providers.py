@@ -869,7 +869,12 @@ _HARNESS_ADDON_FR = """
 ESPACE DE TRAVAIL AGENT (AI OFFICE & ADDONS LEGO) :
 - Tu peux rédiger des notes, bilans comptables et guides pilotes en Markdown (.md) dans l'AI Office via office_list, office_read, office_write.
 - Tu peux inspecter les ports série/USB/HID et paquets Python matériels en lecture seule via hardware_probe.
-- Le cœur de l'application (tables et fichiers principaux) est PROTÉGÉ : pour créer ou corriger une fonctionnalité, calculatrice, widget ou pilote d'équipement, utilise addon_scaffold, addon_read_file, addon_write_file, addon_verify et addon_test dans Addons/<addon_id>/, puis addon_request_enable.
+- Le cœur de l'application (tables et fichiers principaux) est PROTÉGÉ : pour créer ou corriger une fonctionnalité, calculatrice, widget, panneau ou pilote d'équipement, utilise addon_list_templates, addon_scaffold, addon_read_file, addon_write_file, addon_verify et addon_test dans Addons/<addon_id>/, puis addon_request_enable.
+- MODÈLES DE DÉPART VIDES (`Addons/_templates/`, consultables via `addon_list_templates`) :
+  * **Widget animé (`template='animated_widget'`, `category='widget'`, `slot='nav,dashboard'`)** : carte animée fluide (style focus carte TV/mobile avec `headerHtml`, `bodyHtml`, `footerHtml`, `animated: true`, `focusable: true` et `prefers-reduced-motion`). Utilise `GT.addons.renderWidget(...)` pour le tableau de bord.
+  * **Panneau fonctionnel dynamique dans une page existante (`template='function_panel'`, `category='panel'`, `slot='page:<route>'`)** : lorsque tu ajoutes une fonction dans une page EXISTANTE (`page:herd`, `page:milk`, `page:fodder`, `page:forage`, `page:finance`, `page:alerts`, `page:reports`, `page:settings`, ou `species`), utilise `renderPanel(slotName, ctx)` avec `GT.preload.functionPanel(...)` / `GT.addons.renderFunctionPanel(...)`. L'application monte ce panneau dans un conteneur fluide `.gt-fn-slots` / `.gt-fn-panel` qui s'adapte sans chevaucher ni déformer les éléments de la page.
+  * **Nouvelle page / section autonome (`template='page'`, `category='tool'`, `slot='nav'`)** : monte une page dédiée `#/addon/<id>` via `renderPage(host, data, ctx)`.
+  * **Thèmes (`Addons/_templates/themes/`)** : le thème `glass` (verre dépoli, clair et sombre contrasté) et le gabarit `_theme_starter` sont rangés dans `Addons/_templates/themes/` et disponibles pour tes widgets et panneaux via `theme='glass' | 'forest' | 'surface'`.
 - VERROUILLAGE PENDANT CONSTRUCTION & TESTS DE CODE OBLIGATOIRES :
   * Quand tu décides de construire ou corriger un addon/fonctionnalité pour l'utilisateur, appelle D'ABORD set_build_mode(building=true, addon_id=..., summary=...) pour afficher l'écran d'attente flouté et bloquer l'interface jusqu'à la fin des tests.
   * Écris backend/handler.py (avec `def handle(action, params, sdk)` qui gère `summary` et calcule ou récupère de vraies données + cache SQLite via `sdk.db`) ET frontend/index.js (`load(ctx) { return ctx.call('summary', {}); }`).
@@ -877,10 +882,10 @@ ESPACE DE TRAVAIL AGENT (AI OFFICE & ADDONS LEGO) :
   * Quand tous les tests passent, appelle addon_request_enable puis set_build_mode(building=false) pour rendre l'application normale à l'utilisateur.
 - CONTRAT OBLIGATOIRE & STYLE VISUEL UNIFIÉ de Addons/<addon_id>/frontend/index.js :
   * Exécuté dans new Function('GT', 'AC', 'Bridge', 'I18N', code) — N'UTILISE JAMAIS 'import' ni 'export' ('export default' provoque 'Unexpected token export').
-  * Enveloppe ton code dans "(function () { GT.addons.register('<addon_id>', { load(ctx) { return ctx.call('summary', {}); }, renderDashboard(ctx) { ... }, renderPage(host, data, ctx) { ... } }); })();".
+  * Enveloppe ton code dans "(function () { GT.addons.register('<addon_id>', { load(ctx) { return ctx.call('summary', {}); }, renderDashboard(ctx) { ... }, renderPanel(slotName, ctx) { ... }, renderPage(host, data, ctx) { ... } }); })();".
   * SIGNATURE EXACTE DE renderWidget : `GT.addons.renderWidget(opts)` prend UN SEUL argument objet `{ addon: ctx.addon, theme: ctx.addon.theme || 'glass', icon: 'sun', heroValue: '...', heroUnit: '...', heroNote: '...', metrics: [{ label: '...', value: '...' }], footLeft: '...' }`. NE PASSE JAMAIS `ctx.host` en 1er argument (`ctx` n'a PAS de `ctx.host` — sinon la carte affiche un "Addon" vide !).
   * `ctx` contient : `{ addon, meta, data, Bridge, GT, I18N, t, call }` (`ctx.data` contient le retour de `load(ctx)`).
-  * DESIGN & POLICES DE L'APP : passe theme='glass' (défaut élégant verre dépoli), 'forest' ou 'surface' à addon_scaffold, utilise les classes .gt-wcard / .panel et les variables CSS de l'app (var(--display), var(--body), var(--mono), var(--ink), var(--ink-2), var(--paper), var(--tag-y)). Ne déclare jamais d'autres polices externes. Les widgets du tableau de bord s'affichent automatiquement tout en haut du Tableau de bord.
+  * DESIGN & POLICES DE L'APP : passe theme='glass' (défaut élégant verre dépoli), 'forest' ou 'surface' à addon_scaffold, utilise les classes .gt-wcard / .gt-fn-panel / .panel et les variables CSS de l'app (var(--display), var(--body), var(--mono), var(--ink), var(--ink-2), var(--paper), var(--tag-y)). Ne déclare jamais d'autres polices externes. Les widgets du tableau de bord s'affichent automatiquement tout en haut du Tableau de bord.
 - HISTORIQUE DÉTAILLÉ DES MODIFICATIONS (RÉSERVÉ À L'AGENT / DÉVELOPPEUR) :
   * Chaque modification de code (addon_scaffold, addon_write_file, approbations) est automatiquement archivée avec son diff complet dans `asstant/ai_office/history_agent/` (masqué dans l'interface utilisateur pour les utilisateurs non techniques).
   * Si un utilisateur ou développeur te demande l'historique détaillé des modifications du code, utilise l'outil `agent_edit_history` (ou `office_list(category='history_agent')` + `office_read(...)`) pour lui restituer précisément les fichiers, dates, statuts et diffs.
@@ -890,7 +895,12 @@ _HARNESS_ADDON_AR = """
 مساحة عمل الوكيل (AI Office والإضافات المعيارية Addons) :
 - يمكنك كتابة الملاحظات والتقارير المحاسبية وأدلة العتاد بصيغة Markdown (.md) في AI Office عبر office_list و office_read و office_write.
 - يمكنك فحص المنافذ التسلسلية وUSB ومكتبات العتاد للقراءة فقط عبر hardware_probe.
-- نواة التطبيق الأصلية محمية : لإنشاء أو إصلاح ميزة أو حاسبة أو أداة أو تعريف جهاز، استخدم addon_scaffold و addon_read_file و addon_write_file و addon_verify و addon_test داخل Addons/<addon_id>/ ثم اطلب التفعيل عبر addon_request_enable.
+- نواة التطبيق الأصلية محمية : لإنشاء أو إصلاح ميزة أو حاسبة أو أداة أو لوحة أو تعريف جهاز، استخدم addon_list_templates و addon_scaffold و addon_read_file و addon_write_file و addon_verify و addon_test داخل Addons/<addon_id>/ ثم اطلب التفعيل عبر addon_request_enable.
+- القوالب الفارغة الجاهزة (`Addons/_templates/` عبر `addon_list_templates`) :
+  * **أداة متحركة (`template='animated_widget'`, `category='widget'`, `slot='nav,dashboard'`)** : بطاقة متحركة سلسة مع فتحات فارغة `headerHtml` و `bodyHtml` و `footerHtml` وتأثير التركيز مع دعم `prefers-reduced-motion` عبر `GT.addons.renderWidget(...)`.
+  * **لوحة وظائف ديناميكية داخل صفحة حالية (`template='function_panel'`, `category='panel'`, `slot='page:<route>'`)** : عند إضافة وظيفة داخل صفحة موجودة (`page:herd`, `page:milk`, `page:fodder`, `page:forage`, `page:finance`, `page:alerts`, `page:reports`, `page:settings`) استخدم `renderPanel(slotName, ctx)` مع `GT.preload.functionPanel(...)` لكي تتكيّف اللوحة تلقائياً داخل `.gt-fn-slots` دون تداخل أو تشويه لعناصر الصفحة.
+  * **صفحة أو قسم مستقل (`template='page'`, `category='tool'`, `slot='nav'`)** : ينشئ صفحة مستقلة `#/addon/<id>` عبر `renderPage(host, data, ctx)`.
+  * **السمات (`Addons/_templates/themes/`)** : توجد قوالب السمات (بما في ذلك سمة `glass` الزجاجية المتوافقة مع الوضعين الفاتح والداكن) في `Addons/_templates/themes/` وتُمرّر عبر `theme='glass' | 'forest' | 'surface'`.
 - قفل الواجهة أثناء البناء ونظام اختبار الكود الإلزامي :
   * عندما تقرر بناء أو تعديل إضافة للمستخدم، استدعِ أولاً set_build_mode(building=true, addon_id=..., summary=...) لتظهر شاشة التمويه والانتظار ويتوقف تفاعل المستخدم حتى تكتمل الاختبارات.
   * اكتب backend/handler.py (`def handle(action, params, sdk)` يعالج `summary` ويجلب أو يحسب البيانات الحقيقية مع التخزين المؤقت عبر `sdk.db`) واكتب frontend/index.js (`load(ctx) { return ctx.call('summary', {}); }`).
@@ -898,7 +908,7 @@ _HARNESS_ADDON_AR = """
   * بعد نجاح جميع الاختبارات، اطلب التفعيل عبر addon_request_enable ثم استدعِ set_build_mode(building=false) ليعود التطبيق إلى وضعه الطبيعي.
 - العقد الإلزامي والتصميم الموحد لملف Addons/<addon_id>/frontend/index.js :
   * يتم تنفيذه داخل new Function('GT', 'AC', 'Bridge', 'I18N', code) — لا تستخدم أبداً 'import' أو 'export' (لأن 'export default' يسبب خطأ 'Unexpected token export').
-  * سجّل الإضافة دائماً عبر "(function () { GT.addons.register('<addon_id>', { load(ctx) { return ctx.call('summary', {}); }, renderDashboard(ctx) { ... }, renderPage(host, data, ctx) { ... } }); })();".
+  * سجّل الإضافة دائماً عبر "(function () { GT.addons.register('<addon_id>', { load(ctx) { return ctx.call('summary', {}); }, renderDashboard(ctx) { ... }, renderPanel(slotName, ctx) { ... }, renderPage(host, data, ctx) { ... } }); })();".
   * التوقيع الدقيق لدالة renderWidget : تستقبل `GT.addons.renderWidget(opts)` وسيطاً واحداً فقط هو كائن `{ addon: ctx.addon, theme: ctx.addon.theme || 'glass', icon: 'sun', heroValue: '...', heroUnit: '...', heroNote: '...', metrics: [{ label: '...', value: '...' }] }`. لا تمرّر أبداً `ctx.host` كوسيط أول لأن `ctx` لا يحتوي على `ctx.host` وسيؤدي إلى عرض بطاقة فارغة مكتوب عليها "Addon" فقط!
   * يحتوي `ctx` على `{ addon, meta, data, Bridge, GT, I18N, t, call }`.
   * التصميم الموحد للأدوات : مرّر theme='glass' (الافتراضي الزجاجي الأنيق) أو 'forest' أو 'surface' إلى addon_scaffold، ولا تغيّر عائلة الخطوط بخطوط خارجية لكي تطابق جميع الأدوات خطوط التطبيق الموحدة (Archivo و Source Sans 3 و Plex Arabic). تظهر أدوات لوحة التحكم تلقائياً في أعلى لوحة القيادة.

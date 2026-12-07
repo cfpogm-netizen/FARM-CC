@@ -350,12 +350,17 @@
     const heroUnit = o.heroUnit != null ? String(o.heroUnit) : '';
     const heroNote = o.heroNote != null ? String(o.heroNote) : '';
     const metrics = Array.isArray(o.metrics) ? o.metrics : [];
+    const headerHtml = o.headerHtml ? unwrap(o.headerHtml) : '';
     const bodyHtml = o.bodyHtml ? unwrap(o.bodyHtml) : '';
+    const footerHtml = o.footerHtml ? unwrap(o.footerHtml) : '';
     const actionsHtml = o.actionsHtml ? unwrap(o.actionsHtml) : '';
     const footLeft = o.footLeft != null ? String(o.footLeft) : '';
     const pageRoute = o.pageRoute ? String(o.pageRoute) : (addon && Array.isArray(addon.slots) && addon.slots.indexOf('nav') >= 0 ? ('#/addon/' + addon.id) : '');
     const openLabel = o.openLabel != null ? String(o.openLabel) : translate('Ouvrir');
     const icSvg = renderIcon(iconName);
+    const animated = o.animated !== false;
+    const focusable = o.focusable !== false;
+    const emptySlots = !!o.emptySlots;
 
     const heroBlock = (heroVal !== '' || heroNote !== '')
       ? '<div class="gt-wcard-hero">'
@@ -369,24 +374,86 @@
     const openBtn = pageRoute
       ? '<button type="button" class="btn small" data-go="' + esc(pageRoute) + '">' + esc(openLabel) + '</button>'
       : '';
-    const footBlock = (footLeft || openBtn)
-      ? '<div class="gt-wcard-foot"><span>' + esc(footLeft) + '</span><div>' + openBtn + '</div></div>'
+    const hasFoot = Boolean(footLeft || openBtn || footerHtml || emptySlots);
+    const footBlock = hasFoot
+      ? '<div class="gt-wcard-foot" data-wcard-slot="footer">'
+        + (footLeft ? '<span>' + esc(footLeft) + '</span>' : (footerHtml ? '' : '<span></span>'))
+        + (footerHtml ? '<div class="gt-wcard-foot-custom">' + footerHtml + '</div>' : '')
+        + (openBtn ? '<div>' + openBtn + '</div>' : '')
+        + '</div>'
       : '';
 
+    const clsParts = ['gt-wcard', 'is-theme-' + esc(theme)];
+    if (animated) clsParts.push('is-animated');
+    if (o.cls) clsParts.push(esc(o.cls));
+    const tabAttr = focusable ? ' tabindex="0"' : '';
+
     return wrapRaw(
-      '<section class="gt-wcard is-theme-' + esc(theme) + '" data-widget-theme="' + esc(theme) + '">'
+      '<section class="' + clsParts.join(' ') + '" data-widget-theme="' + esc(theme) + '"' + tabAttr + '>'
       + '<div>'
-      + '<div class="gt-wcard-head"><div class="gt-wcard-id"><span class="gt-wcard-ic">' + icSvg + '</span>'
+      + '<div class="gt-wcard-head" data-wcard-slot="header"><div class="gt-wcard-id"><span class="gt-wcard-ic">' + icSvg + '</span>'
       + '<div class="gt-wcard-titles"><h3 class="gt-wcard-title">' + esc(title) + '</h3>'
       + (subtitle ? '<p class="gt-wcard-sub">' + esc(subtitle) + '</p>' : '')
       + '</div></div>'
       + (actionsHtml ? '<div class="gt-wcard-acts">' + actionsHtml + '</div>' : '')
       + '</div>'
+      + (headerHtml ? '<div class="gt-wcard-head-slot">' + headerHtml + '</div>' : (emptySlots ? '<div class="gt-wcard-head-slot" data-wcard-slot="header-extra"></div>' : ''))
       + heroBlock
       + metricsBlock
-      + (bodyHtml ? '<div class="gt-wcard-body">' + bodyHtml + '</div>' : '')
+      + ((bodyHtml || emptySlots) ? '<div class="gt-wcard-body" data-wcard-slot="body">' + bodyHtml + '</div>' : '')
       + '</div>'
       + footBlock
+      + '</section>'
+    );
+  }
+
+  /* ------------------------------------------------------------ functionPanel */
+  function functionPanel(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const addon = o.addon || null;
+    const id = String(o.id || (addon && addon.id) || '');
+    const theme = normalizeTheme(o.theme || (addon && addon.theme), 'surface');
+    const iconName = String(o.icon || (addon && addon.icon) || 'tools');
+    const lang = (root.I18N && root.I18N.lang === 'ar') ? 'ar' : 'fr';
+    const defaultTitle = addon
+      ? (lang === 'ar' ? (addon.name_ar || addon.name || addon.id) : (addon.name || addon.name_ar || addon.id))
+      : '';
+    const defaultSub = addon
+      ? ((lang === 'ar' ? (addon.description_ar || addon.description) : addon.description) || '')
+      : '';
+    const title = String(o.title != null ? o.title : defaultTitle);
+    const subtitle = String(o.subtitle != null ? o.subtitle : defaultSub);
+    const badgeHtml = o.badge != null && o.badge !== '' ? '<span class="pill">' + unwrap(o.badge) + '</span>' : '';
+    const actionsHtml = o.actions != null && o.actions !== '' ? unwrap(o.actions) : '';
+    const bodyHtml = o.body != null ? unwrap(o.body) : '';
+    const footHtml = o.foot != null && o.foot !== '' ? unwrap(o.foot) : '';
+    const collapsible = o.collapsible !== false;
+    const collapsed = !!o.collapsed;
+    const compact = !!o.compact;
+    const icSvg = renderIcon(iconName);
+    const clsParts = ['gt-fn-panel', 'is-theme-' + esc(theme)];
+    if (compact) clsParts.push('is-compact');
+    if (collapsed) clsParts.push('is-collapsed');
+    if (o.cls) clsParts.push(esc(o.cls));
+    const toggleBtn = collapsible
+      ? '<button type="button" class="btn small ghost gt-fn-toggle" data-fn-toggle aria-expanded="' + (collapsed ? 'false' : 'true') + '" aria-label="' + esc(translate('Réduire ou développer')) + '">'
+        + (renderIcon('chevron') || (collapsed ? '+' : '−'))
+        + '</button>'
+      : '';
+
+    return wrapRaw(
+      '<section class="' + clsParts.join(' ') + '" data-fn-panel="' + esc(id) + '" data-widget-theme="' + esc(theme) + '">'
+      + '<header class="gt-fn-panel-head">'
+      + '<div class="gt-fn-panel-id">'
+      + (icSvg ? '<span class="gt-fn-panel-ic">' + icSvg + '</span>' : '')
+      + '<div class="gt-fn-panel-titles">'
+      + (title ? '<h3 class="gt-fn-panel-title">' + esc(title) + '</h3>' : '')
+      + (subtitle ? '<p class="gt-fn-panel-sub">' + esc(subtitle) + '</p>' : '')
+      + '</div></div>'
+      + '<div class="gt-fn-panel-acts">' + badgeHtml + actionsHtml + toggleBtn + '</div>'
+      + '</header>'
+      + '<div class="gt-fn-panel-body" data-fn-slot="body">' + bodyHtml + '</div>'
+      + (footHtml ? '<div class="gt-fn-panel-foot" data-fn-slot="foot">' + footHtml + '</div>' : '')
       + '</section>'
     );
   }
@@ -714,7 +781,8 @@
     formFields: { options: ['fields', 'values', 'submitLabel', 'gridCls'], description: 'Empty form fields grid shell (.settings-grid > .fld)' },
     calcPanel: { options: ['title', 'fields', 'values', 'previewHtml', 'results', 'actions', 'standaloneForm'], description: 'Empty calculator panel with inputs, preview, and KPI result slot' },
     chartShell: { options: ['kind', 'points', 'items', 'colors', 'height', 'label', 'emptyTitle', 'emptyText'], description: 'Empty SVG chart shell wrapping Charts.line / Charts.bars' },
-    widgetCard: { options: ['addon', 'theme', 'icon', 'title', 'subtitle', 'heroValue', 'heroUnit', 'heroNote', 'metrics', 'bodyHtml', 'actionsHtml', 'footLeft', 'pageRoute'], description: 'Empty widget / dashboard card shell (.gt-wcard)' },
+    widgetCard: { options: ['addon', 'theme', 'icon', 'title', 'subtitle', 'headerHtml', 'heroValue', 'heroUnit', 'heroNote', 'metrics', 'bodyHtml', 'actionsHtml', 'footerHtml', 'footLeft', 'pageRoute', 'animated', 'focusable', 'emptySlots'], description: 'Empty animated widget / dashboard card shell (.gt-wcard)' },
+    functionPanel: { options: ['addon', 'id', 'theme', 'icon', 'title', 'subtitle', 'badge', 'actions', 'body', 'foot', 'collapsible', 'collapsed', 'compact', 'cls'], description: 'Dynamic responsive function panel shell for embedding into existing pages (.gt-fn-panel)' },
     shapeBadge: { options: ['shape', 'containerType', 'label', 'length_m', 'width_m', 'depth_m', 'dimParts'], description: 'Neutral enclosure / container geometry SVG shell (.shape-badge)' },
     modeSelector: { options: ['name', 'options', 'selectedValue', 'radioAttr', 'toggle', 'gridCls', 'cardCls', 'cls'], description: 'Neutral radio card selector shell with optional switch (.sp-mode-grid)' },
     headcountCard: { options: ['label', 'formattedCount', 'count', 'unit', 'note', 'deltas', 'deltaAttr', 'inputAttr', 'inputValue', 'inputLabel', 'applyAttr', 'applyLabel', 'settingsRoute', 'settingsLabel', 'displayAttr', 'cls'], description: 'Neutral count display and quick adjustment card (.sp-headcount-card)' },
@@ -742,6 +810,7 @@
     calcPanel,
     chartShell,
     widgetCard,
+    functionPanel,
     shapeBadge,
     modeSelector,
     headcountCard,

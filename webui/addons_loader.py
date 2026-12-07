@@ -225,6 +225,69 @@ def discover_addons(addons_root: Path | None = None, *, preload_enabled: bool = 
     return addons
 
 
+def discover_templates(addons_root: Path | None = None) -> dict[str, list[dict[str, Any]]]:
+    """List available starter templates under ``Addons/_templates/{widgets,themes,panels}``."""
+    aroot = addons_root or ADDONS_ROOT
+    troot = aroot / "_templates"
+    if not troot.is_dir():
+        fallback = Path(__file__).resolve().parent.parent / "Addons" / "_templates"
+        if fallback.is_dir():
+            troot = fallback
+    out: dict[str, list[dict[str, Any]]] = {"widgets": [], "themes": [], "panels": []}
+    if not troot.is_dir():
+        return out
+
+    for kind in ("widgets", "panels"):
+        kdir = troot / kind
+        if not kdir.is_dir():
+            continue
+        for folder in sorted(kdir.iterdir(), key=lambda p: p.name.lower()):
+            if not folder.is_dir() or folder.name.startswith("."):
+                continue
+            files = sorted(
+                p.relative_to(folder).as_posix()
+                for p in folder.rglob("*")
+                if p.is_file()
+            )
+            out[kind].append({
+                "id": folder.name,
+                "kind": kind[:-1],
+                "path": f"Addons/_templates/{kind}/{folder.name}",
+                "has_config": (folder / "config.cfg").is_file(),
+                "has_frontend": (folder / "frontend" / "index.js").is_file(),
+                "has_backend": (folder / "backend" / "handler.py").is_file(),
+                "files": files,
+            })
+
+    themes_dir = troot / "themes"
+    if themes_dir.is_dir():
+        for folder in sorted(themes_dir.iterdir(), key=lambda p: p.name.lower()):
+            if not folder.is_dir() or folder.name.startswith("."):
+                continue
+            meta_file = folder / "theme.json"
+            meta: dict[str, Any] = {}
+            if meta_file.is_file():
+                try:
+                    loaded = json.loads(meta_file.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict):
+                        meta = loaded
+                except Exception:
+                    meta = {}
+            out["themes"].append({
+                "id": str(meta.get("id") or folder.name),
+                "folder": folder.name,
+                "name": str(meta.get("name") or folder.name),
+                "name_ar": str(meta.get("name_ar") or meta.get("name") or folder.name),
+                "description": str(meta.get("description") or ""),
+                "css_class": str(meta.get("css_class") or f"is-theme-{folder.name}"),
+                "supports_light_dark": bool(meta.get("supports_light_dark", True)),
+                "is_starter": folder.name.startswith("_"),
+                "path": f"Addons/_templates/themes/{folder.name}",
+                "has_css": (folder / "theme.css").is_file(),
+            })
+    return out
+
+
 def call_addon(
     addon_id: str,
     action: str,

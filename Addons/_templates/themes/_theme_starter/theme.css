@@ -1,0 +1,26 @@
+/* Modèle vierge de thème d'addon / panneau (compatible Chromium 83).
+ * Remplacez `custom` par l'identifiant du thème et conservez un contraste sûr
+ * en mode clair et sous [data-theme="dark"].
+ */
+.gt-wcard.is-theme-custom,
+.gt-fn-panel.is-theme-custom {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme="dark"] .gt-wcard.is-theme-custom,
+[data-theme="dark"] .gt-fn-panel.is-theme-custom {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt-wcard.is-theme-custom,
+  .gt-fn-panel.is-theme-custom {
+    transition: none !important;
+    transform: none !important;
+  }
+}

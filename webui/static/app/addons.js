@@ -147,6 +147,41 @@
     return WIDGET_THEMES.indexOf(fb) >= 0 ? fb : 'glass';
   }
 
+  function prefersReducedMotion() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) { return false; }
+  }
+
+  function animateCard(container, index) {
+    if (!container) return;
+    const reduced = prefersReducedMotion();
+    const cards = container.querySelectorAll
+      ? container.querySelectorAll('.gt-wcard.is-animated, .gt-fn-panel')
+      : [];
+    const list = cards && cards.length ? cards : ((container.classList && (container.classList.contains('gt-wcard') || container.classList.contains('gt-fn-panel'))) ? [container] : []);
+    Array.prototype.forEach.call(list, (card, i) => {
+      if (!card || !card.style) return;
+      if (!reduced) {
+        const idx = typeof index === 'number' ? index : i;
+        card.style.animationDelay = Math.min(idx, 6) * 45 + 'ms';
+      } else {
+        card.style.animationDelay = '';
+      }
+    });
+    const toggles = container.querySelectorAll ? container.querySelectorAll('[data-fn-toggle]') : [];
+    Array.prototype.forEach.call(toggles, btn => {
+      if (btn.dataset.gtFnBound === '1') return;
+      btn.dataset.gtFnBound = '1';
+      btn.addEventListener('click', () => {
+        const panelEl = btn.closest('.gt-fn-panel');
+        if (!panelEl) return;
+        const collapsed = panelEl.classList.toggle('is-collapsed');
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      });
+    });
+  }
+
   function renderWidget(opts, maybeOpts) {
     let o = opts;
     if (
@@ -165,15 +200,20 @@
         icon: o.icon,
         title: o.title != null ? o.title : addonTitle(addon),
         subtitle: o.subtitle != null ? o.subtitle : ((addon && ((typeof I18N !== 'undefined' && I18N.lang === 'ar' ? (addon.description_ar || addon.description) : addon.description))) || ''),
+        headerHtml: o.headerHtml,
         heroValue: o.heroValue,
         heroUnit: o.heroUnit,
         heroNote: o.heroNote,
         metrics: o.metrics,
         bodyHtml: o.bodyHtml,
         actionsHtml: o.actionsHtml,
+        footerHtml: o.footerHtml,
         footLeft: o.footLeft,
         pageRoute: o.pageRoute,
         openLabel: t('Ouvrir'),
+        animated: o.animated,
+        focusable: o.focusable,
+        emptySlots: o.emptySlots,
       });
       return rendered && typeof rendered.s === 'string' ? rendered.s : String(rendered || '');
     }
@@ -182,15 +222,19 @@
     const iconName = String(o.icon || (addon && addon.icon) || 'dashboard');
     const title = String(o.title != null ? o.title : addonTitle(addon));
     const subtitle = String(o.subtitle != null ? o.subtitle : ((addon && ((typeof I18N !== 'undefined' && I18N.lang === 'ar' ? (addon.description_ar || addon.description) : addon.description))) || ''));
+    const headerHtml = o.headerHtml ? String(o.headerHtml) : '';
     const heroVal = o.heroValue != null ? String(o.heroValue) : '';
     const heroUnit = o.heroUnit != null ? String(o.heroUnit) : '';
     const heroNote = o.heroNote != null ? String(o.heroNote) : '';
     const metrics = Array.isArray(o.metrics) ? o.metrics : [];
     const bodyHtml = o.bodyHtml ? String(o.bodyHtml) : '';
+    const footerHtml = o.footerHtml ? String(o.footerHtml) : '';
     const actionsHtml = o.actionsHtml ? String(o.actionsHtml) : '';
     const footLeft = o.footLeft != null ? String(o.footLeft) : '';
     const pageRoute = o.pageRoute ? String(o.pageRoute) : (addon && Array.isArray(addon.slots) && addon.slots.indexOf('nav') >= 0 ? `#/addon/${addon.id}` : '');
     const icSvg = (typeof GT.icon === 'function') ? GT.icon(iconName).s : '';
+    const animatedCls = o.animated === false ? '' : ' is-animated';
+    const tabAttr = o.focusable === false ? '' : ' tabindex="0"';
 
     const heroBlock = (heroVal !== '' || heroNote !== '')
       ? `<div class="gt-wcard-hero">${heroVal !== '' ? `<span class="gt-wcard-val">${esc(heroVal)}</span>` : ''}${heroUnit ? `<span class="gt-wcard-unit">${esc(heroUnit)}</span>` : ''}${heroNote ? `<span class="gt-wcard-note">${esc(heroNote)}</span>` : ''}</div>`
@@ -209,19 +253,33 @@
       ? `<button type="button" class="btn small" data-go="${esc(pageRoute)}">${esc(t('Ouvrir'))}</button>`
       : '';
 
-    const footBlock = (footLeft || openBtn)
-      ? `<div class="gt-wcard-foot"><span>${esc(footLeft)}</span><div>${openBtn}</div></div>`
+    const footBlock = (footLeft || openBtn || footerHtml || o.emptySlots)
+      ? `<div class="gt-wcard-foot" data-wcard-slot="footer"><span>${esc(footLeft)}</span>${footerHtml ? `<div class="gt-wcard-foot-custom">${footerHtml}</div>` : ''}<div>${openBtn}</div></div>`
       : '';
 
-    return `<section class="gt-wcard is-theme-${esc(theme)}" data-widget-theme="${esc(theme)}">`
+    return `<section class="gt-wcard is-theme-${esc(theme)}${animatedCls}" data-widget-theme="${esc(theme)}"${tabAttr}>`
       + `<div>`
-      + `<div class="gt-wcard-head"><div class="gt-wcard-id"><span class="gt-wcard-ic">${icSvg}</span><div class="gt-wcard-titles"><h3 class="gt-wcard-title">${esc(title)}</h3>${subtitle ? `<p class="gt-wcard-sub">${esc(subtitle)}</p>` : ''}</div></div>${actionsHtml ? `<div class="gt-wcard-acts">${actionsHtml}</div>` : ''}</div>`
+      + `<div class="gt-wcard-head" data-wcard-slot="header"><div class="gt-wcard-id"><span class="gt-wcard-ic">${icSvg}</span><div class="gt-wcard-titles"><h3 class="gt-wcard-title">${esc(title)}</h3>${subtitle ? `<p class="gt-wcard-sub">${esc(subtitle)}</p>` : ''}</div></div>${actionsHtml ? `<div class="gt-wcard-acts">${actionsHtml}</div>` : ''}</div>`
+      + (headerHtml ? `<div class="gt-wcard-head-slot">${headerHtml}</div>` : (o.emptySlots ? `<div class="gt-wcard-head-slot" data-wcard-slot="header-extra"></div>` : ''))
       + heroBlock
       + metricsBlock
-      + (bodyHtml ? `<div class="gt-wcard-body">${bodyHtml}</div>` : '')
+      + ((bodyHtml || o.emptySlots) ? `<div class="gt-wcard-body" data-wcard-slot="body">${bodyHtml}</div>` : '')
       + `</div>`
       + footBlock
       + `</section>`;
+  }
+
+  function renderFunctionPanel(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    if (globalThis.PreloadUI && typeof globalThis.PreloadUI.functionPanel === 'function') {
+      const rendered = globalThis.PreloadUI.functionPanel(o);
+      return rendered && typeof rendered.s === 'string' ? rendered.s : String(rendered || '');
+    }
+    const addon = o.addon || null;
+    const theme = normalizeTheme(o.theme || (addon && addon.theme), 'surface');
+    const title = String(o.title != null ? o.title : addonTitle(addon));
+    const body = o.body != null ? (typeof o.body === 'object' && typeof o.body.s === 'string' ? o.body.s : esc(o.body)) : '';
+    return `<section class="gt-fn-panel is-theme-${esc(theme)}"><header class="gt-fn-panel-head"><div class="gt-fn-panel-titles"><h3 class="gt-fn-panel-title">${esc(title)}</h3></div></header><div class="gt-fn-panel-body">${body}</div></section>`;
   }
 
   function mountDashboard(slot, root) {
@@ -236,7 +294,7 @@
       return;
     }
     slot.innerHTML = '';
-    widgets.forEach(addon => {
+    widgets.forEach((addon, idx) => {
       const def = registry[addon.id];
       const wrap = document.createElement('div');
       wrap.className = 'gt-addon-dash-card';
@@ -259,6 +317,10 @@
           } else if (typeof out === 'string' && !wrap.innerHTML) {
             wrap.innerHTML = out;
           }
+          animateCard(wrap, idx);
+          if (typeof def.bind === 'function') {
+            await def.bind(wrap, ctx);
+          }
         } catch (err) {
           brokenAddons[addon.id] = (err && err.message) || String(err);
           wrap.innerHTML = `<div class="panel"><div class="panel-body"><span class="pill red">${esc(addonTitle(addon))}</span> <span class="muted">${esc(brokenAddons[addon.id])}</span></div></div>`;
@@ -275,7 +337,8 @@
       a && a.enabled && a.status !== 'error' && !brokenAddons[a.id]
       && Array.isArray(a.slots) && a.slots.indexOf(sname) >= 0
       && registry[a.id] && (
-        typeof registry[a.id].renderSpecies === 'function'
+        typeof registry[a.id].renderPanel === 'function'
+        || typeof registry[a.id].renderSpecies === 'function'
         || typeof registry[a.id].renderSlot === 'function'
         || typeof registry[a.id].renderDashboard === 'function'
         || typeof registry[a.id].render === 'function'
@@ -286,7 +349,7 @@
       return;
     }
     slotEl.innerHTML = '';
-    matched.forEach(addon => {
+    matched.forEach((addon, idx) => {
       const def = registry[addon.id];
       const wrap = document.createElement('div');
       wrap.className = 'gt-addon-slot-card';
@@ -302,7 +365,9 @@
           }
           const ctx = Object.assign(makeCtx(addon, payload), context || {});
           let out = null;
-          if (typeof def.renderSpecies === 'function') {
+          if (typeof def.renderPanel === 'function') {
+            out = await def.renderPanel(sname, ctx, wrap);
+          } else if (typeof def.renderSpecies === 'function') {
             out = def.renderSpecies.length <= 1 ? await def.renderSpecies(ctx) : await def.renderSpecies(wrap, ctx);
           } else if (typeof def.renderSlot === 'function') {
             out = await def.renderSlot(sname, ctx, wrap);
@@ -316,6 +381,119 @@
           } else if (typeof out === 'string' && !wrap.innerHTML) {
             wrap.innerHTML = out;
           }
+          animateCard(wrap, idx);
+          if (typeof def.bind === 'function') {
+            await def.bind(wrap, ctx);
+          }
+        } catch (err) {
+          brokenAddons[addon.id] = (err && err.message) || String(err);
+          wrap.innerHTML = `<div class="panel"><div class="panel-body"><span class="pill red">${esc(addonTitle(addon))}</span> <span class="muted">${esc(brokenAddons[addon.id])}</span></div></div>`;
+        }
+      };
+      runRender();
+    });
+  }
+
+  function mountPagePanels(pageRoot, routeInfo, pageData) {
+    if (!pageRoot || !routeInfo || !routeInfo.name) return;
+    const pageName = String(routeInfo.name || '').trim().toLowerCase();
+    if (!pageName || pageName === 'addon') return;
+    const args = Array.isArray(routeInfo.args) ? routeInfo.args : [];
+    const arg0 = args[0] ? String(args[0]).trim().toLowerCase() : '';
+    const candidates = ['page:' + pageName];
+    if (pageName !== 'dashboard' && pageName !== 'species') {
+      candidates.push(pageName);
+    }
+    if (arg0) {
+      candidates.push('page:' + pageName + '/' + arg0);
+      candidates.push(pageName + ':' + arg0);
+    }
+
+    const alreadyMounted = new Set();
+    pageRoot.querySelectorAll('[data-addon-dash], [data-addon-id]').forEach(el => {
+      const aid = el.getAttribute('data-addon-dash') || el.getAttribute('data-addon-id');
+      if (aid) alreadyMounted.add(aid);
+    });
+
+    const matched = cachedList.filter(a => {
+      if (!a || !a.enabled || a.status === 'error' || brokenAddons[a.id]) return false;
+      if (alreadyMounted.has(a.id)) return false;
+      const slots = Array.isArray(a.slots) ? a.slots : [];
+      const hitSlot = slots.find(s => candidates.indexOf(String(s || '').trim().toLowerCase()) >= 0);
+      if (!hitSlot) return false;
+      const def = registry[a.id];
+      return !!(def && (
+        typeof def.renderPanel === 'function'
+        || typeof def.renderSlot === 'function'
+        || typeof def.renderDashboard === 'function'
+        || typeof def.render === 'function'
+      ));
+    });
+
+    let host = pageRoot.querySelector('#gt-addons-page-slot');
+    if (!matched.length) {
+      if (host && host.getAttribute('data-fn-auto') === '1') host.remove();
+      return;
+    }
+
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'gt-addons-page-slot';
+      host.className = 'gt-fn-slots';
+      host.setAttribute('data-fn-auto', '1');
+      host.setAttribute('data-fn-page', pageName);
+      host.setAttribute('aria-label', t('Panneaux complémentaires'));
+      const headEl = pageRoot.querySelector('.page-head');
+      let anchor = headEl;
+      if (headEl && headEl.nextElementSibling) {
+        const nextEl = headEl.nextElementSibling;
+        if (nextEl.classList && nextEl.classList.contains('toolbar') && nextEl.querySelector('.tabs, .sp-quick-bar')) {
+          anchor = nextEl;
+        }
+      }
+      if (anchor && anchor.parentNode) {
+        anchor.parentNode.insertBefore(host, anchor.nextSibling);
+      } else {
+        pageRoot.insertBefore(host, pageRoot.firstChild);
+      }
+    } else if (!host.classList.contains('gt-fn-slots')) {
+      host.classList.add('gt-fn-slots');
+    }
+
+    host.innerHTML = '';
+    matched.forEach((addon, idx) => {
+      const slots = Array.isArray(addon.slots) ? addon.slots : [];
+      const hitSlot = slots.find(s => candidates.indexOf(String(s || '').trim().toLowerCase()) >= 0) || candidates[0];
+      const def = registry[addon.id];
+      const wrap = document.createElement('div');
+      wrap.className = 'gt-addon-slot-card';
+      wrap.setAttribute('data-addon-slot', hitSlot);
+      wrap.setAttribute('data-addon-id', addon.id);
+      host.appendChild(wrap);
+      const runRender = async () => {
+        try {
+          let payload = null;
+          const ctxInit = Object.assign(makeCtx(addon, null), { root: pageRoot, page: pageName, route: routeInfo, pageData: pageData });
+          if (typeof def.load === 'function') {
+            payload = def.load.length <= 1 ? await def.load(ctxInit) : await def.load(addon, ctxInit);
+          }
+          const ctx = Object.assign(makeCtx(addon, payload), { root: pageRoot, page: pageName, route: routeInfo, pageData: pageData });
+          let out = null;
+          if (typeof def.renderPanel === 'function') {
+            out = await def.renderPanel(hitSlot, ctx, wrap);
+          } else if (typeof def.renderSlot === 'function') {
+            out = await def.renderSlot(hitSlot, ctx, wrap);
+          } else if (typeof def.renderDashboard === 'function') {
+            out = def.renderDashboard.length <= 1 ? def.renderDashboard(ctx) : def.renderDashboard(wrap, ctx);
+          } else if (typeof def.render === 'function') {
+            out = def.render(ctx);
+          }
+          if (out && typeof out === 'object' && typeof out.s === 'string') {
+            wrap.innerHTML = out.s;
+          } else if (typeof out === 'string' && !wrap.innerHTML) {
+            wrap.innerHTML = out;
+          }
+          animateCard(wrap, idx);
           if (typeof def.bind === 'function') {
             await def.bind(wrap, ctx);
           }
@@ -338,10 +516,13 @@
     call: call,
     mountDashboard: mountDashboard,
     mountSlot: mountSlot,
+    mountPagePanels: mountPagePanels,
+    animateCard: animateCard,
     titleOf: addonTitle,
     THEMES: WIDGET_THEMES,
     normalizeTheme: normalizeTheme,
     renderWidget: renderWidget,
+    renderFunctionPanel: renderFunctionPanel,
   };
 
   /* Route dynamique #/addon/<addon_id> (aucun fichier cœur touché pour un nouvel addon). */
