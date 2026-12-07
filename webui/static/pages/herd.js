@@ -29,13 +29,10 @@
     },
     view(d) {
       const ui = GT.ui.herd = GT.ui.herd && GT.ui.herd.kind === d.kind ? GT.ui.herd : { kind: d.kind, q: '', filter: 'all', key: 'number', dir: 1 };
-      const cowsBar = (tabKey) => (globalThis.FarmLegoBlocks && globalThis.FarmLegoBlocks.renderCowsSectionBar)
-        ? globalThis.FarmLegoBlocks.renderCowsSectionBar(tabKey) : '';
       if (d.kind === 'tasks') {
         const taskKinds = [['cow', 'Vaches'], ['heifer', 'Génisses'], ['calf', 'Veaux'], ['herd', 'Troupeau / ferme']];
         const taskTabs = html`<div class="tabs" role="tablist">${taskKinds.map(([k, l]) => html`<button type="button" role="tab" aria-selected="${k === d.taskKind}" data-go="#/herd/tasks/${k}">${t(l)}</button>`)}</div>`;
         return html`${head(t('Tâches'), t('Tâches de suivi des animaux et du troupeau.'), '')}
-          ${cowsBar('tasks')}
           <div class="toolbar">${taskTabs}</div>
           ${P.tasks.view(d.tasks, true)}`;
       }
@@ -43,24 +40,20 @@
       const tabs = html`<div class="tabs" role="tablist">${kinds.map(([k, l, n]) => html`<button role="tab" aria-selected="${k === d.kind}" data-go="#/herd/${k}">${t(l)}${n != null ? raw(`<span class="n">${n}</span>`) : ''}</button>`)}</div>`;
       if (d.kind === 'effectif') {
         return html`${head(t('Troupeau'), t('Effectif jour par jour, naissances prévues et phases de lactation.'), '')}
-          ${cowsBar('list')}
           <div class="toolbar">${tabs}</div>
           ${P.effectif.view(d.eff, true)}`;
       }
       if (d.kind === 'genealogy') {
         return html`${head(t('Troupeau'), t('Arbre des origines sur trois générations et descendance avec GMQ.'), '')}
-          ${cowsBar('genealogy')}
           <div class="toolbar">${tabs}</div>
           ${P.genealogy.view(d.gen, true)}`;
       }
       if (d.kind === 'plan') {
         return html`${head(t('Troupeau'), t('Groupes de vaches, lots de veaux et paramètres de planification : données de la page Fourrages, conservées et modifiables ici.'), '')}
-          ${cowsBar('list')}
           <div class="toolbar">${tabs}</div>
           ${this.planSections(d, ui)}`;
       }
       return html`${head(t('Troupeau'), t('Cliquez sur une ligne pour ouvrir la fiche de l\'animal.'), html`${btn('newanimal:' + d.kind, t({ cow: 'Nouvelle vache', heifer: 'Nouvelle génisse', calf: 'Nouveau veau' }[d.kind]), 'primary', 'plus')}<button type="button" class="btn" data-scan-qr>${icon('qrcode')}${t('Scanner QR')}</button><button type="button" class="btn" data-export-herd-pdf>${icon('pdf')}${t('Exporter PDF')}</button>`)}
-        ${cowsBar('list')}
         <div class="toolbar">${tabs}
           <input class="field-in" id="hq" type="search" placeholder="${t('Filtrer par numéro')}" value="${ui.q}" aria-label="${t('Filtrer par numéro')}">
           <select class="field-in" id="hf" aria-label="${t('Statut')}">${this.filters(d.kind).map(([v, l]) => html`<option value="${v}" ${ui.filter === v ? raw('selected') : ''}>${t(l)}</option>`)}</select></div>

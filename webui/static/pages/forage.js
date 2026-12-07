@@ -38,7 +38,7 @@
           t('Parcelles, calendrier de récolte et autonomie en matière sèche — chaque récolte exportée alimente l’entrepôt central.'),
           html`<button type="button" class="btn primary" data-forage-act="add-plot">${icon('plus')}${t('Ajouter une parcelle')}</button>`)}
 
-        <dl class="kpi-strip" dir="${dir}">
+        <dl class="kpi-strip five" dir="${dir}">
           <div><dt>${t('Parcelles fourragères')}</dt><dd>${fmt.int(plots.length)}</dd></div>
           <div><dt>${t('Surface totale')}</dt><dd>${fmt.num(totalArea, 2)}<small>${t('ha')}</small></dd></div>
           <div><dt>${t('Production nette (t)')}</dt><dd>${fmt.num(totalFreshT, 1)}<small>${t('t')}</small></dd></div>

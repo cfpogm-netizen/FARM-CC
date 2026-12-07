@@ -442,8 +442,25 @@
       }));
       return res && res.isConfirmed && res.value ? String(res.value).trim() : null;
     }
-    const value = window.prompt(t('Chemin du dossier'), start || '');
-    return value ? String(value).trim() : null;
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = v => {
+        if (settled) return;
+        settled = true;
+        resolve(v && String(v).trim() ? String(v).trim() : null);
+      };
+      GT.form({
+        title: t('Dossier de copie supplémentaire'),
+        submit: t('Confirmer'),
+        values: { path: start || '' },
+        fields: [{ name: 'path', label: t('Chemin du dossier'), required: true }],
+        refresh: false,
+        done: false,
+        onSubmit: v => { finish(v.path); },
+      });
+      const dlg = $('#dlg');
+      if (dlg) dlg.onclose = () => finish(null);
+    });
   };
 
   GT.pickFile = function (accept) {    return new Promise(resolve => {

@@ -90,7 +90,7 @@
             ${(P.dashboard._dateFrom || P.dashboard._dateTo || scopeCur !== 'all') ? html`<button type="button" class="btn small ghost" data-df-reset>${t('Réinitialiser')}</button>` : ''}
           </div>
 
-          <dl class="kpi-strip">
+          <dl class="kpi-strip five">
             <div><dt>${t('Total animaux')}</dt><dd>${fmt.int(fk.total_animals || 0)}<small>${t('{n} esp.', { n: fk.active_species || 1 })}</small></dd></div>
             <div><dt>${t('Occupation enclos / bassins')}</dt><dd>${fmt.num(fk.occupancy_pct || 0, 1)} %<small>${t('{n} hab.', { n: fk.total_habitats || 0 })}</small></dd></div>
             <div><dt>${t('Parcelles actives')}</dt><dd>${fmt.int(fk.active_plots_count || 0)}<small>${fmt.num(fk.total_crop_ha || 0, 1)} ${t('ha')}</small></dd></div>
@@ -132,7 +132,7 @@
                   <span>${s.habitat_type === 'pond' ? t('Bassins') : t('Enclos')}: <b>${fmt.int(s.habitats_count || 0)}</b></span>
                   <span>${t('Occ.')}: <b>${fmt.num(s.occupancy_pct || 0, 0)} %</b></span>
                 </div>
-                ${pills.length ? html`<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
+                ${pills.length ? html`<div class="tag-row tight" style="margin-top:6px">
                   ${pills.map(p => html`<span class="pill ${p.cls}" style="font-size:11px">${p.label}</span>`)}
                 </div>` : ''}
               </button>`;

@@ -220,16 +220,25 @@
 
       const newBtn = $('[data-off-new]', root);
       if (newBtn) {
-        newBtn.onclick = async () => {
-          const name = window.prompt(t('Nom du fichier (.md) :'), 'note_' + new Date().toISOString().slice(0, 10) + '.md');
-          if (!name || !name.trim()) return;
-          const cat = P.office._category && P.office._category !== 'all' ? P.office._category : 'analysis';
-          try {
-            const res = await call('office_save', name.trim(), '# ' + name.replace(/\.md$/i, '') + '\n\n', cat);
-            P.office._selected = res.path;
-            P.office._editing = true;
-            GT.refresh();
-          } catch (err) { GT.error(err.message); }
+        newBtn.onclick = () => {
+          const defName = 'note_' + new Date().toISOString().slice(0, 10) + '.md';
+          GT.form({
+            title: t('Nouvelle note (.md)'),
+            submit: t('Confirmer'),
+            values: { filename: defName },
+            fields: [{ name: 'filename', label: t('Nom du fichier (.md) :'), required: true }],
+            refresh: false,
+            done: false,
+            onSubmit: async v => {
+              const name = String(v.filename || '').trim();
+              if (!name) return;
+              const cat = P.office._category && P.office._category !== 'all' ? P.office._category : 'analysis';
+              const res = await call('office_save', name, '# ' + name.replace(/\.md$/i, '') + '\n\n', cat);
+              P.office._selected = res.path;
+              P.office._editing = true;
+              GT.refresh();
+            },
+          });
         };
       }
     },

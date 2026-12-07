@@ -8,7 +8,6 @@
   const FMC = globalThis.FarmModuleCommon;
   if (!FMC) return; // GT absent (app/*.js non chargés) : même garde que les autres modules
   const { GT, html, esc, raw, t, fmt, icon, $, $$, P, call } = FMC;
-  const BL = globalThis.FarmLegoBlocks || {};
   const CODE = 'sheep';
 
   const n1 = (v, k = 1) => (v == null || (typeof v === 'number' && isNaN(v)) ? '—' : (+v).toFixed(k));
@@ -45,14 +44,11 @@
       const vK = kpiCell(k.viability_pct, refs.viability_pct);
       const prK = kpiCell(k.weaned_per_ewe_year, refs.weaned_per_ewe_year);
       const iK = kpiCell(k.interval_days, refs.interval_days, true);
-      const sheepSp = ((GT.meta && GT.meta.animal_types) || []).find(s => s && s.code === CODE)
-        || { code: CODE, name_fr: 'Ovins', name_ar: 'الأغنام', icon: 'sheep', habitat_type: 'pen' };
 
       return html`
       ${GT.head(html`<span class="sp-title-ic">${icon('sheep')}</span> ${t('Programme ovin — 3 agnelages en 2 ans')}`,
         t('Calendrier de rotation des 3 lots, alertes sanitaires et sélection sur la descendance.'),
         html`<button type="button" class="btn small" data-go="#/species/sheep/overview">${icon('sheep')}${t('Tableau de bord')}</button>`)}
-      ${BL.renderModuleQuickBar ? BL.renderModuleQuickBar(sheepSp, d.spSettings || {}, 'sheep_program') : ''}
       <div class="panel">
         <div class="toolbar"><b>${icon('sheep') || ''}${t('Indicateurs techniques réalisés')}</b>
           <button class="btn small" data-spp-save>${t('Enregistrer les indicateurs')}</button></div>
@@ -78,7 +74,7 @@
         <div class="table-wrap"><table class="t"><thead><tr>
           <th>${t('Lot')}</th><th>${t('Cycle')}</th><th>${t('Flushing')}</th><th>${t('Lutte')}</th><th>${t('Agnelage')}</th><th>${t('Sevrage')}</th><th>${t('Lutte suivante')}</th>
         </tr></thead><tbody>
-          ${(d.cycles || []).map(c => html`<tr>
+          ${(d.cycles || []).map(c => html`<tr class="static">
             <td>${esc(c.lot)}</td><td>${esc(c.cycle)}</td><td>${esc(c.flush)}</td><td>${esc(c.mating)}</td>
             <td>${esc(c.lambing)}</td><td>${esc(c.weaning)}</td><td>${esc(c.next_mating)}</td>
           </tr>`)}
@@ -88,12 +84,12 @@
         <div class="table-wrap"><table class="t"><thead><tr>
           <th>${t('Fait')}</th><th>${t('Échéance')}</th><th>${t('Reste')}</th><th>${t('Opération')}</th>
         </tr></thead><tbody>
-          ${near.length ? near.map(x => html`<tr>
+          ${near.length ? near.map(x => html`<tr class="static">
             <td><input type="checkbox" data-spt-task="${esc(x.key)}" ${x.done ? raw('checked') : ''}></td>
             <td>${esc(x.date)}</td>
             <td class="${x.done ? 'ok' : x.days_left < 0 ? 'bad' : x.days_left <= 7 ? 'warn' : ''}">${x.done ? t('Fait') : (x.days_left < 0 ? t('En retard de {n} j', { n: -x.days_left }) : x.days_left + ' ' + t('j'))}</td>
             <td>${esc(x.label)}</td>
-          </tr>`) : html`<tr><td colspan="4" class="muted">${t('Aucune échéance')}</td></tr>`}
+          </tr>`) : html`<tr class="static"><td colspan="4" class="muted">${t('Aucune échéance')}</td></tr>`}
         </tbody></table></div>
         <p class="muted" style="margin:8px 0 0">${t('Programme type, à adapter avec le vétérinaire selon les campagnes nationales de vaccination et les maladies de la région.')}</p>
       </div>
@@ -102,11 +98,11 @@
           <th>#</th><th>${t('N°')}</th><th>${t('Sexe')}</th><th>${t('Père')}</th><th>${t('Mère')}</th>
           <th>${t('GMQ 30-90 (g/j)')}</th><th>${t('Lait de la mère (kg/j)')}</th><th>${t('Indice')}</th>
         </tr></thead><tbody>
-          ${d.selection && d.selection.length ? d.selection.map((a, i) => html`<tr>
+          ${d.selection && d.selection.length ? d.selection.map((a, i) => html`<tr class="static">
             <td>${i + 1}</td><td><b>${esc(a.tag)}</b></td><td>${esc(a.sex || '—')}</td><td>${esc(a.sire || '—')}</td><td>${esc(a.dam || '—')}</td>
             <td>${n1(a.gmq_30_90, 0)}</td><td>${n1(a.dam_milk)}</td>
             <td class="${a.index > 0 ? 'ok' : a.index < 0 ? 'bad' : ''}">${n1(a.index, 2)}</td>
-          </tr>`) : html`<tr><td colspan="8" class="muted">${t('Aucun animal avec poids 30 j et 90 j enregistrés.')}</td></tr>`}
+          </tr>`) : html`<tr class="static"><td colspan="8" class="muted">${t('Aucun animal avec poids 30 j et 90 j enregistrés.')}</td></tr>`}
         </tbody></table></div>
       </div>
       <div class="panel"><b>${t('Évaluation des pères et mères selon la descendance')}</b>
@@ -114,10 +110,10 @@
           <th>${t('N°')}</th><th>${t('Sexe')}</th><th>${t('Descendance')}</th><th>${t('GMQ moyen desc. (g/j)')}</th>
           <th>${t('Lait moyen des filles')}</th><th>${t('Son lait')}</th>
         </tr></thead><tbody>
-          ${d.progeny && d.progeny.length ? d.progeny.map(p => html`<tr>
+          ${d.progeny && d.progeny.length ? d.progeny.map(p => html`<tr class="static">
             <td><b>${esc(p.id)}</b></td><td>${esc(p.sex || '—')}</td><td>${p.n}</td>
             <td>${n1(p.avg_gmq_30_90, 0)}</td><td>${n1(p.avg_daughter_milk)}</td><td>${n1(p.own_milk)}</td>
-          </tr>`) : html`<tr><td colspan="6" class="muted">${t('Aucune descendance déclarée (père / mère).')}</td></tr>`}
+          </tr>`) : html`<tr class="static"><td colspan="6" class="muted">${t('Aucune descendance déclarée (père / mère).')}</td></tr>`}
         </tbody></table></div>
       </div>
       <div class="panel"><b>${t('Registre du troupeau ({n})', { n: (d.animals || []).length })}</b>
@@ -125,14 +121,14 @@
           <th>${t('N°')}</th><th>${t('Sexe')}</th><th>${t('Naiss.')}</th><th>${t('Père')}</th><th>${t('Mère')}</th><th>${t('Lot')}</th>
           <th>${t('GMQ 0-30 (g/j)')}</th><th>${t('GMQ 30-90 (g/j)')}</th><th>${t('Lait')}</th><th></th>
         </tr></thead><tbody>
-          ${(d.animals && d.animals.length) ? d.animals.map(a => html`<tr>
+          ${(d.animals && d.animals.length) ? d.animals.map(a => html`<tr class="static">
             <td><b>${esc(a.tag_or_batch)}</b></td><td>${esc(a.sex || '—')}</td><td>${esc(a.birth_or_stock_date || '')}</td>
             <td>${esc(a.sire_ref || '—')}</td><td>${esc(a.dam_ref || '—')}</td>
             <td>${esc((d.lots || {})[a.lot] || t(a.lot) || '—')}</td>
             <td>${n1(a.gmq_0_30, 0)}</td><td>${n1(a.gmq_30_90, 0)}</td><td>${n1(a.milk_yield)}</td>
             <td class="n"><button class="btn small ghost" data-spc-card="${esc(a.tag_or_batch)}">${t('Fiche')}</button>
               <button class="btn small ghost" data-spsell="${esc(a.tag_or_batch)}">${t('Vente au poids vif')}</button></td>
-          </tr>`) : html`<tr><td colspan="10" class="muted">${t('Aucun animal enregistré — ajoutez-les depuis la vue d’ensemble de l’espèce ovin.')}</td></tr>`}
+          </tr>`) : html`<tr class="static"><td colspan="10" class="muted">${t('Aucun animal enregistré — ajoutez-les depuis la vue d’ensemble de l’espèce ovin.')}</td></tr>`}
         </tbody></table></div>
       </div>
       ${card ? html`<div class="panel"><b>${t('Fiche animal — {tag}', { tag: esc(card.tag) })}</b>
@@ -149,9 +145,9 @@
              [t('Descendance'), card.offspring.length ? card.offspring.join(', ') : '—'],
              [t('GMQ moyen descendance (g/j)'), n1(card.avg_offspring_gmq, 0)],
              [t('Remarques'), card.notes]
-          ].filter(row => row[1] != null && row[1] !== '').map(row => html`<tr><th>${esc(row[0])}</th><td>${esc(row[1])}</td></tr>`)}
+          ].filter(row => row[1] != null && row[1] !== '').map(row => html`<tr class="static"><th>${esc(row[0])}</th><td>${esc(row[1])}</td></tr>`)}
         </tbody></table></div>
-        ${card.upcoming_care && card.upcoming_care.length ? html`<p><b>${t('Alertes sanitaires :')}</b><ul>${card.upcoming_care.map(x => html`<li>${esc(x.date)} ${esc(x.label)}</li>`)}</ul>` : ''}
+        ${card.upcoming_care && card.upcoming_care.length ? html`<p><b>${t('Alertes sanitaires :')}</b></p><ul>${card.upcoming_care.map(x => html`<li>${esc(x.date)} ${esc(x.label)}</li>`)}</ul>` : ''}
       </div>` : ''}
       `;
     },

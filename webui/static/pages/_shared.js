@@ -123,13 +123,13 @@
   function sheetTable(headers, rows) {
     if (!rows.length) return '<p>' + esc(t('Aucune donnée.')) + '</p>';
     const head = headers.map(h => `<th>${esc(h)}</th>`).join('');
-    const body = rows.map(r => `<tr>${r.map(c => `<td>${esc(c == null ? '' : c)}</td>`).join('')}</tr>`).join('');
-    return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    const body = rows.map(r => `<tr class="static">${r.map(c => `<td>${esc(c == null ? '' : c)}</td>`).join('')}</tr>`).join('');
+    return `<div class="table-wrap"><table class="t"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
   function sheetFacts(title, pairs) {
     const rows = pairs.filter(p => p && p[1] != null && p[1] !== '')
-      .map(([k, v]) => `<tr><td style="text-align:start;width:38%">${esc(k)}</td><td style="text-align:start"><b>${esc(v)}</b></td></tr>`).join('');
+      .map(([k, v]) => `<tr class="static"><td style="text-align:start;width:38%">${esc(k)}</td><td style="text-align:start"><b>${esc(v)}</b></td></tr>`).join('');
     return `<h2>${esc(title)}</h2><div class="table-wrap"><table class="t"><tbody>${rows}</tbody></table></div>`;
   }
 
@@ -426,7 +426,7 @@
     const unmet = prop.unmet_nutrients || [];
     const capped = prop.capped_feeds || [];
     return html`<div class="panel" style="margin-bottom:14px;border:1.5px solid var(--accent);padding:14px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="gt-flex-bar" style="margin-bottom:8px">
         <b>${t('Proposition d’ajustement automatique (en attente de confirmation)')}</b>
         <span class="pill ${prop.status === 'optimal' ? 'green' : 'warn'}">${prop.status === 'optimal' ? t('Réalisable') : t('Sous contraintes maximales')}</span>
       </div>

@@ -116,8 +116,8 @@
               <p><b>${t('Paquets Python détectés :')}</b>
                 ${Object.keys(hw.driver_packages || {}).map(k => html`<span class="gt-ai-chip2" style="margin-inline-end:6px">${k}: ${hw.driver_packages[k] ? 'OK' : '—'}</span>`)}
               </p>
-              ${(hw.serial_ports || []).length ? html`<div class="table-wrap"><table><thead><tr><th>${t('Port')}</th><th>${t('Description')}</th><th>${t('HWID')}</th></tr></thead><tbody>
-                ${hw.serial_ports.map(p => html`<tr><td><code>${p.device}</code></td><td>${p.description || ''}</td><td><code>${p.hwid || ''}</code></td></tr>`)}
+              ${(hw.serial_ports || []).length ? html`<div class="table-wrap"><table class="t"><thead><tr><th>${t('Port')}</th><th>${t('Description')}</th><th>${t('HWID')}</th></tr></thead><tbody>
+                ${hw.serial_ports.map(p => html`<tr class="static"><td><code>${p.device}</code></td><td>${p.description || ''}</td><td><code>${p.hwid || ''}</code></td></tr>`)}
               </tbody></table></div>` : html`<p class="muted">${t('Aucun port série / USB détecté sur cette machine pour le moment.')}</p>`}
             </div>
           </div>

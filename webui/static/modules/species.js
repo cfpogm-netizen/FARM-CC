@@ -483,7 +483,7 @@
               ${keys.map(k => {
                 const p = phases[k] || drafts[k] || template;
                 const rem = Math.round((100 - Number(p.concentrate_pct || 0) - Number(p.hay_pct || 0)) * 10) / 10;
-                return html`<tr>
+                return html`<tr class="static">
                   <td><b>${t('Phase {n}', { n: k })}</b></td>
                   <td class="n"><input class="field-in in-sm" data-cow-rp="${k}" data-cow-rf="pdin_min" type="number" step="any" value="${p.pdin_ufl[0]}"></td>
                   <td class="n"><input class="field-in in-sm" data-cow-rp="${k}" data-cow-rf="pdin_max" type="number" step="any" value="${p.pdin_ufl[1]}"></td>
@@ -664,9 +664,9 @@
               </tbody>
             </table></div>
           `)}
-          ${((spSet.menu_config && spSet.menu_config.custom_sections) || []).length ? GT.section(t('Sections de suivi'), html`
-            <div class="toolbar" style="flex-wrap:wrap">
-              ${(spSet.menu_config.custom_sections || []).filter(s => s.show_in_menu !== false).map(sec => {
+          ${((spSet.menu_config && spSet.menu_config.custom_sections) || []).filter(s => s.show_in_menu === false).length ? GT.section(t('Sections de suivi'), html`
+            <div class="toolbar">
+              ${(spSet.menu_config.custom_sections || []).filter(s => s.show_in_menu === false).map(sec => {
                 const lbl = I18N.lang === 'ar' ? (sec.label_ar || sec.label_fr) : (sec.label_fr || sec.label_ar);
                 return html`<button type="button" class="btn small" data-go="#/species/${sp.code}/custom/${sec.key}">${icon(sec.icon || 'tag')}${lbl || sec.key}</button>`;
               })}
@@ -1019,7 +1019,8 @@
         const penOptions = (d.habitats || []).map(h => [h.id,
           (h.code || '') + (h.name ? ' — ' + h.name : '')]);
         tabBody = html`
-          ${prodLinks.length ? html`<div class="toolbar" style="margin-bottom:10px;flex-wrap:wrap">
+          ${prodLinks.length ? html`<div class="toolbar" style="margin-bottom:10px">
+            <button type="button" class="btn small ${!prodKey ? 'primary' : ''}" data-go="#/species/${sp.code}/production">${t('Tous')}</button>
             ${prodLinks.map(pl => html`<button type="button" class="btn small ${prodKey && pl.route.endsWith('/' + prodKey) ? 'primary' : ''}" data-go="#/${pl.route}">${icon(pl.icon)}${pl.label}</button>`)}
           </div>` : ''}
           ${kpiHtml}
@@ -1090,7 +1091,7 @@
         const totalCost = customLogs.reduce((sum, cl) => sum + Number(cl.cost || 0), 0);
         const totalRevenue = customLogs.reduce((sum, cl) => sum + Number(cl.revenue || 0), 0);
         tabBody = html`
-          <dl class="kpi-strip">
+          <dl class="kpi-strip five">
             <div><dt>${t('Section de suivi')}</dt><dd>${icon(section.icon || 'tag')} ${secLabel}</dd></div>
             <div><dt>${t('Fiches')}</dt><dd>${fmt.int(customLogs.length)}</dd></div>
             <div><dt>${t('Valeur totale')}</dt><dd>${fmt.num(totalValue, 2)}${secUnit ? html`<small>${secUnit}</small>` : ''}</dd></div>
@@ -1123,12 +1124,10 @@
         `;
       }
 
-      const quickBarKey = (tab === 'production' && subKey) ? `prod:${subKey}` : (tab === 'custom' && subKey ? `custom:${subKey}` : tab);
       return html`
         ${GT.head(html`<span class="sp-title-ic">${icon(sp.icon || 'paw')}</span> ${name}`,
           isCows ? t('Configuration complète des vaches : reproduction, alertes, production, rations et règles par phase.') : (isFish ? t('Suivi aquacole complet : lots, bassins, qualité de l’eau, alimentation, santé, production et paramètres.') : t('Suivi multi-espèces : sujets/lots, enclos, stock des aliments, santé, production et paramètres.')),
           isCows ? '' : html`<button type="button" class="btn primary" data-add-animal>${icon('plus')}${t('Sujet / Lot')}</button><button type="button" class="btn" data-add-habitat>${icon('plus')}${isFish ? t('Bassin') : t('Enclos')}</button>`)}
-        ${BL.renderModuleQuickBar ? BL.renderModuleQuickBar(sp, spSet, quickBarKey) : ''}
         ${kpisHtml}
         <div id="gt-addons-species-tab-slot"></div>
         ${tabBody}
@@ -2147,7 +2146,7 @@
         const dhl = e.target.closest('[data-del-health]');
         if (dhl) {
           if (!await GT.confirm(t('Supprimer cette intervention sanitaire ?'), { danger: true })) return;
-          try { await call('delete_species_health', +dhl.dataset.delHealth); GT.toast(t('Supprimer') ? t('Supprimé.') : 'OK'); GT.refresh(); } catch (err) { GT.toast(err.message, { error: true }); }
+          try { await call('delete_species_health', +dhl.dataset.delHealth); GT.toast(t('Supprimé.')); GT.refresh(); } catch (err) { GT.toast(err.message, { error: true }); }
           return;
         }
         const editPr = e.target.closest('[data-edit-production]');

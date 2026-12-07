@@ -17,8 +17,8 @@
     const lang = (typeof I18N !== 'undefined' && I18N.lang === 'ar') ? 'ar' : 'fr';
     const curM = s.current_month ? t('Mois {n}', { n: s.current_month }) : '';
     return GT.section(t('Caractéristiques & saisonnalité'), html`
-      <div class="toolbar" style="flex-wrap:wrap;gap:8px">
-        <div class="grow" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+      <div class="toolbar">
+        <div class="grow gt-chip-row">
           ${badges.map(b => html`<span class="pill ${b.active_now ? 'green' : 'dry'}">${lang === 'ar' ? (b.label_ar || b.label_fr) : (b.label_fr || b.label_ar)}${curM ? ` · ${curM}` : ''}</span>`)}
           ${traits.map(tr => {
             const lbl = lang === 'ar' ? (tr.label_ar || tr.label_fr) : (tr.label_fr || tr.label_ar);
@@ -141,10 +141,10 @@
               return html`<tr class="static">
                 <td><b>${g.name}</b>${g.description ? html`<div class="muted" style="font-size:12px">${g.description}</div>` : ''}</td>
                 <td><span class="pill ${g.is_manual ? 'dry' : 'green'}">${t(g.is_manual ? 'Manuel' : 'Conditionnel')}</span></td>
-                <td>${crits.length ? html`<div style="display:flex;flex-wrap:wrap;gap:4px">${crits.map(p => html`<span class="pill blue">${p}</span>`)}</div>` : html`<span class="muted">${t('Affectation manuelle')}</span>`}</td>
+                <td>${crits.length ? html`<div class="gt-chip-row">${crits.map(p => html`<span class="pill blue">${p}</span>`)}</div>` : html`<span class="muted">${t('Affectation manuelle')}</span>`}</td>
                 <td class="n">${fmt.int(g.members_count || 0)}</td>
                 <td class="n"><b>${fmt.int(g.headcount || 0)}</b></td>
-                <td>${members.length ? html`<div style="display:flex;flex-wrap:wrap;gap:4px">${members.slice(0, 5).map(m => html`<span class="pill">${m.tag_or_batch}</span>`)}${members.length > 5 ? html`<span class="muted">+${members.length - 5}</span>` : ''}</div>` : html`<span class="muted">—</span>`}</td>
+                <td>${members.length ? html`<div class="gt-chip-row">${members.slice(0, 5).map(m => html`<span class="pill">${m.tag_or_batch}</span>`)}${members.length > 5 ? html`<span class="muted">+${members.length - 5}</span>` : ''}</div>` : html`<span class="muted">—</span>`}</td>
                 <td class="n"><div class="row-actions">
                   <button type="button" class="btn small" data-edit-group="${g.id}">${t('Modifier')}</button>
                   <button type="button" class="btn small ghost" data-del-group="${g.id}">${t('Supprimer')}</button>
@@ -155,7 +155,7 @@
         </table></div>` : GT.empty(t('Aucun groupe enregistré'), t('Ajoutez un groupe manuel ou conditionnel pour segmenter ce troupeau.'))}
       `)}
       ${ungrouped.length ? GT.section(t('Sujets actifs sans groupe ({n})', { n: ungrouped.length }), html`
-        <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <div class="tag-row tight">
           ${ungrouped.slice(0, 24).map(a => html`<span class="pill dry">${a.tag_or_batch}${a.avg_weight_kg != null ? ` (${fmt.num(a.avg_weight_kg, 1)} kg)` : ''}</span>`)}
           ${ungrouped.length > 24 ? html`<span class="muted">+${ungrouped.length - 24}</span>` : ''}
         </div>

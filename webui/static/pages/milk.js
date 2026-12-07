@@ -10,15 +10,12 @@
       return Object.assign({ kind: 'milk' }, await call('milk'));
     },
     view(d) {
-      const cowsBar = (tabKey) => (globalThis.FarmLegoBlocks && globalThis.FarmLegoBlocks.renderCowsSectionBar)
-        ? globalThis.FarmLegoBlocks.renderCowsSectionBar(tabKey) : '';
       const tabs = html`<div class="tabs" role="tablist" style="margin-bottom:16px">
         <button type="button" role="tab" aria-selected="${d.kind !== 'growth'}" data-go="#/milk">${t('Lait')}</button>
         <button type="button" role="tab" aria-selected="${d.kind === 'growth'}" data-go="#/milk/growth">${t('Croissance')}</button>
       </div>`;
       if (d.kind === 'growth') {
         return html`${head(t('Production'), t('GMQ par catégorie, pesées et âge à la première IA.'), '')}
-          ${cowsBar('growth')}
           <div class="toolbar">${tabs}</div>
           ${P.growth.view(d.growth, true)}`;
       }
@@ -26,13 +23,12 @@
       const m = d.monthly, mx = Math.max(1, ...d.ranking.map(r => r.avg7 || 0));
       const RANK_MAX = 7;
       return html`${head(t('Production'), d.recent_avg != null ? t('Moyenne récente : {v} L par vache et par jour.', { v: fmt.num(d.recent_avg) }) : t("Aucune donnée de lait récente."), html`${btn('herdmilk', t('Lait du jour'), 'primary', 'plus')}${btn('cowmilk', t("Lait d'une vache"))}<button class="btn" data-go="#/data/milk">${t('Gérer les saisies')}</button><button class="btn" data-import-milk>${t('Importer des relevés')}</button><button type="button" class="btn" data-export-milk-pdf>${icon('pdf')}${t('Exporter PDF')}</button>`)}
-        ${cowsBar('prod:milk')}
         <div class="toolbar">${tabs}</div>
         <div id="milk-intervention-slot"></div>
         ${section(t('Tendances de production laitière'), html`<div id="milk-trends-root"></div>`)}
         <div class="cols two">
           ${panel(t('Année {y}', { y: d.year }), html`<div class="table-wrap"><table class="t"><thead><tr><th>${t('Mois')}</th><th class="n">${t('Jours saisis')}</th><th class="n">${t('Vaches en lactation')}</th><th class="n">${t('Lait livré (L)')}</th><th class="n">${t('L par vache et par jour')}</th></tr></thead><tbody>
-            ${m.months.map((x, i) => html`<tr style="cursor:default"><td>${monthName(i)}</td><td class="n">${x.days ? x.days : '—'}</td><td class="n">${fmt.int(x.lactating)}</td><td class="n">${fmt.int(x.delivered)}</td><td class="n">${fmt.num(x.avg, 2)}</td></tr>`)}</tbody></table></div>`,
+            ${m.months.map((x, i) => html`<tr class="static"><td>${monthName(i)}</td><td class="n">${x.days ? x.days : '—'}</td><td class="n">${fmt.int(x.lactating)}</td><td class="n">${fmt.int(x.delivered)}</td><td class="n">${fmt.num(x.avg, 2)}</td></tr>`)}</tbody></table></div>`,
             { cls: 'fixed-panel', foot: m.avg_day ? html`<span class="muted">${t('Moyenne annuelle : {a} L par vache et par jour, soit environ {b} L par lactation.', { a: fmt.num(m.avg_day, 1), b: fmt.int(m.l_per_cow_year) })}</span>` : '' })}
           ${panel(t('Vaches les plus productives'), d.ranking.length ? html`<div class="rank">${d.ranking.slice(0, RANK_MAX).map(r => html`<a class="tag sm p-open" style="pointer-events:auto" href="#/animal/cow/${r.id}">${r.number}</a><div class="bar"><i style="width:${Math.round((r.avg7 || 0) / mx * 100)}%"></i></div><span class="num">${fmt.num(r.avg7)} ${t('L')}</span>`)}</div>` : GT.empty(t('Pas de relevé individuel'), t("Saisissez le lait d'une vache pour voir le classement.")),
             { cls: 'fixed-panel', aside: d.ranking.length ? `${d.ranking.length}` : '', foot: html`<span class="muted">${t('Moyenne des 7 derniers jours, relevés individuels.')}</span>${moreBtn('milk-rank', d.ranking.length, RANK_MAX)}` })}
@@ -46,7 +42,7 @@
           trends: d.trends,
           recentAvg: d.recent_avg,
           onLogMilk: () => {
-            const btnEl = $('[data-open="herdmilk"]', root);
+            const btnEl = $('[data-do="herdmilk"]', root);
             if (btnEl) btnEl.click();
           },
         });

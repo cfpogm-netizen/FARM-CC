@@ -15,7 +15,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ESC[c]);
   class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
   const raw = s => new Raw(s);
-  const val = v => v instanceof Raw ? v.s : Array.isArray(v) ? v.map(val).join('') : esc(v);
+  const val = v => (v instanceof Raw || (v && typeof v === 'object' && typeof v.s === 'string')) ? v.s : Array.isArray(v) ? v.map(val).join('') : esc(v);
   const html = (strs, ...vals) => new Raw(strs.reduce((o, s, i) => o + s + (i < vals.length ? val(vals[i]) : ''), ''));
   const t = (k, v) => I18N.t(k, v);
   /* titre bilingue « français — arabe » (relevés laitiers…) */

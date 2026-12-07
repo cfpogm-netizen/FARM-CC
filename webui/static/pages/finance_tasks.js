@@ -73,7 +73,7 @@
         return { code, b, heads, perHead, need: heads * perHead };
       });
       return html`
-        <dl class="kpi-strip">
+        <dl class="kpi-strip six">
           <div><dt>${t('Recettes')}</dt><dd>${fmt.int(an.revenue || 0)}<small>${t('DA')}</small></dd></div>
           <div><dt>${t('Dépenses')}</dt><dd>${fmt.int(totalExp)}<small>${t('DA')}</small></dd></div>
           <div><dt>${t('Marge')}</dt><dd style="color:${(an.profit || 0) < 0 ? 'var(--red)' : 'var(--green)'}">${fmt.int(an.profit || 0)}<small>${t('DA')}</small></dd></div>
@@ -137,7 +137,7 @@
         </dl>${GT.empty(t('Aucune donnée pour cette espèce.'), t('Enregistrez des sujets ou des opérations pour cette espèce.'))}`;
       }
       return html`
-        <dl class="kpi-strip">
+        <dl class="kpi-strip five">
           <div><dt>${t('Recettes')}</dt><dd>${fmt.int(b.revenue)}<small>${t('DA')}</small></dd></div>
           <div><dt>${t('Dépenses')}</dt><dd>${fmt.int(b.expenses)}<small>${t('DA')}</small></dd></div>
           <div><dt>${t('Marge')}</dt><dd style="color:${b.profit < 0 ? 'var(--red)' : 'var(--green)'}">${fmt.int(b.profit)}<small>${t('DA')}</small></dd></div>

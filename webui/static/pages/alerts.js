@@ -184,7 +184,7 @@
             entries.forEach(en => {
               const code = en && en.cow_code != null ? en.cow_code : '';
               const kg = en && en.kg != null ? en.kg : 0;
-              rows += `<tr><td>${esc(code)}</td><td class="n">${fmt.num(kg, 2)}</td></tr>`;
+              rows += `<tr class="static"><td>${esc(code)}</td><td class="n">${fmt.num(kg, 2)}</td></tr>`;
             });
             const total = det && det.total_kg != null ? det.total_kg : entries.reduce((s, en) => s + (Number(en && en.kg) || 0), 0);
             GT.openListModal(t('Détail de la collecte — {t}', { t: t('Collecte du lait') }),

@@ -222,194 +222,6 @@
         <p class="muted">${t('Ces réglages s’appliquent aux rapports imprimés et aux exports PDF.')}</p>
       `);
     },
-    _connectivityView(conn) {
-      const srv = conn.server || {};
-      const ep = srv.endpoints || {};
-      const hs = conn.hotspot || {};
-      const pairing = conn.pairing || null;
-      const clients = conn.clients || [];
-      const workers = conn.workers || [];
-      const tablets = clients.filter(c => String(c.platform || '').toLowerCase().includes('tablet'))
-        .concat(workers.map(w => ({ ...w })));
-      const urls = (ep.all || []);
-      const safeQr = (pairing && typeof pairing.qr_svg === 'string' && pairing.qr_svg.startsWith('<svg ') && !/<script/i.test(pairing.qr_svg))
-        ? raw(pairing.qr_svg) : '';
-      const expMins = pairing ? Math.max(1, Math.ceil(Number(pairing.ttl_seconds || 0) / 60)) : 5;
-      const expTime = pairing && pairing.expires_at ? new Date(pairing.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-
-      return html`
-        ${section(t('Pont Companion Mobile'), html`
-          <div class="gt-conn-bar">
-            <div class="gt-conn-bar-info">
-              <span class="pill ${srv.running ? 'ok' : 'warn'}">${srv.running ? t('En ligne') : t('Arrêté')}</span>
-              <strong>${srv.running ? `${srv.bind_host || '0.0.0.0'}:${srv.port || conn.port || 8766}` : `Port ${conn.port || 8766}`}</strong>
-            </div>
-            <div class="gt-conn-bar-acts">
-              <button type="button" class="btn small" data-bridge-act="start">${t('Démarrer le serveur')}</button>
-              <button type="button" class="btn small" data-bridge-act="stop">${t('Arrêter le serveur')}</button>
-              <button type="button" class="btn small ghost" data-bridge-act="status">${t('Actualiser')}</button>
-              <button type="button" class="btn primary" data-conn-save>${t('Enregistrer & redémarrer le pont')}</button>
-            </div>
-          </div>
-          <div class="switch-list" style="margin-bottom:12px">
-            <label class="switch-line"><input type="checkbox" id="conn-enabled" ${conn.enabled ? raw('checked') : ''}><span>${t("Activer le serveur compagnon pour l'application téléphone")}</span></label>
-            <label class="switch-line"><input type="checkbox" id="conn-agent-enabled" ${conn.agent_enabled !== false ? raw('checked') : ''}><span>${t("Autoriser l'accès complet aux données de la ferme pour l'Agent IA")}</span></label>
-          </div>
-          <div class="gt-conn-farm" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-            <span class="lbl">${t('Identité de la ferme')}</span>
-            <strong>${conn.farm_name || 'Animals farm'}</strong>
-            ${conn.farm_id ? html`<code>${conn.farm_id}</code><button type="button" class="btn small ghost" data-copy-text="${conn.farm_id}">${t('Copier')}</button>` : ''}
-            <span class="muted" style="font-size:11.5px">${t('Utilisée par le téléphone pour distinguer plusieurs fermes.')}</span>
-          </div>
-          <div class="settings-grid">
-            <div class="fld"><label for="conn-port">${t('Port réseau')}</label><input id="conn-port" type="number" min="1024" max="65535" step="1" value="${conn.port || 8766}"></div>
-            <div class="fld"><label for="conn-bind">${t("Mode d'écoute")}</label>
-              <select id="conn-bind">
-                <option value="lan" ${conn.bind_mode !== 'localhost' ? raw('selected') : ''}>${t('Réseau local & Hotspot Wi-Fi')}</option>
-                <option value="localhost" ${conn.bind_mode === 'localhost' ? raw('selected') : ''}>${t('Cet ordinateur uniquement (127.0.0.1)')}</option>
-              </select>
-            </div>
-            <div class="fld"><label for="conn-public">${t('URL publique / Tunnel HTTPS (facultatif)')}</label><input id="conn-public" type="url" value="${conn.public_url || ''}" placeholder="${t('Ex : https://ferme.exemple.com')}"></div>
-            <div class="fld"><label for="conn-gateway">${t('URL passerelle Internet (facultatif)')}</label><input id="conn-gateway" type="url" value="${conn.gateway_url || ''}" placeholder="${t('Ex : https://ferme.exemple.com')}"><span class="muted" style="font-size:11.5px">${t('Utilisée pour le QR « Internet ». Sinon, l’URL publique est réutilisée.')}</span></div>
-          </div>
-          ${srv.last_error ? html`<div class="gt-conn-err">${srv.last_error}</div>` : ''}
-          ${urls.length ? html`<div style="margin-top:14px">
-            <div class="lbl">${t('Adresses disponibles pour le téléphone')}</div>
-            <div class="gt-conn-urls">${urls.map(u => html`
-              <div class="gt-conn-url-row"><code>${u}</code><button type="button" class="btn small" data-copy-text="${u}">${t('Copier')}</button></div>`)}
-            </div>
-          </div>` : ''}
-        `)}
-        ${section(t("Point d'accès Wi-Fi Windows (Hotspot)"), html`
-          <div class="gt-conn-bar">
-            <div class="gt-conn-bar-info">
-              <span class="pill ${hs.active ? 'ok' : (hs.supported === false ? 'warn' : '')}">${hs.active ? t('Hotspot actif') : (hs.supported === false ? t('Pilotage automatique non disponible') : t('Hotspot arrêté'))}</span>
-              ${hs.ip ? html`<code>${hs.ip}</code>` : ''}
-              ${hs.message ? html`<span class="muted">${hs.message}</span>` : ''}
-            </div>
-          </div>
-          <div class="settings-grid">
-            <div class="fld"><label for="hs-ssid">${t('Nom Wi-Fi (SSID)')}</label><input id="hs-ssid" type="text" maxlength="32" value="${conn.hotspot_ssid || 'AnimalsFarm_WiFi'}"></div>
-            <div class="fld"><label for="hs-pass">${t('Mot de passe Wi-Fi (min. 8 car.)')}</label>
-              <div class="input-row">
-                <input id="hs-pass" type="password" maxlength="63" value="${conn.hotspot_password || ''}" autocomplete="new-password">
-                <button type="button" class="btn small" data-toggle-vis="hs-pass" title="${t('Afficher / masquer')}">${t('Afficher / masquer')}</button>
-                <button type="button" class="btn small" data-hs-gen>${t('Générer')}</button>
-              </div>
-            </div>
-          </div>
-          <div class="form-foot">
-            <button type="button" class="btn primary" data-hs-act="start">${t('Démarrer Hotspot')}</button>
-            <button type="button" class="btn" data-hs-act="stop">${t('Arrêter Hotspot')}</button>
-            <button type="button" class="btn" data-hs-act="status">${t('Actualiser')}</button>
-          </div>
-        `)}
-        ${section(t('Appairage & Accès par mot de passe'), html`
-          <div class="gt-conn-pair-grid">
-            <div>
-              <div class="lbl" style="margin-bottom:8px">${t("Code d'appairage temporaire (QR / 6 chiffres)")}</div>
-              <div class="fld" style="margin-bottom:10px">
-                <label for="pair-ctype">${t('Type de connexion')}</label>
-                <select id="pair-ctype">
-                  <option value="both" ${!pairing || pairing.connection_type === 'both' ? raw('selected') : ''}>${t('Local Wi-Fi + Internet')}</option>
-                  <option value="local" ${pairing && pairing.connection_type === 'local' ? raw('selected') : ''}>${t('Local Wi-Fi uniquement')}</option>
-                  <option value="internet" ${pairing && pairing.connection_type === 'internet' ? raw('selected') : ''}>${t('Internet uniquement')}</option>
-                </select>
-              </div>
-              ${pairing ? html`
-                <div class="gt-conn-qr-box">
-                  ${safeQr ? html`<div class="gt-conn-qr-svg">${safeQr}</div>` : ''}
-                  <div>
-                    <div class="gt-conn-pin">${pairing.code}</div>
-                    <p class="muted">${t('Code valable environ {m} min — expire à {t}', { m: expMins, t: expTime })}</p>
-                    <p class="muted">${t('Connexion')}: <b>${t(pairing.connection_type === 'internet' ? 'Internet' : pairing.connection_type === 'local' ? 'Local Wi-Fi' : 'Local Wi-Fi + Internet')}</b></p>
-                    ${pairing.gateway_url ? html`<p class="muted">${t('Passerelle Internet')}: <code>${pairing.gateway_url}</code></p>` : ''}
-                    ${(pairing.urls || []).length ? html`<p class="muted">${t('Adresses du QR')}: ${(pairing.urls || []).map(u => html`<code>${u}</code> `)}</p>` : ''}
-                    <button type="button" class="btn" data-gen-pair>${t('Générer un code (5 min)')}</button>
-                  </div>
-                </div>
-              ` : html`
-                <p class="muted" style="margin-bottom:10px">${t('Aucun code actif. Générez un code pour appairer un nouveau téléphone par QR ou code PIN.')}</p>
-                <button type="button" class="btn primary" data-gen-pair>${t('Générer un code (5 min)')}</button>
-              `}
-            </div>
-            <div>
-              <div class="lbl" style="margin-bottom:8px">${t("Mot de passe d'accès manuel")}
-                <span class="pill ${conn.has_access_password ? 'ok' : 'warn'}" style="margin-inline-start:8px">${conn.has_access_password ? t('Configuré') : t('Non configuré')}</span>
-              </div>
-              <div class="fld" style="margin-bottom:10px">
-                <label for="conn-pwd">${t('Nouveau mot de passe (min. 4 car.)')}</label>
-                <input id="conn-pwd" type="password" autocomplete="new-password" placeholder="${conn.has_access_password ? t("Laissez vide pour conserver l'actuel") : ''}">
-              </div>
-              <div class="form-foot">
-                <button type="button" class="btn primary" data-conn-save>${t('Enregistrer & redémarrer le pont')}</button>
-                ${conn.has_access_password ? html`<button type="button" class="btn" data-clear-pwd>${t('Effacer le mot de passe')}</button>` : ''}
-              </div>
-            </div>
-          </div>
-        `)}
-        ${section(t('Téléphones appairés'), html`
-          <div class="gt-conn-bar">
-            <div class="gt-conn-bar-info">
-              <span class="pill ${clients.length ? 'ok' : ''}">${t('{n} appareil(s)', { n: clients.length })}</span>
-            </div>
-            <button type="button" class="btn small" data-conn-refresh>${t('Actualiser la liste')}</button>
-          </div>
-          <div class="table-wrap"><table class="t">
-            <thead><tr>
-              <th>${t('Appareil')}</th><th>${t('Utilisateur')}</th><th>${t('Mode')}</th><th>${t('Dernière IP')}</th>
-              <th>${t('Dernière activité')}</th><th>${t('Agent IA')}</th><th>${t('Statut')}</th><th></th>
-            </tr></thead>
-            <tbody>
-              ${clients.length ? clients.map(c => {
-                const scopes = Array.isArray(c.agent_scopes) && c.agent_scopes.length ? c.agent_scopes : ['full'];
-                const scopeVal = scopes.includes('full') ? 'full' : scopes.join(',');
-                const agentOn = c.agent_enabled !== false;
-                return html`<tr class="static">
-                <td><b>${c.device_name}</b><div class="muted" style="font-size:11.5px">${c.platform}</div></td>
-                <td>${c.user_name || '—'}</td>
-                <td>${c.pairing_mode}</td>
-                <td><code>${c.last_ip || '—'}</code></td>
-                <td>${c.last_seen_at ? fmt.date(String(c.last_seen_at).slice(0, 10)) + ' ' + String(c.last_seen_at).slice(11, 16) : '—'}</td>
-                <td>
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <label class="switch-line" style="margin:0"><input type="checkbox" data-agent-toggle="${c.id}" ${agentOn ? raw('checked') : ''}><span>${t('Actif')}</span></label>
-                    <select class="field-in" style="min-width:130px;padding:3px 6px;font-size:12px" data-agent-scope="${c.id}">
-                      <option value="full" ${scopeVal === 'full' ? raw('selected') : ''}>${t('Complet (toutes données)')}</option>
-                      <option value="operational" ${scopeVal === 'operational' ? raw('selected') : ''}>${t('Opérationnel')}</option>
-                      <option value="operational,financial" ${scopeVal === 'operational,financial' ? raw('selected') : ''}>${t('Opérationnel + Finances')}</option>
-                      <option value="operational,financial,personnel" ${scopeVal === 'operational,financial,personnel' ? raw('selected') : ''}>${t('Opérationnel + Finances + Personnel')}</option>
-                    </select>
-                  </div>
-                </td>
-                <td><span class="pill ${c.revoked ? 'warn' : 'ok'}">${c.revoked ? t('Révoqué') : t('Actif')}</span></td>
-                <td class="n"><div class="row-actions">
-                  ${!c.revoked ? html`<button type="button" class="btn small" data-revoke-client="${c.id}" data-client-name="${c.device_name}">${t('Révoquer')}</button>` : ''}
-                  <button type="button" class="btn small ghost" data-del-client="${c.id}" data-client-name="${c.device_name}">${t('Supprimer')}</button>
-                </div></td>
-              </tr>`;
-              }) : html`<tr class="static"><td colspan="8"><div class="empty-state">${t("Aucun téléphone appairé pour l'instant.")}</div></td></tr>`}
-            </tbody>
-          </table></div>
-          <div class="lbl" style="margin:16px 0 8px">${t('Worker connecté (tablette)')}</div>
-          <div class="table-wrap"><table class="t">
-            <thead><tr>
-              <th>${t('Appareil')}</th><th>${t('Utilisateur')}</th><th>${t('Dernière IP')}</th>
-              <th>${t('Dernière activité')}</th><th>${t('Statut')}</th>
-            </tr></thead>
-            <tbody>
-              ${tablets.length ? tablets.map(c => html`<tr class="static">
-                <td><b>${c.device_name}</b></td>
-                <td>${c.user_name || '—'}</td>
-                <td><code>${c.last_ip || '—'}</code></td>
-                <td>${c.last_seen_at ? fmt.date(String(c.last_seen_at).slice(0, 10)) + ' ' + String(c.last_seen_at).slice(11, 16) : '—'}</td>
-                <td><span class="pill ${c.revoked ? 'warn' : 'ok'}">${c.revoked ? t('Révoqué') : t('Actif')}</span></td>
-              </tr>`) : html`<tr class="static"><td colspan="5"><div class="empty-state">${t('Aucun worker connecté (tablette).')}</div></td></tr>`}
-            </tbody>
-          </table></div>
-        `)}
-      `;
-    },
     /* ---------------------------------------------- vue connectivité simplifiée */
     _connectivityViewSimple(conn) {
       const srv = conn.server || {};
@@ -562,7 +374,7 @@
                 <td><code>${c.last_ip || '—'}</code></td>
                 <td>${c.last_seen_at ? fmt.date(String(c.last_seen_at).slice(0, 10)) + ' ' + String(c.last_seen_at).slice(11, 16) : '—'}</td>
                 <td>
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <div class="gt-flex-bar tight">
                     <label class="switch-line" style="margin:0"><input type="checkbox" data-agent-toggle="${c.id}" ${agentOn ? raw('checked') : ''}><span>${t('Actif')}</span></label>
                     <select class="field-in" style="min-width:130px;padding:3px 6px;font-size:12px" data-agent-scope="${c.id}">
                       <option value="full" ${scopeVal === 'full' ? raw('selected') : ''}>${t('Complet (toutes données)')}</option>
@@ -907,7 +719,7 @@
           : f === 'conc' ? p.concentrate_pct
           : f === 'hay' ? p.hay_pct : '');
         const remainder = Math.round((100 - Number(p.concentrate_pct || 0) - Number(p.hay_pct || 0)) * 10) / 10;
-        return html`<tr>
+        return html`<tr class="static">
           <td><b>${k in phases ? t('Phase {n}', { n: k }) : t('Phase {n} (nouvelle)', { n: k })}</b>
             <div class="muted" style="font-weight:400">${k === '1' ? t('0 à {a} j', { a: days.peak_max }) : k === '2' ? t('{a} à {b} j', { a: (Number(days.peak_max) || 90) + 1, b: days.declining_max }) : k === '3' ? t('{a} j et +', { a: (Number(days.declining_max) || 225) + 1 }) : k === '4' ? t('{a} j avant vêlage', { a: days.dry_before_calving }) : t('personnalisée')}</div></td>
           <td class="n"><input class="field-in in-sm" data-rule-phase="${k}" data-rule-field="pdin_min" type="number" step="any" value="${val('pdin_min') == null ? '' : val('pdin_min')}"></td>
