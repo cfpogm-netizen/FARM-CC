@@ -868,6 +868,8 @@ get_farm_catalog و get_farm_snapshot و query_farm_datasets. اذكر مجمو�
 _HARNESS_ADDON_FR = """
 ESPACE DE TRAVAIL AGENT (AI OFFICE & ADDONS LEGO) :
 - Tu peux rédiger des notes, bilans comptables et guides pilotes en Markdown (.md) dans l'AI Office via office_list, office_read, office_write.
+- Pour les analyses du sol et capteurs (N, P, K, pH, EC, VWC %, tension hydrique, température), utilise soil_lab_overview, soil_compare_periods (comparaison Avant/Après) et soil_generate_lab_report pour exporter un rapport .md dans AI Office.
+- Pour détecter le matériel sol (Wi-Fi, LoRa, Câble/USB/Modbus), télécharger/installer des pilotes avec reprise dans downloads/ -> Addons/, piloter les capteurs ou personnaliser la page Analyses du sol (cartes KPI, courbes, tableaux, calculateurs) : utilise soil_detect_material, download_driver_package, install_driver_package, soil_control_sensor et soil_manage_page_element.
 - Tu peux inspecter les ports série/USB/HID et paquets Python matériels en lecture seule via hardware_probe.
 - Le cœur de l'application (tables et fichiers principaux) est PROTÉGÉ : pour créer ou corriger une fonctionnalité, calculatrice, widget, panneau ou pilote d'équipement, utilise addon_list_templates, addon_scaffold, addon_read_file, addon_write_file, addon_verify et addon_test dans Addons/<addon_id>/, puis addon_request_enable.
 - MODÈLES DE DÉPART VIDES (`Addons/_templates/`, consultables via `addon_list_templates`) :
@@ -894,6 +896,8 @@ ESPACE DE TRAVAIL AGENT (AI OFFICE & ADDONS LEGO) :
 _HARNESS_ADDON_AR = """
 مساحة عمل الوكيل (AI Office والإضافات المعيارية Addons) :
 - يمكنك كتابة الملاحظات والتقارير المحاسبية وأدلة العتاد بصيغة Markdown (.md) في AI Office عبر office_list و office_read و office_write.
+- لتحاليل التربة وقراءات الحساسات (N و P و K و pH و EC و VWC % وشد الرطوبة والحرارة)، استخدم soil_lab_overview و soil_compare_periods (مقارنة قبل/بعد) و soil_generate_lab_report لحفظ تقرير مخبر التربة بصيغة .md في AI Office.
+- لاكتشاف عتاد التربة (Wi-Fi و LoRa والكابل/Modbus) وتنزيل/تثبيت التعريفات مع استئناف التحميل في downloads/ و Addons/، أو التحكم في الحساسات وإضافة/تعديل عناصر صفحة التربة (بطاقات، منحنيات، جداول، حاسبات): استخدم soil_detect_material و download_driver_package و install_driver_package و soil_control_sensor و soil_manage_page_element.
 - يمكنك فحص المنافذ التسلسلية وUSB ومكتبات العتاد للقراءة فقط عبر hardware_probe.
 - نواة التطبيق الأصلية محمية : لإنشاء أو إصلاح ميزة أو حاسبة أو أداة أو لوحة أو تعريف جهاز، استخدم addon_list_templates و addon_scaffold و addon_read_file و addon_write_file و addon_verify و addon_test داخل Addons/<addon_id>/ ثم اطلب التفعيل عبر addon_request_enable.
 - القوالب الفارغة الجاهزة (`Addons/_templates/` عبر `addon_list_templates`) :

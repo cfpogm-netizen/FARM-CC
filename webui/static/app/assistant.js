@@ -373,6 +373,8 @@
       return Charts.bars({
         w: o.w || 460,
         height: o.height || 175,
+        mode: spec.mode || 'stacked',
+        seriesLabels: spec.seriesLabels || null,
         colors: spec.colors || ['#4c9a3a'],
         items: spec.items,
         label: spec.title || '',

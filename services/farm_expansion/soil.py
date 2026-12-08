@@ -1089,6 +1089,11 @@ def soil_overview(
         "SELECT COUNT(DISTINCT sensor_id) FROM soil_analyses WHERE sensor_id IS NOT NULL AND TRIM(sensor_id) != ''"
     ).fetchone()[0] or 0)
 
+    from . import soil_devices as _sd
+    sensors = _sd.list_soil_sensors(db)
+    page_elements = _sd.list_soil_page_elements(db, include_hidden=True)
+    recent_audit = _sd.list_soil_audit_logs(db, limit=25)
+
     return {
         "zones": zones,
         "crops": crops,
@@ -1097,11 +1102,16 @@ def soil_overview(
         "diagnostics": diagnostics,
         "default_compare": default_comp,
         "trend_series": trend_series,
+        "sensors": sensors,
+        "page_elements": page_elements,
+        "recent_audit": recent_audit,
         "summary": {
             "total_readings": total_count,
             "filtered_readings": len(readings),
             "zones_count": len(zones),
-            "sensors_count": sensor_count,
+            "sensors_count": max(sensor_count, len(sensors)),
+            "registered_sensors_count": len(sensors),
+            "page_elements_count": len(page_elements),
             "latest_at": latest["reading_at"] if latest else None,
             "latest_zone": latest["zone_code"] if latest else None,
             "score": diagnostics.get("score"),

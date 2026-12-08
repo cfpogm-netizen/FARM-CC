@@ -98,6 +98,7 @@
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 14h2M14 14h2M8 18h2M14 18h2"/>',
     star: '<path d="M12 3l2.700 5.500 6 .900-4.400 4.300 1 6-5.300-2.800-5.300 2.800 1-6L3.300 9.400l6-.900z"/>',
     office: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M8 11h8M8 15h8M8 19h5"/>',
+    soil: '<path d="M9 3h6"/><path d="M10 3v5l-4.5 7.8A2 2 0 0 0 7.2 19h9.6a2 2 0 0 0 1.7-3.2L14 8V3"/><path d="M6.8 15h10.4"/><circle cx="10" cy="17" r=".6" fill="currentColor"/><circle cx="14" cy="16.5" r=".6" fill="currentColor"/>',
     addon: '<path d="M12 3l3 2v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H7v-4h2a2 2 0 1 0 0-4H7V7h4V5z"/>',
     other: '<circle cx="12" cy="12" r="9"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01"/>',
   };

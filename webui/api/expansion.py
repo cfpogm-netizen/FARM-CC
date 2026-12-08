@@ -475,6 +475,149 @@ class ExpansionMixin:
         self.db.delete("farm_personnel", rid)
         return True
 
+    # ================================================= Soil Analyses Laboratory
+    @expose
+    def soil_overview(self, zone_code: str = "", date_from: str = "", date_to: str = "",
+                      event_tag: str = "", lang: str | None = None) -> dict:
+        eff_lang = str(lang or self._cfg().get("language", "fr") or "fr")
+        return fe.soil_overview(
+            self.db,
+            zone_code=zone_code or "",
+            date_from=date_from or "",
+            date_to=date_to or "",
+            event_tag=event_tag or "",
+            lang=eff_lang,
+        )
+
+    @expose
+    def save_soil_analysis(self, data: dict) -> dict:
+        return fe.save_soil_analysis(self.db, dict(data or {}))
+
+    @expose
+    def delete_soil_analysis(self, row_id: int) -> bool:
+        return fe.delete_soil_analysis(self.db, int(row_id))
+
+    @expose
+    def ingest_soil_readings(self, payload) -> dict:
+        return fe.ingest_soil_readings(self.db, payload)
+
+    @expose
+    def compare_soil_readings(self, before_id=None, after_id=None, zone_code: str = "",
+                              intervention_ref: str = "", before_date: str = "",
+                              after_date: str = "", lang: str | None = None) -> dict:
+        eff_lang = str(lang or self._cfg().get("language", "fr") or "fr")
+        b_id = int(before_id) if before_id not in (None, "", 0, "0") else None
+        a_id = int(after_id) if after_id not in (None, "", 0, "0") else None
+        return fe.compare_soil_readings(
+            self.db,
+            before_id=b_id,
+            after_id=a_id,
+            zone_code=zone_code or "",
+            intervention_ref=intervention_ref or "",
+            before_date=before_date or "",
+            after_date=after_date or "",
+            lang=eff_lang,
+        )
+
+    @expose
+    def generate_soil_lab_report(self, zone_code: str = "", before_id=None, after_id=None,
+                                 lang: str | None = None, save_to_office: bool = True) -> dict:
+        eff_lang = str(lang or self._cfg().get("language", "fr") or "fr")
+        b_id = int(before_id) if before_id not in (None, "", 0, "0") else None
+        a_id = int(after_id) if after_id not in (None, "", 0, "0") else None
+        return fe.generate_soil_lab_report(
+            self.db,
+            zone_code=zone_code or "",
+            before_id=b_id,
+            after_id=a_id,
+            lang=eff_lang,
+            save_to_office=bool(save_to_office),
+        )
+
+    @expose
+    def soil_detect_material(self, protocols=None, probes=None) -> dict:
+        return fe.detect_soil_materials(
+            self.db,
+            protocols=protocols,
+            probes=probes if isinstance(probes, dict) else None,
+        )
+
+    @expose
+    def soil_sensors(self) -> list[dict]:
+        return fe.list_soil_sensors(self.db)
+
+    @expose
+    def register_soil_sensor(self, data: dict) -> dict:
+        return fe.register_soil_sensor(self.db, dict(data or {}))
+
+    @expose
+    def soil_control_sensor(self, sensor_id, action: str, params: dict | None = None) -> dict:
+        return fe.control_soil_sensor(
+            self.db,
+            sensor_id,
+            str(action or ""),
+            params=dict(params or {}) if isinstance(params, dict) else {},
+            api=self,
+            user="ui",
+        )
+
+    @expose
+    def soil_page_elements(self) -> list[dict]:
+        return fe.list_soil_page_elements(self.db, include_hidden=True)
+
+    @expose
+    def soil_manage_page_element(self, action: str, data: dict | None = None) -> dict:
+        return fe.manage_soil_page_element(
+            self.db,
+            str(action or ""),
+            dict(data or {}) if isinstance(data, dict) else {},
+            user="ui",
+        )
+
+    @expose
+    def soil_downloads_list(self) -> list[dict]:
+        from asstant import ai_harness
+        return ai_harness.list_downloaded_drivers()
+
+    @expose
+    def soil_download_driver(
+        self,
+        url: str,
+        filename: str = "",
+        expected_sha256: str = "",
+        allow_private: bool = False,
+        force_restart: bool = False,
+    ) -> dict:
+        from asstant import ai_harness
+        return ai_harness.resumable_download_driver(
+            str(url or ""),
+            filename=str(filename or ""),
+            expected_sha256=str(expected_sha256 or ""),
+            allow_private=bool(allow_private),
+            force_restart=bool(force_restart),
+        )
+
+    @expose
+    def soil_install_driver(
+        self,
+        package_filename: str,
+        addon_id: str = "",
+        sensor_id: str = "",
+        protocol: str = "",
+        zone_code: str = "PLOT-1",
+        enable: bool = True,
+    ) -> dict:
+        from asstant import ai_harness
+        return ai_harness.install_driver_package(
+            str(package_filename or ""),
+            addon_id=str(addon_id or ""),
+            sensor_id=str(sensor_id or ""),
+            protocol=str(protocol or ""),
+            zone_code=str(zone_code or "PLOT-1"),
+            enable=bool(enable),
+            db=self.db,
+        )
+
     @expose
     def backup_restore(self, data_b64: str) -> dict:
         raw = str(data_b64 or "").strip()
@@ -489,6 +632,7 @@ class ExpansionMixin:
         except Exception:  # noqa: BLE001
             raise ValueError("Encodage base64 invalide pour le fichier de sauvegarde.") from None
         return self.db.restore_from_bytes(payload)
+
 
 
 

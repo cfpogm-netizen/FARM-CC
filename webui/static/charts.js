@@ -50,11 +50,23 @@
     return d;
   }
 
-  /* opts: points [{x:number, y:number, tip:string}], height, color, area, smooth, markers,
+  /* opts: points [{x:number, y:number, tip:string}], series? [{label, color, points:[{x,y,tip?}]}],
+           height, color, area, smooth, markers,
            yFmt, xLabels [{x,label}], yMin (force), band {from,to,color}, avg {value,label}, empty, emptyHtml */
   function line(o) {
     var W = o.w || W0, H = o.height || 220, L = o.left != null ? o.left : 48, R = 14, T = 14, B = 28;
-    var pts = (o.points || []).filter(function (p) { return p.y != null && isFinite(p.y); });
+    var multiSeries = Array.isArray(o.series) && o.series.length ? o.series.map(function (sr, idx) {
+      return {
+        label: sr.label || ('S' + (idx + 1)),
+        color: sr.color || ['#2c74a7', '#4c9a3a', '#d98a1e', '#8b5cf6'][idx % 4],
+        points: (sr.points || []).filter(function (p) { return p.y != null && isFinite(p.y); }),
+      };
+    }).filter(function (sr) { return sr.points.length > 0; }) : null;
+
+    var pts = multiSeries
+      ? multiSeries.reduce(function (acc, sr) { return acc.concat(sr.points); }, [])
+      : (o.points || []).filter(function (p) { return p.y != null && isFinite(p.y); });
+
     if (!pts.length) {
       if (o.emptyHtml) return '<div class="empty-state muted">' + o.emptyHtml + '</div>';
       return '<div class="empty-state muted">' + esc(o.empty || '') + '</div>';
@@ -62,14 +74,15 @@
     var xs = pts.map(function (p) { return p.x; }), ys = pts.map(function (p) { return p.y; });
     var xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs);
     if (xmin === xmax) { xmin -= 1; xmax += 1; }
-    var ymin = o.yMin != null ? o.yMin : Math.min.apply(null, ys), ymax = Math.max.apply(null, ys);
+    var rawMin = Math.min.apply(null, ys), rawMax = Math.max.apply(null, ys);
+    var ymin = o.yMin != null ? o.yMin : rawMin, ymax = rawMax;
     if (o.avg && isFinite(o.avg.value)) {
       ymin = Math.min(ymin, o.avg.value);
       ymax = Math.max(ymax, o.avg.value);
     }
     if (o.yMin == null) {
       var pad = (ymax - ymin) * 0.16 || 1;
-      ymin = Math.max(0, ymin - pad);
+      ymin = rawMin < 0 ? (ymin - pad) : Math.max(0, ymin - pad);
       ymax += pad;
     } else if (ymax <= ymin) {
       ymax = ymin + 1;
@@ -82,7 +95,7 @@
     var c = o.color || '#2c74a7';
 
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.label || '') + '">';
-    if (o.area) {
+    if (o.area && !multiSeries) {
       s += '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">' +
         '<stop offset="0%" stop-color="' + c + '" stop-opacity="0.28"/>' +
         '<stop offset="100%" stop-color="' + c + '" stop-opacity="0.02"/>' +
@@ -97,7 +110,9 @@
 
     if (o.band) {
       var y1 = Y(Math.min(sc.hi, o.band.to)), y2 = Y(Math.max(sc.lo, o.band.from));
-      s += '<rect x="' + L + '" y="' + y1.toFixed(1) + '" width="' + (W - L - R) + '" height="' + Math.max(0, y2 - y1).toFixed(1) + '" fill="' + (o.band.color || '#4c9a3a') + '" opacity=".12"/>';
+      if (y2 > y1) {
+        s += '<rect x="' + L + '" y="' + y1.toFixed(1) + '" width="' + (W - L - R) + '" height="' + (y2 - y1).toFixed(1) + '" fill="' + (o.band.color || '#4c9a3a') + '" opacity=".12"/>';
+      }
     }
     if (o.avg && isFinite(o.avg.value)) {
       var ay = Y(o.avg.value);
@@ -112,30 +127,55 @@
       s += '<text x="' + (an === 'end' ? W - R : an === 'start' ? L : ax).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + an + '">' + esc(l.label) + '</text>';
     });
 
-    var coords = pts.map(function (p) { return [X(p.x), Y(p.y)]; });
-    var d = o.smooth
-      ? smoothPath(coords, T, Y(sc.lo))
-      : coords.map(function (pt, i) { return (i ? 'L' : 'M') + pt[0].toFixed(1) + ' ' + pt[1].toFixed(1); }).join('');
-
-    if (o.area) {
-      var base = Y(sc.lo).toFixed(1);
-      s += '<path class="chart-area" d="' + d + 'L' + coords[coords.length - 1][0].toFixed(1) + ' ' + base + 'L' + coords[0][0].toFixed(1) + ' ' + base + 'Z" fill="url(#' + gid + ')"/>';
-    }
     var strokeCls = o.animated !== false ? ' class="chart-curve"' : '';
-    s += '<path' + strokeCls + ' d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + (o.strokeWidth || 2.6) + '" stroke-linejoin="round" stroke-linecap="round"/>';
-    if (o.markers) {
-      coords.forEach(function (pt) {
-        s += '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="3.8" fill="var(--paper)" stroke="' + c + '" stroke-width="2.2"/>';
+    var geo = [];
+    if (multiSeries) {
+      var byX = {};
+      multiSeries.forEach(function (sr) {
+        var sCoords = sr.points.map(function (p) { return [X(p.x), Y(p.y)]; });
+        var sd = o.smooth
+          ? smoothPath(sCoords, T, Y(sc.lo))
+          : sCoords.map(function (pt, i) { return (i ? 'L' : 'M') + pt[0].toFixed(1) + ' ' + pt[1].toFixed(1); }).join('');
+        s += '<path' + strokeCls + ' d="' + sd + '" fill="none" stroke="' + sr.color + '" stroke-width="' + (o.strokeWidth || 2.4) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+        sr.points.forEach(function (p, idx) {
+          var cx = sCoords[idx][0], cy = sCoords[idx][1];
+          if (o.markers || sr.points.length === 1) {
+            s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.4" fill="var(--paper)" stroke="' + sr.color + '" stroke-width="2"/>';
+          }
+          var kx = String(p.x);
+          if (!byX[kx]) byX[kx] = { cx: cx, cy: cy, parts: [] };
+          byX[kx].parts.push('<span style="color:' + sr.color + ';font-weight:700">' + esc(sr.label) + '</span>: ' + (p.tip || esc(yFmt(p.y))));
+        });
       });
-    } else if (coords.length > 1) {
-      var last = coords[coords.length - 1];
-      s += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4.2" fill="' + c + '" stroke="var(--paper)" stroke-width="2"/>';
+      Object.keys(byX).sort(function (a, b) { return (+a) - (+b); }).forEach(function (k) {
+        var b = byX[k];
+        geo.push([+b.cx.toFixed(1), +b.cy.toFixed(1), b.parts.join(' · ')]);
+      });
+    } else {
+      var coords = pts.map(function (p) { return [X(p.x), Y(p.y)]; });
+      var d = o.smooth
+        ? smoothPath(coords, T, Y(sc.lo))
+        : coords.map(function (pt, i) { return (i ? 'L' : 'M') + pt[0].toFixed(1) + ' ' + pt[1].toFixed(1); }).join('');
+
+      if (o.area) {
+        var base = Y(sc.lo).toFixed(1);
+        s += '<path class="chart-area" d="' + d + 'L' + coords[coords.length - 1][0].toFixed(1) + ' ' + base + 'L' + coords[0][0].toFixed(1) + ' ' + base + 'Z" fill="url(#' + gid + ')"/>';
+      }
+      s += '<path' + strokeCls + ' d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + (o.strokeWidth || 2.6) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+      if (o.markers) {
+        coords.forEach(function (pt) {
+          s += '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="3.8" fill="var(--paper)" stroke="' + c + '" stroke-width="2.2"/>';
+        });
+      } else if (coords.length > 1) {
+        var last = coords[coords.length - 1];
+        s += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4.2" fill="' + c + '" stroke="var(--paper)" stroke-width="2"/>';
+      }
+      geo = pts.map(function (p, idx) { return [+coords[idx][0].toFixed(1), +coords[idx][1].toFixed(1), p.tip || yFmt(p.y)]; });
     }
 
     s += '<line class="cursor" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>';
     s += '<circle class="dot" r="5.5" cx="0" cy="0" fill="' + c + '" stroke="var(--paper)" stroke-width="2.2" opacity="0"/>';
     s += '<rect class="hit" x="' + L + '" y="0" width="' + (W - L - R) + '" height="' + H + '" fill="transparent"/></svg>';
-    var geo = pts.map(function (p, idx) { return [+coords[idx][0].toFixed(1), +coords[idx][1].toFixed(1), p.tip || yFmt(p.y)]; });
     return '<div class="chart" data-kind="line" data-w="' + W + '" data-geo="' + esc(JSON.stringify(geo)) + '">' + s + '</div>';
   }
 

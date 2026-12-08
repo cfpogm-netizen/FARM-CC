@@ -28,6 +28,8 @@ AGENT_WINDOW_SECONDS = 60
 # Mutating / POST-only routes (a plain GET on them returns 405). P7.
 _MUTATING_ROUTES = frozenset({
     "/api/mobile/pair", "/api/mobile/unpair",
+    "/api/mobile/soil/ingest", "/api/mobile/soil/detect",
+    "/api/mobile/soil/sensor/control", "/api/mobile/soil/elements",
     "/api/mobile/assistant/ask", "/api/mobile/assistant/report",
     "/api/mobile/agent/query", "/api/mobile/agent/snapshot",
     "/api/mobile/agent/dataset/read", "/api/mobile/agent/dataset/update",
@@ -562,6 +564,28 @@ def make_mobile_handler(
                 res = run_sync(lambda: api.assistant_suggestions(lang=lang))
                 return self._send_json(200, {"ok": True, "data": res})
 
+            if path == "/api/mobile/soil/overview":
+                auth = self._require_auth()
+                if auth is None:
+                    return
+                zone_code = str((query.get("zone_code") or [""])[0] or "")
+                date_from = str((query.get("date_from") or [""])[0] or "")
+                date_to = str((query.get("date_to") or [""])[0] or "")
+                event_tag = str((query.get("event_tag") or [""])[0] or "")
+                lang_param = str((query.get("lang") or [""])[0] or "") or None
+                res = run_sync(lambda: api.soil_overview(
+                    zone_code=zone_code, date_from=date_from,
+                    date_to=date_to, event_tag=event_tag, lang=lang_param,
+                ))
+                return self._send_json(200, {"ok": True, "data": res})
+
+            if path in ("/api/mobile/soil/sensors", "/api/mobile/soil/elements"):
+                auth = self._require_auth()
+                if auth is None:
+                    return
+                res = run_sync(lambda: api.soil_sensors() if path.endswith("sensors") else api.soil_page_elements())
+                return self._send_json(200, {"ok": True, "data": res})
+
             if path == "/api/mobile/alerts":
                 auth = self._require_auth()
                 if auth is None:
@@ -1005,6 +1029,47 @@ def make_mobile_handler(
                 def _report():
                     return api.assistant_report(report_type=rtype, params=params, lang=lang_override)
                 return self._send_json(200, {"ok": True, "data": run_sync(_report)})
+
+            if path == "/api/mobile/soil/ingest":
+                auth = self._require_auth()
+                if auth is None:
+                    return
+                body = self._read_json()
+                if body is None:
+                    return
+                try:
+                    res = run_sync(lambda: api.ingest_soil_readings(body))
+                except ValueError as verr:
+                    return self._send_json(400, {"ok": False, "error": str(verr)})
+                return self._send_json(200, {"ok": True, "data": res})
+
+            if path in ("/api/mobile/soil/detect", "/api/mobile/soil/sensor/control", "/api/mobile/soil/elements"):
+                auth = self._require_auth()
+                if auth is None:
+                    return
+                body = self._read_json()
+                if body is None:
+                    return
+                try:
+                    if path.endswith("/detect"):
+                        res = run_sync(lambda: api.soil_detect_material(
+                            protocols=body.get("protocols"),
+                            probes=body.get("probes"),
+                        ))
+                    elif path.endswith("/control"):
+                        res = run_sync(lambda: api.soil_control_sensor(
+                            body.get("sensor_id"),
+                            str(body.get("action") or ""),
+                            params=body.get("params") if isinstance(body.get("params"), dict) else {},
+                        ))
+                    else:
+                        res = run_sync(lambda: api.soil_manage_page_element(
+                            str(body.get("action") or "add"),
+                            body,
+                        ))
+                except ValueError as verr:
+                    return self._send_json(400, {"ok": False, "error": str(verr)})
+                return self._send_json(200, {"ok": True, "data": res})
 
             if path == "/api/worker/register":
                 remote_ip = str(self.client_address[0] or "unknown")

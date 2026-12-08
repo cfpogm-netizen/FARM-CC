@@ -247,6 +247,7 @@
         ['finance', t('Coûts et finances'), 'finance'],
         ['costs', t('Coûts de production'), 'costs'],
         ['personnel', t('Personnel'), 'personnel'],
+        ['soil', t('Analyses du sol'), 'soil'],
         ['reports', t('Rapports'), 'reports'],
         ['data', t('Toutes les données'), 'data'],
         ['audit', t('Journal'), 'audit'],

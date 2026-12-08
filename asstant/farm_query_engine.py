@@ -76,6 +76,9 @@ _EXPORTS = {
         "_query_herd",
         "_query_alerts",
     ),
+    "soil": (
+        "_query_soil",
+    ),
     "dispatch": (
         "_DISPATCH",
         "execute_query",

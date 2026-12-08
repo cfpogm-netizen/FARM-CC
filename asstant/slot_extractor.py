@@ -44,8 +44,8 @@ def _prev_month_bounds(ref: date) -> tuple[date, date]:
 # Domain keyword patterns (norm-normalized: Arabic alef/ta marbuta/ya unified, lowercase ASCII without accents)
 _DOMAIN_PATTERNS: dict[str, tuple[tuple[str, int], ...]] = {
     "soil": (
-        (r"\b(?:soil|soils|sol|sols|terroir|pedolog\w*|npk|nitrogen|azote|phosphor\w*|potassium|ph|salinit\w*|ec|tds|vwc|matric\s+potential|potentiel\s+matriciel|water\s+tension|tension\s+hydrique|soil\s+temp\w*|temperature\s+du\s+sol|amendment|amendement)\b", 4),
-        (r"(?:تربه|التربه|تحليل التربه|تحاليل التربه|فحص التربه|تقرير التربه|مخبر التربه|نيتروجين|ازوت|فوسفور|فسفور|بوتاسيوم|حموضه التربه|قلويه|ملوحه التربه|الموصليه|رطوبه التربه|شد الرطوبه|جهد مصفوفي|حراره التربه|تسميد التربه|صلاحيه التربه)", 4),
+        (r"\b(?:soil|soils|sol|sols|terroir|pedolog\w*|npk|nitrogen|azote|phosphor\w*|potassium|ph|salinit\w*|ec|tds|vwc|matric\s+potential|potentiel\s+matriciel|water\s+tension|tension\s+hydrique|soil\s+temp\w*|temperature\s+du\s+sol|amendment|amendement|lora|sensor\w*|capteur\w*|detect\w*\s+materiel|detect\w*\s+material|modbus|rs485)\b", 4),
+        (r"(?:تربه|التربه|تحليل التربه|تحاليل التربه|فحص التربه|تقرير التربه|مخبر التربه|نيتروجين|ازوت|فوسفور|فسفور|بوتاسيوم|حموضه التربه|قلويه|ملوحه التربه|الموصليه|رطوبه التربه|شد الرطوبه|جهد مصفوفي|حراره التربه|تسميد التربه|صلاحيه التربه|حساسات|حساس|لورا|كشف العتاد|كشف الحساسات)", 4),
     ),
     "milk": (
         (r"\b(?:milk|milking|yield|dairy|liters?|litres?|lactation|lait|laitiere|traite|rendement)\b", 3),

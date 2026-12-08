@@ -20,6 +20,7 @@ from preload.default_values import (
     PRODUCTION_DISPOSITIONS,
     default_sheep_program as _preload_default_sheep_program,
     get_animal_default_profile,
+    get_animal_groups_profile,
     get_animal_list_profile,
 )
 from preload.backend import (
@@ -37,6 +38,7 @@ from preload.backend import (
     normalize_custom_sections,
     normalize_custom_types,
     normalize_group_criteria,
+    normalize_groups_config,
     normalize_item_prefs,
     normalize_list_config,
     normalize_menu_config,
@@ -45,6 +47,7 @@ from preload.backend import (
     opt_str,
     parse_age_range_days,
     parse_iso_date,
+    partition_entities_by_groups,
     plan_headcount_update,
     slug_hash,
     summarize_characteristics,
@@ -320,6 +323,7 @@ def species_overview(db, code: str) -> dict:
     ]
     for a in animals:
         a["habitat_label"] = hab_map.get(a.get("pen_id"), "—")
+        _hydrate_species_animal(a)
     if code == "cows":
         cattle_proj = _legacy_cattle_projection(db, hab_map)
         if cattle_proj:
@@ -589,6 +593,7 @@ def default_species_settings(code: str, animal_type: dict | None = None) -> dict
         characteristics=_default_characteristics(c),
         cycle_program=profile.get("cycle_program"),
         list_config=profile.get("list_config"),
+        groups_config=profile.get("groups_config"),
     )
 
 
@@ -698,7 +703,15 @@ def get_species_settings(db, code: str) -> dict:
     merged["list_config"] = _normalize_list_config(
         merged.get("list_config"), defaults.get("list_config")
     )
-    merged["list_meta"] = get_animal_list_profile(code, sp, merged["list_config"])
+    merged["groups_config"] = normalize_groups_config(
+        merged.get("groups_config"), defaults.get("groups_config")
+    )
+    merged["list_meta"] = get_animal_list_profile(
+        code, sp, merged["list_config"], groups_config=merged["groups_config"]
+    )
+    merged["groups_meta"] = get_animal_groups_profile(
+        code, sp, merged["groups_config"], merged["list_config"]
+    )
 
     merged["menu_config"] = _normalize_menu_config(
         _default_menu_config(code, sp), merged.get("menu_config")
@@ -1226,16 +1239,29 @@ def save_species_settings(db, code: str, data: dict) -> dict:
         else current.get("menu_config"),
     )
 
-    # Validate & normalize optional list display config (number vs table + optional poultry divisions).
+    # Validate & normalize optional list display config & customizable group partitioning.
     raw_lc = dict(current.get("list_config") or {})
     if isinstance(data.get("list_config"), dict):
         raw_lc.update(data["list_config"])
     lc = _normalize_list_config(raw_lc, current.get("list_config"))
 
+    raw_gc = dict(current.get("groups_config") or {})
+    if isinstance(data.get("groups_config"), dict):
+        in_gc = data["groups_config"]
+        for k, v in in_gc.items():
+            if k == "dimension_options" and isinstance(v, dict):
+                merged_do = dict(raw_gc.get("dimension_options") or {})
+                merged_do.update(v)
+                raw_gc["dimension_options"] = merged_do
+            else:
+                raw_gc[k] = v
+    gc = normalize_groups_config(raw_gc, current.get("groups_config"))
+
     doc = {
         "characteristics": chars,
         "modules": mods,
         "list_config": lc,
+        "groups_config": gc,
         "general_breeding": gb,
         "alert_thresholds": at,
         "production": pr,
@@ -1267,6 +1293,31 @@ _opt_num = opt_num
 _opt_str = opt_str
 
 
+def _normalize_custom_attrs(raw) -> dict[str, str]:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except Exception:  # noqa: BLE001
+            raw = {}
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, str] = {}
+    for k, v in raw.items():
+        ks = str(k or "").strip()
+        vs = str(v or "").strip()
+        if ks and vs:
+            out[ks] = vs
+    return out
+
+
+def _hydrate_species_animal(row: dict) -> dict:
+    raw_json = row.get("custom_attrs_json")
+    parsed = _normalize_custom_attrs(row.get("custom_attrs") if "custom_attrs" in row else raw_json)
+    row["custom_attrs"] = parsed
+    row["batch_cycle"] = _opt_str(row.get("batch_cycle")) or _opt_str(row.get("lot"))
+    return row
+
+
 def save_species_animal(db, data: dict) -> dict:
     code = str(data.get("animal_type_code") or "").strip()
     if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
@@ -1287,9 +1338,13 @@ def save_species_animal(db, data: dict) -> dict:
         s_clean = stage.strip().lower()
         stage = s_clean if s_clean in POULTRY_STAGE_CHOICES else stage
 
+    batch_cycle = _opt_str(data.get("batch_cycle"))
+    custom_attrs = _normalize_custom_attrs(data.get("custom_attrs"))
+    custom_attrs_json = json.dumps(custom_attrs, ensure_ascii=False) if custom_attrs else None
+
     # Attributs optionnels (programme ovin / avicole : lot, poids croissance, lait, filiation, couleur, type/stade)
     ext = {
-        "lot": _opt_str(data.get("lot")),
+        "lot": _opt_str(data.get("lot")) or batch_cycle,
         "bw_kg": _opt_num(data.get("bw_kg"), "Poids naissance"),
         "w30_kg": _opt_num(data.get("w30_kg"), "Poids 30 j"),
         "w90_kg": _opt_num(data.get("w90_kg"), "Poids 90 j"),
@@ -1302,6 +1357,8 @@ def save_species_animal(db, data: dict) -> dict:
         "sire_id": int(data["sire_id"]) if data.get("sire_id") not in (None, "", 0, "0") else None,
         "production_purpose": purpose,
         "age_stage": stage,
+        "batch_cycle": batch_cycle,
+        "custom_attrs_json": custom_attrs_json,
     }
     row_id = data.get("id")
     if row_id not in (None, "", 0, "0"):
@@ -1309,7 +1366,8 @@ def save_species_animal(db, data: dict) -> dict:
             """UPDATE species_animals SET tag_or_batch=?, name=?, breed=?, pen_id=?, sex=?,
                birth_or_stock_date=?, count=?, avg_weight_kg=?, status=?, notes=?,
                lot=?, bw_kg=?, w30_kg=?, w90_kg=?, milk_yield=?, sire_ref=?, dam_ref=?, color=?,
-               group_name=?, dam_id=?, sire_id=?, production_purpose=?, age_stage=?
+               group_name=?, dam_id=?, sire_id=?, production_purpose=?, age_stage=?,
+               batch_cycle=?, custom_attrs_json=?
                WHERE id=?""",
             (
                 tag, data.get("name") or "", data.get("breed") or "", pen_id, data.get("sex") or "",
@@ -1317,7 +1375,8 @@ def save_species_animal(db, data: dict) -> dict:
                 ext["lot"], ext["bw_kg"], ext["w30_kg"], ext["w90_kg"], ext["milk_yield"],
                 ext["sire_ref"], ext["dam_ref"], ext["color"],
                 ext["group_name"], ext["dam_id"], ext["sire_id"],
-                ext["production_purpose"], ext["age_stage"], int(row_id),
+                ext["production_purpose"], ext["age_stage"],
+                ext["batch_cycle"], ext["custom_attrs_json"], int(row_id),
             ),
         )
         new_id = int(row_id)
@@ -1327,8 +1386,9 @@ def save_species_animal(db, data: dict) -> dict:
                 animal_type_code, tag_or_batch, name, breed, pen_id, sex,
                 birth_or_stock_date, count, avg_weight_kg, status, notes,
                 lot, bw_kg, w30_kg, w90_kg, milk_yield, sire_ref, dam_ref, color,
-                group_name, dam_id, sire_id, production_purpose, age_stage
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                group_name, dam_id, sire_id, production_purpose, age_stage,
+                batch_cycle, custom_attrs_json
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 code, tag, data.get("name") or "", data.get("breed") or "", pen_id, data.get("sex") or "",
                 data.get("birth_or_stock_date") or None, count, avg_w, status, data.get("notes") or "",
@@ -1336,11 +1396,14 @@ def save_species_animal(db, data: dict) -> dict:
                 ext["sire_ref"], ext["dam_ref"], ext["color"],
                 ext["group_name"], ext["dam_id"], ext["sire_id"],
                 ext["production_purpose"], ext["age_stage"],
+                ext["batch_cycle"], ext["custom_attrs_json"],
             ),
         )
         new_id = int(cur.lastrowid)
     db.con.commit()
-    return dict(db.con.execute("SELECT * FROM species_animals WHERE id=?", (new_id,)).fetchone())
+    return _hydrate_species_animal(
+        dict(db.con.execute("SELECT * FROM species_animals WHERE id=?", (new_id,)).fetchone())
+    )
 
 
 def set_species_headcount(
@@ -1779,6 +1842,7 @@ def apply_species_template(
             "characteristics": src_settings.get("characteristics") or {},
             "modules": src_settings.get("modules") or {},
             "list_config": src_settings.get("list_config") or {},
+            "groups_config": src_settings.get("groups_config") or {},
             "general_breeding": src_settings.get("general_breeding") or {},
             "alert_thresholds": src_settings.get("alert_thresholds") or {},
             "production": src_settings.get("production") or {},
@@ -1919,7 +1983,7 @@ def evaluate_animal_groups(
     ref_today = today or date.today()
     groups = list_animal_groups(db, code)
     animals = [
-        dict(r)
+        _hydrate_species_animal(dict(r))
         for r in db.con.execute(
             "SELECT * FROM species_animals WHERE animal_type_code=? ORDER BY status='active' DESC, id ASC",
             (code,),

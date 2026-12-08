@@ -3332,3 +3332,511 @@ ul.pedigree li.rel > span:first-child {
   }
 }
 
+/* ============================================================
+   Laboratoire Analyses du sol (#/soil) — Chromium 83 safe
+   ============================================================ */
+.soil-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+.soil-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 10px;
+  flex: 1 1 560px;
+  margin-inline-end: 12px;
+}
+.soil-filter-fields label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.soil-filter-fields label span {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.soil-filter-actions {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+.soil-filter-actions > * + * {
+  margin-inline-start: 8px;
+}
+
+.soil-groups-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.soil-group-panel .panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.soil-metrics-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.soil-metric-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+}
+.soil-metric-card.is-optimal { border-inline-start: 3px solid var(--green); }
+.soil-metric-card.is-low,
+.soil-metric-card.is-high { border-inline-start: 3px solid var(--orange); }
+.soil-metric-card.is-critical_low,
+.soil-metric-card.is-critical_high { border-inline-start: 3px solid var(--red); }
+
+.soil-metric-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.soil-metric-id {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.soil-short-badge {
+  display: inline-block;
+  min-width: 34px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font: 700 11px/1.4 var(--display);
+  text-align: center;
+  color: var(--ink);
+  margin-inline-end: 8px;
+}
+.soil-metric-name {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.soil-metric-val {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+.soil-metric-val strong {
+  font: 800 22px/1 var(--display);
+  color: var(--ink);
+}
+.soil-metric-val small {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-inline-start: 5px;
+}
+.soil-metric-sub {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.soil-gauge {
+  position: relative;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: visible;
+  margin-bottom: 6px;
+}
+.soil-gauge-opt {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+  background: rgba(47, 122, 68, .28);
+}
+.soil-gauge-pin {
+  position: absolute;
+  top: -3px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--paper);
+  background: var(--blue);
+  box-shadow: var(--shadow-sm);
+}
+.soil-gauge-pin.is-optimal { background: var(--green); }
+.soil-gauge-pin.is-low,
+.soil-gauge-pin.is-high { background: var(--orange); }
+.soil-gauge-pin.is-critical_low,
+.soil-gauge-pin.is-critical_high { background: var(--red); }
+.soil-gauge-empty {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: .35;
+}
+.soil-metric-target {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.soil-metric-advice {
+  margin-top: 5px;
+  font-size: 12.5px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.soil-diag-banner {
+  display: flex;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  margin-bottom: 12px;
+}
+.soil-diag-banner .pill {
+  flex: none;
+  margin-inline-end: 10px;
+}
+.soil-diag-banner p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.soil-suit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.soil-suit-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.soil-suit-box h4 {
+  margin: 0 0 8px;
+  font: 700 13.5px/1.3 var(--display);
+}
+.soil-suit-box.is-good { border-top: 3px solid var(--green); }
+.soil-suit-box.is-bad { border-top: 3px solid var(--orange); }
+.soil-suit-box.is-needs { border-top: 3px solid var(--blue); }
+.soil-suit-box ul {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.soil-suit-box li + li {
+  margin-top: 4px;
+}
+
+.soil-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.soil-metric-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 4px;
+}
+.soil-metric-tabs .btn {
+  margin-inline-end: 6px;
+  margin-bottom: 4px;
+}
+
+.soil-compare-controls {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.soil-comp-modes {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.soil-comp-modes .btn {
+  margin-inline-end: 6px;
+  margin-bottom: 4px;
+}
+.soil-comp-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.soil-comp-inputs label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.soil-comp-inputs label span {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.soil-comp-summary {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  margin-bottom: 12px;
+}
+.soil-comp-pair {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+@media (max-width: 780px) {
+  .soil-comp-pair {
+    grid-template-columns: 1fr;
+  }
+  .soil-comp-arrow { display: none; }
+}
+.soil-comp-endpoint {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.soil-comp-endpoint b {
+  margin-top: 5px;
+  font-size: 14px;
+}
+.soil-comp-endpoint small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.soil-comp-score {
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+.soil-comp-arrow {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink-3);
+  text-align: center;
+}
+.soil-comp-verdict {
+  text-align: center;
+  padding: 8px 12px;
+}
+.soil-delta-big {
+  margin-top: 4px;
+  font: 800 22px/1.1 var(--display);
+}
+.soil-comp-counts {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.soil-comp-text {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.soil-comp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+.soil-history-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.soil-search {
+  flex: 1 1 auto;
+  max-width: 420px;
+  margin-inline-end: 12px;
+}
+.soil-import-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.soil-import-toolbar > * {
+  margin-inline-end: 8px;
+  margin-bottom: 6px;
+}
+.soil-import-textarea {
+  width: 100%;
+  font-family: monospace;
+  font-size: 12px;
+}
+.soil-report-meta {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.soil-report-meta > * + * {
+  margin-inline-start: 10px;
+}
+.soil-report-pre {
+  max-height: 420px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+
+/* Soil Hardware Discovery, Server Sensor Control & Dynamic Elements */
+.soil-hw-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.soil-hw-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.soil-hw-tabs .btn {
+  margin-inline-end: 6px;
+  margin-bottom: 6px;
+  white-space: nowrap;
+}
+.soil-hw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.soil-hw-actions .btn {
+  margin-inline-start: 6px;
+  margin-bottom: 6px;
+  white-space: nowrap;
+}
+.soil-hw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.soil-hw-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--paper);
+}
+.soil-hw-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.soil-hw-card-head > * + * {
+  margin-inline-start: 8px;
+}
+.soil-hw-proto {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  white-space: nowrap;
+}
+.soil-hw-addr {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-2);
+  word-break: break-all;
+  margin-bottom: 6px;
+}
+.soil-hw-metrics {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  margin-bottom: 10px;
+}
+.soil-hw-status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.soil-hw-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.soil-hw-card-foot .btn {
+  margin-inline-end: 6px;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+.soil-elements-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+}
+.soil-dyn-card.is-hidden-el {
+  opacity: 0.62;
+  border-style: dashed;
+}
+.soil-dyn-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.soil-dyn-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.soil-dyn-controls .btn {
+  margin-inline-start: 4px;
+  white-space: nowrap;
+}
+.soil-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.soil-calc-box {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--paper-2);
+  font-variant-numeric: tabular-nums;
+}
+.soil-dl-list {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.soil-dl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.soil-dl-row:last-child {
+  border-bottom: none;
+}

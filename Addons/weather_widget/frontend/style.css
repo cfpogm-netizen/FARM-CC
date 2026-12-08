@@ -1,0 +1,8 @@
+/* Minimal stylesheet for weather_widget addon (Chromium 83 safe). */
+.gt-wx-form-actions {
+  display: flex;
+  align-items: flex-end;
+}
+.gt-wx-form-actions > * {
+  margin-inline-end: 8px;
+}

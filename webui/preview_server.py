@@ -51,7 +51,34 @@ def _make_threaded_handler(api: FarmApi, api_lock: threading.RLock):
             self.close_connection = True
 
         def do_GET(self) -> None:
-            rel = self.path.split("?", 1)[0].lstrip("/") or "index.html"
+            clean_path = self.path.split("?", 1)[0]
+            if clean_path == "/api/soil/overview":
+                try:
+                    from urllib.parse import parse_qs, urlparse
+                    qs = parse_qs(urlparse(self.path).query or "")
+                    q_args = json.dumps([
+                        (qs.get("zone_code") or [""])[0],
+                        (qs.get("date_from") or [""])[0],
+                        (qs.get("date_to") or [""])[0],
+                        (qs.get("event_tag") or [""])[0],
+                        (qs.get("lang") or [""])[0] or None,
+                    ])
+                    with api_lock:
+                        payload = api.call_json("soil_overview", q_args)
+                except Exception as exc:  # noqa: BLE001
+                    payload = json.dumps({"ok": False, "error": str(exc), "code": "internal_error"})
+                self._send(200, payload.encode("utf-8"))
+                return
+            if clean_path in ("/api/soil/sensors", "/api/soil/elements"):
+                try:
+                    rpc_name = "soil_sensors" if clean_path.endswith("sensors") else "soil_page_elements"
+                    with api_lock:
+                        payload = api.call_json(rpc_name, "[]")
+                except Exception as exc:  # noqa: BLE001
+                    payload = json.dumps({"ok": False, "error": str(exc), "code": "internal_error"})
+                self._send(200, payload.encode("utf-8"))
+                return
+            rel = clean_path.lstrip("/") or "index.html"
             if rel.startswith("preload/"):
                 preload_front = (ROOT / "preload" / "frontend").resolve()
                 preload_js = (ROOT / "preload" / "backend" / "helpers.js").resolve()
@@ -87,6 +114,50 @@ def _make_threaded_handler(api: FarmApi, api_lock: threading.RLock):
                 return
             raw_bytes = self.rfile.read(length) if length > 0 else b"[]"
             args = raw_bytes.decode("utf-8", errors="replace") or "[]"
+            if name == "soil/ingest":
+                try:
+                    with api_lock:
+                        try:
+                            parsed_body = json.loads(args)
+                        except json.JSONDecodeError:
+                            parsed_body = args
+                        res = api.ingest_soil_readings(parsed_body)
+                        payload = json.dumps({"ok": True, "data": res}, ensure_ascii=False)
+                except ValueError as verr:
+                    payload = json.dumps({"ok": False, "error": str(verr), "code": "invalid"}, ensure_ascii=False)
+                except Exception as exc:  # noqa: BLE001
+                    payload = json.dumps({"ok": False, "error": str(exc), "code": "internal_error"})
+                self._send(200, payload.encode("utf-8"))
+                return
+            if name in ("soil/detect", "soil/sensor/control", "soil/elements"):
+                try:
+                    parsed_body = json.loads(args) if args.strip() else {}
+                    if not isinstance(parsed_body, dict):
+                        raise ValueError("Corps JSON objet attendu.")
+                    with api_lock:
+                        if name == "soil/detect":
+                            res = api.soil_detect_material(
+                                protocols=parsed_body.get("protocols"),
+                                probes=parsed_body.get("probes"),
+                            )
+                        elif name == "soil/sensor/control":
+                            res = api.soil_control_sensor(
+                                parsed_body.get("sensor_id"),
+                                str(parsed_body.get("action") or ""),
+                                params=parsed_body.get("params") if isinstance(parsed_body.get("params"), dict) else {},
+                            )
+                        else:
+                            res = api.soil_manage_page_element(
+                                str(parsed_body.get("action") or "add"),
+                                parsed_body,
+                            )
+                        payload = json.dumps({"ok": True, "data": res}, ensure_ascii=False)
+                except ValueError as verr:
+                    payload = json.dumps({"ok": False, "error": str(verr), "code": "invalid"}, ensure_ascii=False)
+                except Exception as exc:  # noqa: BLE001
+                    payload = json.dumps({"ok": False, "error": str(exc), "code": "internal_error"})
+                self._send(200, payload.encode("utf-8"))
+                return
             if name == "ai_harness_build_status":
                 try:
                     from asstant import ai_harness

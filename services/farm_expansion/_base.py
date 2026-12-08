@@ -307,6 +307,73 @@ CREATE TABLE IF NOT EXISTS species_feed_links(
   UNIQUE(animal_type_code, warehouse_item_id)
 );
 CREATE INDEX IF NOT EXISTS idx_species_feed_links_type ON species_feed_links(animal_type_code, is_active);
+
+CREATE TABLE IF NOT EXISTS soil_analyses(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  zone_code TEXT NOT NULL DEFAULT 'PLOT-1',
+  sensor_id TEXT,
+  field_name TEXT,
+  crop_type_code TEXT,
+  reading_at TEXT NOT NULL,
+  event_tag TEXT NOT NULL DEFAULT 'routine',
+  intervention_ref TEXT,
+  source TEXT NOT NULL DEFAULT 'manual',
+  nitrogen_ppm REAL,
+  phosphorus_ppm REAL,
+  potassium_ppm REAL,
+  ph REAL,
+  ec_ds_m REAL,
+  vwc_pct REAL,
+  matric_potential_kpa REAL,
+  soil_temp_c REAL,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_soil_analyses_zone_time ON soil_analyses(zone_code, reading_at);
+CREATE INDEX IF NOT EXISTS idx_soil_analyses_time ON soil_analyses(reading_at);
+CREATE INDEX IF NOT EXISTS idx_soil_analyses_event ON soil_analyses(event_tag);
+
+CREATE TABLE IF NOT EXISTS soil_sensors(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sensor_id TEXT NOT NULL UNIQUE,
+  name TEXT,
+  protocol TEXT NOT NULL DEFAULT 'wifi',
+  address TEXT,
+  port INTEGER,
+  node_id TEXT,
+  zone_code TEXT NOT NULL DEFAULT 'PLOT-1',
+  supported_metrics_json TEXT NOT NULL DEFAULT '[]',
+  driver_status TEXT NOT NULL DEFAULT 'missing',
+  driver_addon_id TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  sampling_interval_sec INTEGER NOT NULL DEFAULT 900,
+  calibration_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'online',
+  last_seen_at TEXT,
+  last_reading_at TEXT,
+  last_error TEXT,
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_soil_sensors_proto ON soil_sensors(protocol, enabled);
+CREATE INDEX IF NOT EXISTS idx_soil_sensors_zone ON soil_sensors(zone_code);
+
+CREATE TABLE IF NOT EXISTS soil_page_elements(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  element_key TEXT NOT NULL UNIQUE,
+  element_type TEXT NOT NULL DEFAULT 'kpi_card',
+  title TEXT NOT NULL,
+  title_ar TEXT,
+  subtitle TEXT,
+  config_json TEXT NOT NULL DEFAULT '{}',
+  sort_order INTEGER NOT NULL DEFAULT 100,
+  visible INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'user',
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_soil_page_elements_order ON soil_page_elements(visible, sort_order, id);
 """
 
 

@@ -17,8 +17,10 @@ from .herd import (
     _query_alerts,
     _query_herd,
 )
+from .soil import _query_soil
 
 _DISPATCH = {
+    "soil": _query_soil,
     "milk": _query_milk,
     "health": _query_health,
     "repro": _query_repro,

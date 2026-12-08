@@ -81,6 +81,20 @@ from .sheep_program import (
 )
 from .dashboard import _in_range, financial_summary, farm_dashboard
 from .personnel import personnel_overview, save_personnel
+from .soil import (
+    CHEMICAL_METRICS, PHYSICAL_METRICS, ALL_SOIL_METRICS,
+    SOIL_EVENT_TAGS, SOIL_SOURCES,
+    list_soil_analyses, save_soil_analysis, delete_soil_analysis,
+    ingest_soil_readings, diagnose_soil_reading, compare_soil_readings,
+    soil_overview, generate_soil_lab_report,
+)
+from .soil_devices import (
+    VALID_SENSOR_PROTOCOLS, VALID_ELEMENT_TYPES,
+    VALID_SENSOR_ACTIONS, VALID_ELEMENT_ACTIONS,
+    detect_soil_materials, list_soil_sensors, register_soil_sensor,
+    control_soil_sensor, list_soil_page_elements, manage_soil_page_element,
+    list_soil_audit_logs,
+)
 
 __all__ = [
     'FORBIDDEN_PORK_TOKENS', 'HABITAT_TYPES', 'HABITAT_SHAPES', 'ICON_CATALOG',
@@ -116,5 +130,15 @@ __all__ = [
     'mating_cycles', 'repro_kpis', 'health_tasks', 'ancestors', 'inbreeding_warning',
     'animal_card', 'sheep_program_summary', 'save_sheep_program', 'toggle_sheep_task',
     '_in_range', 'financial_summary', 'farm_dashboard',
-    'personnel_overview', 'save_personnel'
+    'personnel_overview', 'save_personnel',
+    'CHEMICAL_METRICS', 'PHYSICAL_METRICS', 'ALL_SOIL_METRICS',
+    'SOIL_EVENT_TAGS', 'SOIL_SOURCES',
+    'list_soil_analyses', 'save_soil_analysis', 'delete_soil_analysis',
+    'ingest_soil_readings', 'diagnose_soil_reading', 'compare_soil_readings',
+    'soil_overview', 'generate_soil_lab_report',
+    'VALID_SENSOR_PROTOCOLS', 'VALID_ELEMENT_TYPES',
+    'VALID_SENSOR_ACTIONS', 'VALID_ELEMENT_ACTIONS',
+    'detect_soil_materials', 'list_soil_sensors', 'register_soil_sensor',
+    'control_soil_sensor', 'list_soil_page_elements', 'manage_soil_page_element',
+    'list_soil_audit_logs',
 ]
