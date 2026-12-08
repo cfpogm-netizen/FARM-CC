@@ -55,7 +55,8 @@ def apply_expansion_migration(db) -> None:
                      ("group_name", "TEXT"), ("dam_id", "INTEGER"), ("sire_id", "INTEGER"),
                      # Organisation avicole / lots optionnelle (objectif, stade d'âge, cycle, attributs libres).
                      ("production_purpose", "TEXT"), ("age_stage", "TEXT"),
-                     ("batch_cycle", "TEXT"), ("custom_attrs_json", "TEXT")):
+                     ("batch_cycle", "TEXT"), ("custom_attrs_json", "TEXT"),
+                     ("photo_path", "TEXT")):
         db._ensure_column("species_animals", col, typ)
     # Index sur group_name : créé ici (et non dans EXPANSION_SCHEMA) car la
     # colonne vient d'être ajoutée de façon additive aux bases existantes.

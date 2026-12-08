@@ -292,6 +292,9 @@ a { color: inherit; }
 .tag.sm::before { top: 4px; width: 5px; height: 5px; margin-left: -2.5px; }
 .tag.lg { width: 112px; height: 92px; padding-bottom: 11px; font-size: 38px; border-radius: 11px 11px 25px 25px; }
 .tag.lg::before { top: 12px; width: 13px; height: 13px; margin-left: -6.5px; }
+.tag.auto-w { width: auto; min-width: 64px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.tag.sm.auto-w { width: auto; min-width: 52px; padding-left: 7px; padding-right: 7px; white-space: nowrap; }
+.tag.lg.auto-w { width: auto; min-width: 112px; padding-left: 14px; padding-right: 14px; white-space: nowrap; }
 .tag.p-pregnant { --t: var(--green); --ti: #fff; }
 .tag.p-inseminated { --t: var(--blue); --ti: #fff; }
 .tag.p-heat { --t: var(--orange); --ti: var(--on-yellow); }
@@ -602,6 +605,8 @@ dialog.wide { width: min(860px, calc(100vw - 40px)); }
 .ia-form-box h3 { margin: 0 0 12px; font: 700 15.5px/1.2 var(--display); font-stretch: 82%; }
 .ia-form-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
 .ia-form-actions .btn + .btn { margin-inline-start: 8px; }
+.ia-alert-banner { margin-bottom: 12px; }
+.settings-grid .fld.full, .dlg-body .grid-2 .fld.full { grid-column: 1 / -1; }
 
 /* ------------------------------------------------------------ actions de ligne */
 .t .row-actions { display: flex; justify-content: flex-end; white-space: nowrap; }

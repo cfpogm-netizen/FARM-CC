@@ -5,7 +5,7 @@ module importés depuis ``_core``.
 """
 from __future__ import annotations
 
-from ._core import KIND_TABLE, L, _translate_notif, expose, timedelta
+from ._core import KIND_TABLE, L, _translate_notif, expose, fe, timedelta
 
 
 class DashboardMixin:
@@ -33,6 +33,15 @@ class DashboardMixin:
             row = by_heifer.get(number, {})
             agenda.append({"type": "heifer_ia_repeat", "number": number, "id": row.get("id"), "kind": "heifer",
                            "n_ia": row.get("n_ia")})
+        for sp_a in fe.species_insemination_alerts(self.db):
+            agenda.append({
+                "type": "species_ia_repeat",
+                "number": sp_a["number"],
+                "id": sp_a["id"],
+                "kind": sp_a["kind"],
+                "species_code": sp_a["species_code"],
+                "n_ia": sp_a["n_ia"],
+            })
         tasks = self.db.due_tasks(self.today + timedelta(days=3))
         withdrawals = self.db.active_withdrawals(self.today)
         lang = cfg.get("language", "fr")

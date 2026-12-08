@@ -9,7 +9,7 @@ from ._core import (
     KIND_TABLE, L, Path,
     _num, _seen_utc, _translate_notif,
     base64, costs_service, date,
-    datetime, effectif_category_label, expose,
+    datetime, effectif_category_label, expose, fe,
     json, phase_for_group, schema,
     tempfile, timedelta, timeframe_for_state,
     timezone
@@ -144,6 +144,22 @@ class OperationsMixin:
                  "id": by_number.get((default_kind, n), {}).get("id"),
                  "kind": default_kind}
                 for n in stats[key]]})
+        sp_ia_alerts = fe.species_insemination_alerts(self.db)
+        groups.append({
+            "type": "species_ia_repeat",
+            "animals": [
+                {
+                    "number": a["number"],
+                    "id": a["id"],
+                    "kind": a["kind"],
+                    "species_code": a["species_code"],
+                    "species_name_fr": a.get("species_name_fr"),
+                    "species_name_ar": a.get("species_name_ar"),
+                    "n_ia": a["n_ia"],
+                }
+                for a in sp_ia_alerts
+            ],
+        })
         lang = cfg.get("language", "fr")
         notifications = self.db.recent_notifications(30)
         if lang == "ar":

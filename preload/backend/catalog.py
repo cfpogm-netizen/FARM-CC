@@ -286,6 +286,7 @@ def resolve_list_profile(
 
     profile = copy.deepcopy(dict(default_profile or {
         "default_display_mode": "table",
+        "use_tag_icon": True,
         "batch_unit": False,
         "show_organization_option": False,
         "suppress_individual_growth": False,
@@ -309,6 +310,8 @@ def resolve_list_profile(
         profile["display_mode"] = str(lc.get("display_mode") or profile.get("default_display_mode") or "table")
     else:
         profile["display_mode"] = str(profile.get("default_display_mode") or "table")
+    if "use_tag_icon" in lc and lc.get("use_tag_icon") is not None:
+        profile["use_tag_icon"] = bool(lc.get("use_tag_icon"))
 
     org_enabled = bool(lc.get(org_flag_key, lc.get("organization_enabled", False)))
     profile["organization_enabled"] = org_enabled

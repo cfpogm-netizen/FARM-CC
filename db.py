@@ -24,6 +24,8 @@ from services.core import (
     nursrie_max_age_days,
 )
 from services.ration_planner import timeframe_for_state
+from preload.backend import normalize_straw_type as _preload_normalize_straw_type, validate_insemination_entry as _preload_validate_insemination
+from preload.default_values import STRAW_TYPE_KEYS
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cows(
@@ -1328,16 +1330,9 @@ class DB:
 
     @staticmethod
     def _normalize_straw_type(value: str | None) -> str | None:
-        if value is None:
+        if value is None or not str(value).strip():
             return None
-        raw = str(value).strip().lower()
-        if not raw:
-            return None
-        if raw in {"standard", "std", "normal", "normale", "ordinaire", "conventionnelle", "conventional", "عادية"}:
-            return "standard"
-        if raw in {"sexed", "sexée", "sexee", "gender_selected", "gender-selected", "gender selected", "selected", "محددة الجنس"}:
-            return "sexed"
-        raise ValueError("Type de paillette invalide (standard ou sexée attendue).")
+        return _preload_normalize_straw_type(value, allowed=STRAW_TYPE_KEYS, default="standard")
 
     def add_event(self, animal_type: str, animal_id: int, event_type: str, event_date,
                   details: str | None = None, user: str | None = None, withdrawal_until=None,
@@ -1610,14 +1605,18 @@ class DB:
         if not self.con.execute(f"SELECT 1 FROM {table} WHERE id=?", (animal_id,)).fetchone():
             raise ValueError(f"Animal introuvable : {animal_type} #{animal_id}")
         payload = dict(data or {})
-        parsed_date = L.parse_date(payload.get("event_date"))
-        if parsed_date is None:
-            raise ValueError("La date d'insémination est obligatoire.")
-        straw_serial = str(payload.get("straw_serial") or "").strip() or None
-        straw_type = self._normalize_straw_type(payload.get("straw_type") or "standard") or "standard"
-        inseminator = str(payload.get("inseminator") or "").strip() or None
-        details = str(payload.get("details") or "").strip() or None
-        sire = str(payload.get("sire") or "").strip() or straw_serial
+        cleaned = _preload_validate_insemination(
+            payload,
+            require_straw_serial=True,
+            allowed_straw_types=STRAW_TYPE_KEYS,
+            default_straw_type="standard",
+        )
+        parsed_date = L.parse_date(cleaned["event_date"])
+        straw_serial = cleaned["straw_serial"]
+        straw_type = cleaned["straw_type"]
+        inseminator = cleaned["inseminator"]
+        details = cleaned["details"]
+        sire = cleaned["sire"]
         event_id = payload.get("id")
         if event_id not in (None, "", 0, "0"):
             eid = int(event_id)

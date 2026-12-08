@@ -53,12 +53,22 @@
 
   GT.tag = (r, o) => {
     o = o || {};
-    const n = String(r.number), fs = n.length > 7 ? 12 : n.length > 5 ? (o.size === 'lg' ? 26 : 15) : null;
-    const tip = [r.number, t(PHASE[r.phase] || ''), ...(r.alerts || []).map(a => t(ALERT[a] || a))].filter(Boolean).join('|');
+    const n = String(r.number != null ? r.number : (r.tag_or_batch != null ? r.tag_or_batch : '—'));
+    const fs = n.length > 7 ? 12 : n.length > 5 ? (o.size === 'lg' ? 24 : 13.5) : null;
+    const tip = [n, t(PHASE[r.phase] || ''), ...(r.alerts || []).map(a => t(ALERT[a] || a))].filter(Boolean).join('|');
     const style = [fs ? `font-size:${fs}px` : '', o.style || ''].filter(Boolean).join(';');
-    return html`<a class="tag p-${r.phase || 'open'} ${o.size || ''} ${(r.alerts || []).length && !o.plain ? 'alert' : ''} ${o.cls || ''}"
-      href="#/animal/${r.kind}/${r.id}" data-tip="${tip}" ${o.attrs ? raw(o.attrs) : ''} ${style ? raw(`style="${esc(style)}"`) : ''}
-      aria-label="${t(KIND[r.kind] || '')} ${r.number}">${n}</a>`;
+    const spMeta = !KIND[r.kind] && GT.meta && Array.isArray(GT.meta.animal_types)
+      ? GT.meta.animal_types.find(x => x && x.code === r.kind)
+      : null;
+    const kindLbl = r.kindLabel || (KIND[r.kind] ? t(KIND[r.kind]) : (spMeta ? ((I18N.lang === 'ar' ? (spMeta.name_ar || spMeta.name_fr) : (spMeta.name_fr || spMeta.name_ar)) || r.kind) : (r.kind || '')));
+    const href = o.href !== undefined ? o.href : (r.href !== undefined ? r.href : (r.id != null && r.kind ? `#/animal/${r.kind}/${r.id}` : ''));
+    const cls = `tag p-${r.phase || 'open'} ${o.size || ''} ${n.length > 5 ? 'auto-w' : ''} ${(r.alerts || []).length && !o.plain ? 'alert' : ''} ${o.cls || ''}`;
+    if (!href) {
+      return html`<span class="${cls}" data-tip="${tip}" ${o.attrs ? raw(o.attrs) : ''} ${style ? raw(`style="${esc(style)}"`) : ''}
+        aria-label="${kindLbl} ${n}">${n}</span>`;
+    }
+    return html`<a class="${cls}" href="${href}" data-tip="${tip}" ${o.attrs ? raw(o.attrs) : ''} ${style ? raw(`style="${esc(style)}"`) : ''}
+      aria-label="${kindLbl} ${n}">${n}</a>`;
   };
   GT.phasePill = p => html`<span class="pill ${p}">${t(PHASE[p] || p)}</span>`;
   GT.alertPills = list => (list || []).map(a => html`<span class="pill red">${t(ALERT[a] || a)}</span> `);

@@ -66,6 +66,14 @@ from .animals import (
     get_animal_groups_profile,
     get_animal_list_profile,
     get_animal_default_profile,
+    INSEMINATION_MAX_ATTEMPTS,
+    STRAW_TYPE_CATALOG,
+    STRAW_TYPE_KEYS,
+    FEMALE_SEX_VALUES,
+    MALE_SEX_VALUES,
+    INSEMINATION_ALERT_MESSAGES,
+    is_female_sex,
+    is_male_sex,
 )
 from .plants import (
     CROP_DEFAULTS,
@@ -112,6 +120,9 @@ __all__ = [
     "SHEEP_LOTS", "SHEEP_LAMB_MILESTONES", "SHEEP_CYCLE_TASKS",
     "SHEEP_LOTS_AR", "SHEEP_LAMB_MILESTONES_AR", "SHEEP_CYCLE_TASKS_AR",
     "default_sheep_program", "get_animal_groups_profile", "get_animal_list_profile", "get_animal_default_profile",
+    "INSEMINATION_MAX_ATTEMPTS", "STRAW_TYPE_CATALOG", "STRAW_TYPE_KEYS",
+    "FEMALE_SEX_VALUES", "MALE_SEX_VALUES", "INSEMINATION_ALERT_MESSAGES",
+    "is_female_sex", "is_male_sex",
     "CROP_DEFAULTS", "CROP_GROWTH_STAGES", "CROP_CARE_TYPES", "PRESET_CROP_TYPES",
     "compose_app_defaults",
 ]

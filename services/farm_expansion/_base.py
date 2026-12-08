@@ -168,6 +168,21 @@ CREATE TABLE IF NOT EXISTS species_custom_logs(
 );
 CREATE INDEX IF NOT EXISTS idx_species_custom_logs ON species_custom_logs(animal_type_code, section_key, log_date);
 
+CREATE TABLE IF NOT EXISTS species_inseminations(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  animal_type_code TEXT NOT NULL,
+  animal_id INTEGER NOT NULL,
+  event_date TEXT NOT NULL,
+  straw_serial TEXT NOT NULL,
+  straw_type TEXT NOT NULL DEFAULT 'standard',
+  sire TEXT,
+  inseminator TEXT,
+  is_fertile INTEGER NOT NULL DEFAULT 0,
+  details TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_species_insem_animal ON species_inseminations(animal_type_code, animal_id, event_date);
+
 CREATE TABLE IF NOT EXISTS crop_types(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   code TEXT NOT NULL UNIQUE,

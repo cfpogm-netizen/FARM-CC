@@ -37,9 +37,12 @@
       return code === 'cows' ? COW_KINDS : [code];
     },
     _groups(d, code) {
+      if (!code || code === FARM_TAB) {
+        return (d.groups || []).filter(g => (g.animals || []).length);
+      }
       const kinds = this._kinds(code);
       return (d.groups || [])
-        .map(g => ({ type: g.type, animals: (g.animals || []).filter(a => kinds.includes(a.kind)) }))
+        .map(g => ({ type: g.type, animals: (g.animals || []).filter(a => kinds.includes(a.kind) || a.species_code === code) }))
         .filter(g => g.animals.length);
     },
     _tasks(d, code) {
@@ -89,10 +92,17 @@
             </div>
           </div>`)}` : html`<p class="muted">${t('Aucune alerte scientifique active pour le moment.')}</p>`), hb.length || '');
 
+      const renderAlertTag = a => {
+        if (!a.id) return html`<span class="pill">${a.number}</span>`;
+        if (COW_KINDS.includes(a.kind)) {
+          return tag({ id: a.id, kind: a.kind, number: a.number, phase: 'open' }, { size: 'sm', plain: 1 });
+        }
+        return html`<button type="button" class="tag sm p-open alert" style="cursor:pointer" data-sp-ia-open="${a.kind}:${a.id}">${a.number}${a.n_ia ? ` (${a.n_ia})` : ''}</button>`;
+      };
       const groupsHtml = (groups, title) => groups.length
         ? section(title, html`<div class="tool-list">${groups.map(g => html`<div class="panel">
             <div class="panel-head"><h3>${t(GROUP[g.type][0])}</h3><span class="aside">${g.animals.length}</span></div>
-            <div class="panel-body"><p class="muted" style="margin-top:0">${t(GROUP[g.type][1])}</p><div class="tag-row tight">${g.animals.slice(0, 10).map(a => a.id ? tag({ id: a.id, kind: a.kind, number: a.number, phase: 'open' }, { size: 'sm', plain: 1 }) : html`<span class="pill">${a.number}</span>`)}</div></div>
+            <div class="panel-body"><p class="muted" style="margin-top:0">${t(GROUP[g.type][1])}</p><div class="tag-row tight">${g.animals.slice(0, 10).map(renderAlertTag)}</div></div>
             ${g.animals.length > 10 ? html`<div class="panel-foot">${moreBtn('alerts-group:' + g.type, g.animals.length, 10)}</div>` : ''}
           </div>`)}</div>`)
         : section(title, GT.empty(t('Aucune alerte'), t('Aucune vache à tarir, inséminer ou diagnostiquer.')));
@@ -155,7 +165,11 @@
           <div><dt>${t('En retard')}</dt><dd style="color:${c.overdue ? 'var(--red)' : 'inherit'}">${fmt.int(c.overdue)}</dd></div>
           <div><dt>${t('Délais d’attente actifs')}</dt><dd style="color:${c.withdrawals.length ? 'var(--red)' : 'inherit'}">${fmt.int(c.withdrawals.length)}</dd></div>
         </dl>
-        ${d.activeTab === 'cows' ? groupsHtml(c.groups, t('Alertes')) : section(t('Alertes'), html`<p class="muted">${t('Les alertes automatiques de reproduction concernent le troupeau bovin. Les tâches et délais d’attente de cette espèce sont suivis ci-dessous.')}</p>`)}
+        ${d.activeTab === 'cows'
+          ? groupsHtml(c.groups, t('Alertes'))
+          : (c.groups.length
+            ? groupsHtml(c.groups, t('Alertes'))
+            : section(t('Alertes'), html`<p class="muted">${t('Aucune alerte active pour cette espèce. Les tâches et délais d’attente sont suivis ci-dessous.')}</p>`))}
         ${section(t('Tâches'), html`<p class="muted">${c.open ? t('{n} tâche(s) ouverte(s) pour cette espèce.', { n: c.open }) : t('Aucune tâche ouverte pour cette espèce.')}</p><button class="btn" data-go="${taskHref}">${t('Gérer les tâches')}</button>`)}
         ${withdrawalsHtml(c.withdrawals, t('Délais d’attente'))}
       `;
@@ -237,13 +251,39 @@
           catch (er) { GT.toast(er.message, { error: true }); }
           return;
         }
+        const spIaOpen = e.target.closest('[data-sp-ia-open]');
+        if (spIaOpen) {
+          const [spKind, spId] = String(spIaOpen.dataset.spIaOpen || '').split(':');
+          if (spKind && spId) {
+            if (typeof GT.openInseminationsModal === 'function') {
+              GT.openInseminationsModal(spKind, +spId);
+            } else {
+              location.hash = `#/species/${spKind}/list`;
+            }
+          }
+          return;
+        }
         const more = e.target.closest('[data-more]');
         if (!more) return;
         const [kind, arg] = more.dataset.more.split(':');
         if (kind === 'alerts-group') {
           const g = d.groups.find(x => x.type === arg);
-          if (g) GT.openListModal(`${t(GROUP[g.type][0])} (${g.animals.length})`,
-            `<div class="tag-row">${g.animals.map(a => a.id ? tag({ id: a.id, kind: a.kind, number: a.number, phase: 'open' }, { size: 'sm', plain: 1 }).s : `<span class="pill">${esc(a.number)}</span>`).join('')}</div>`, true);
+          if (g) {
+            GT.openListModal(`${t(GROUP[g.type][0])} (${g.animals.length})`,
+              `<div class="tag-row">${g.animals.map(a => !a.id ? `<span class="pill">${esc(a.number)}</span>` : (COW_KINDS.includes(a.kind) ? tag({ id: a.id, kind: a.kind, number: a.number, phase: 'open' }, { size: 'sm', plain: 1 }).s : `<button type="button" class="tag sm p-open alert" style="cursor:pointer" data-sp-ia-open="${esc(a.kind)}:${esc(a.id)}">${esc(a.number)}${a.n_ia ? ` (${esc(a.n_ia)})` : ''}</button>`)).join('')}</div>`, true);
+            setTimeout(() => {
+              const pop = window.Swal && Swal.getPopup && Swal.getPopup();
+              if (pop) pop.addEventListener('click', ev => {
+                const btnEl = ev.target.closest('[data-sp-ia-open]');
+                if (!btnEl) return;
+                const [spKind, spId] = String(btnEl.dataset.spIaOpen || '').split(':');
+                if (window.Swal && Swal.close) Swal.close();
+                if (spKind && spId && typeof GT.openInseminationsModal === 'function') {
+                  GT.openInseminationsModal(spKind, +spId);
+                }
+              });
+            }, 0);
+          }
         } else if (kind === 'alerts-notifs') {
           GT.openListModal(t('Liste complète — {t}', { t: t('Notifications récentes') }),
             d.notifications.map(n => html`<div class="row-line${n.is_read ? '' : ' unread'}" data-notif-id="${n.id}" data-notif-log="${n.key && String(n.key).indexOf('milk_') === 0 ? String(n.key).split('_').pop() : ''}" style="cursor:pointer"><span class="pill ${n.severity === 'critical' || n.severity === 'warning' ? 'red' : ''}">${t(n.category || '')}</span><div class="grow"><b>${n.title}${n.is_read ? '' : html` <span class="pill green">${t('Nouveau')}</span>`}</b><div class="sub">${n.message}</div></div><span class="muted">${fmt.date(String(n.created).slice(0, 10))}</span></div>`.s).join(''), true);

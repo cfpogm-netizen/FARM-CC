@@ -766,6 +766,85 @@
     return wrapRaw('<div class="' + cls + '">' + presetsHtml + modesHtml + dimsHtml + optEditorsHtml + customHtml + '</div>');
   }
 
+  /* ------------------------------------------------------------ alertBanner */
+  function alertBanner(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const sev = String(o.severity || '').trim().toLowerCase();
+    const sevCls = sev === 'warn' || sev === 'warning' ? ' is-warn' : (sev === 'info' ? ' is-info' : '');
+    const cls = 'alert-band' + sevCls + (o.cls ? ' ' + esc(o.cls) : '');
+    const roleAttr = o.role !== false ? ' role="' + esc(String(o.role || 'alert')) + '"' : '';
+    const ic = o.icon === false ? '' : renderIcon(String(o.icon || 'warn'));
+    const titleHtml = o.title ? '<b>' + unwrap(o.title) + '</b>' : '';
+    const msgHtml = o.message ? '<div>' + unwrap(o.message) + '</div>' : '';
+    return wrapRaw('<div class="' + cls + '"' + roleAttr + '>' + ic + '<div>' + titleHtml + msgHtml + '</div></div>');
+  }
+
+  /* ------------------------------------------------------------ inseminationRecordsPanel */
+  function inseminationRecordsPanel(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const alertCfg = (o.alert && typeof o.alert === 'object') ? o.alert : null;
+    const alertHtml = (alertCfg && alertCfg.visible !== false && (alertCfg.title || alertCfg.message))
+      ? unwrap(alertBanner(Object.assign({ cls: 'ia-alert-banner' }, alertCfg)))
+      : '';
+    const records = Array.isArray(o.records) ? o.records : [];
+    const columns = Array.isArray(o.columns) ? o.columns : [];
+    const listHtml = records.length
+      ? unwrap(table({
+        columns: columns,
+        rows: records,
+        rowClass: 'static',
+        emptyTitle: o.emptyTitle || '',
+        emptyText: o.emptyText || '',
+      }))
+      : unwrap(emptyState({ title: o.emptyTitle || '', text: o.emptyText || '' }));
+
+    const formId = String(o.formId || 'ia-modal-form');
+    const errorId = String(o.errorId || 'ia-form-err');
+    const fields = Array.isArray(o.fields) ? o.fields : [];
+    const values = (o.values && typeof o.values === 'object') ? o.values : {};
+    const fieldsHtml = o.fieldsHtml != null
+      ? unwrap(o.fieldsHtml)
+      : (fields.length ? unwrap(formFields({ fields: fields, values: values, gridCls: o.gridCls || 'grid-2' })) : '');
+    const extraHtml = o.extraFieldsHtml ? unwrap(o.extraFieldsHtml) : '';
+    const cancelBtn = o.editing && o.cancelLabel
+      ? '<button type="button" class="btn" id="' + esc(String(o.cancelId || 'ia-cancel-edit')) + '">' + unwrap(o.cancelLabel) + '</button>'
+      : '';
+    const submitLbl = unwrap(o.submitLabel || translate('Enregistrer'));
+    const formHtml = '<form id="' + esc(formId) + '" class="ia-form-box" novalidate>'
+      + (o.formTitle ? '<h3>' + unwrap(o.formTitle) + '</h3>' : '')
+      + '<div class="form-error" id="' + esc(errorId) + '" hidden></div>'
+      + fieldsHtml
+      + extraHtml
+      + '<div class="ia-form-actions">' + cancelBtn + '<button type="submit" class="btn primary">' + submitLbl + '</button></div>'
+      + '</form>';
+    const cls = 'ia-records-shell' + (o.cls ? ' ' + esc(o.cls) : '');
+    return wrapRaw('<div class="' + cls + '">' + alertHtml + listHtml + formHtml + '</div>');
+  }
+
+  /* ------------------------------------------------------------ subjectTag */
+  function subjectTag(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const numStr = String(o.number != null ? o.number : (o.code != null ? o.code : '—'));
+    const phase = String(o.phase || 'open').replace(/[^a-z0-9_-]/gi, '') || 'open';
+    const size = String(o.size || '').replace(/[^a-z0-9_-]/gi, '');
+    const autoW = numStr.length > 5 ? 'auto-w' : '';
+    const hasAlert = Number(o.alertCount || 0) > 0 && !o.plain;
+    const cls = ['tag', 'p-' + phase, size, autoW, hasAlert ? 'alert' : '', o.cls ? esc(o.cls) : '']
+      .filter(Boolean).join(' ');
+    const fs = numStr.length > 7 ? 12 : (numStr.length > 5 ? (size === 'lg' ? 24 : 13.5) : null);
+    const styleAttr = fs ? ' style="font-size:' + fs + 'px"' : '';
+    const tipAttr = o.tip ? ' data-tip="' + esc(o.tip) + '"' : '';
+    const ariaAttr = o.ariaLabel ? ' aria-label="' + esc(o.ariaLabel) + '"' : '';
+    const goAttr = o.dataGo ? ' data-go="' + esc(o.dataGo) + '"' : '';
+    const extraAttrs = o.attrs ? (' ' + String(o.attrs)) : '';
+    if (o.href) {
+      return wrapRaw('<a class="' + cls + '" href="' + esc(o.href) + '"' + goAttr + tipAttr + ariaAttr + styleAttr + extraAttrs + '>' + esc(numStr) + '</a>');
+    }
+    const tagEl = o.tagName === 'button' ? 'button type="button"' : 'span';
+    const closeEl = o.tagName === 'button' ? 'button' : 'span';
+    return wrapRaw('<' + tagEl + ' class="' + cls + '"' + goAttr + tipAttr + ariaAttr + styleAttr + extraAttrs + '>' + esc(numStr) + '</' + closeEl + '>');
+  }
+
   /* ------------------------------------------------------------ CATALOG */
   const CATALOG = {
     emptyState: { options: ['title', 'text', 'cls'], description: 'Empty neutral state placeholder box' },
@@ -788,6 +867,9 @@
     headcountCard: { options: ['label', 'formattedCount', 'count', 'unit', 'note', 'deltas', 'deltaAttr', 'inputAttr', 'inputValue', 'inputLabel', 'applyAttr', 'applyLabel', 'settingsRoute', 'settingsLabel', 'displayAttr', 'cls'], description: 'Neutral count display and quick adjustment card (.sp-headcount-card)' },
     groupPartitionView: { options: ['buckets', 'groupingMode', 'modeLabel', 'activeBucketId', 'unit', 'batchLabel', 'summaryText', 'emptyTitle', 'emptyText', 'filterAttr', 'clearFilterAttr', 'clearLabel', 'createAttr', 'createLabel', 'settingsRoute', 'settingsLabel', 'criteriaFormatter', 'cls'], description: 'Neutral unconditional & conditional group cards view (.sp-group-view)' },
     criteriaConfigurator: { options: ['groupingMode', 'modeName', 'modeOptions', 'modeAttr', 'scalePresets', 'scalePresetLabel', 'scalePresetAttr', 'dimensions', 'dimensionAttr', 'dimensionsTitle', 'optionSections', 'customDimensionsTitle', 'customDimensions', 'customLabels', 'alwaysShowCriteria', 'showCustomBuilder', 'cls'], description: 'Neutral grouping criteria & option configurator (.sp-criteria-box)' },
+    alertBanner: { options: ['title', 'message', 'severity', 'icon', 'role', 'cls'], description: 'Neutral alert banner shell (.alert-band)' },
+    inseminationRecordsPanel: { options: ['alert', 'records', 'columns', 'emptyTitle', 'emptyText', 'formId', 'formTitle', 'errorId', 'fields', 'values', 'fieldsHtml', 'extraFieldsHtml', 'gridCls', 'submitLabel', 'cancelLabel', 'cancelId', 'editing', 'cls'], description: 'Neutral breeding attempt records table, alert slot, and entry form shell (.ia-records-shell)' },
+    subjectTag: { options: ['number', 'href', 'dataGo', 'phase', 'size', 'plain', 'alertCount', 'tip', 'ariaLabel', 'cls', 'attrs', 'tagName'], description: 'Neutral identification tag icon shell (.tag)' },
   };
 
   root.PreloadUI = {
@@ -816,6 +898,9 @@
     headcountCard,
     groupPartitionView,
     criteriaConfigurator,
+    alertBanner,
+    inseminationRecordsPanel,
+    subjectTag,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

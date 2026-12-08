@@ -5,7 +5,7 @@ module importés depuis ``_core``.
 """
 from __future__ import annotations
 
-from ._core import Any, HEALTH_LABELS, KIND_TABLE, L, REPRO_LABELS, _num, date, expose, json, re
+from ._core import Any, HEALTH_LABELS, KIND_TABLE, L, REPRO_LABELS, _num, date, expose, fe, json, re
 
 
 class AnimalsMixin:
@@ -23,7 +23,26 @@ class AnimalsMixin:
             return []
         _, cows, heifers, calves = self._herd()
         hits = [r for r in cows + heifers + calves if text in str(r["number"]).lower()]
-        return [{"id": r["id"], "kind": r["kind"], "number": r["number"], "phase": r["phase"]} for r in hits[:12]]
+        out = [{"id": r["id"], "kind": r["kind"], "number": r["number"], "phase": r["phase"]} for r in hits[:12]]
+        if len(out) < 12:
+            sp_rows = self.db.con.execute(
+                """SELECT sa.id, sa.animal_type_code, sa.tag_or_batch, sa.name, sa.status
+                   FROM species_animals sa
+                   JOIN animal_types at ON at.code = sa.animal_type_code
+                   WHERE at.enabled=1 AND sa.animal_type_code != 'cows'
+                     AND (LOWER(sa.tag_or_batch) LIKE ? OR LOWER(COALESCE(sa.name, '')) LIKE ?)
+                   ORDER BY sa.status='active' DESC, sa.id DESC
+                   LIMIT ?""",
+                (f"%{text}%", f"%{text}%", 12 - len(out)),
+            ).fetchall()
+            for r in sp_rows:
+                out.append({
+                    "id": int(r["id"]),
+                    "kind": r["animal_type_code"],
+                    "number": r["tag_or_batch"],
+                    "phase": "open" if (r["status"] or "active") == "active" else "dry",
+                })
+        return out
 
     @staticmethod
     def _parse_qr_payload(code: str) -> dict:
@@ -31,17 +50,17 @@ class AnimalsMixin:
         if not raw:
             return {"raw": "", "kind": None, "id": None, "number": ""}
         import re
-        # 1) Deep-link / URL form: #/animal/cow/12 or /animal/cow/12 or gt://animal/cow/12
-        m = re.search(r"animal/(cow|heifer|calf)/(\d+)", raw, re.I)
+        # 1) Deep-link / URL form: #/animal/cow/12 or #/animal/sheep/12
+        m = re.search(r"animal/([a-z0-9_-]+)/(\d+)", raw, re.I)
         if m:
             return {"raw": raw, "kind": m.group(1).lower(), "id": int(m.group(2)), "number": ""}
-        # 2) JSON form: {"kind":"cow","number":"104"} / {"id":5,"type":"cow"} / {"tag":"104"}
+        # 2) JSON form: {"kind":"cow","number":"104"} / {"id":5,"type":"sheep"} / {"tag":"104"}
         if raw.startswith("{") and raw.endswith("}"):
             try:
                 obj = json.loads(raw)
                 if isinstance(obj, dict):
                     k = obj.get("kind") or obj.get("type")
-                    k = k.lower() if isinstance(k, str) and k.lower() in KIND_TABLE else None
+                    k = k.lower().strip() if isinstance(k, str) and k.strip() else None
                     aid = obj.get("id")
                     try:
                         aid = int(aid) if aid is not None else None
@@ -51,14 +70,40 @@ class AnimalsMixin:
                     return {"raw": raw, "kind": k, "id": aid, "number": str(num).strip()}
             except json.JSONDecodeError:
                 pass
-        # 3) Prefixed form: GT:cow:104 / cow:104 / ID:104 / TAG:104 / N°:104
-        m2 = re.match(r"^(?:gt:)?(cow|heifer|calf)\s*[:/#-]\s*(.+)$", raw, re.I)
-        if m2:
-            return {"raw": raw, "kind": m2.group(1).lower(), "id": None, "number": m2.group(2).strip()}
+        # 3) Prefixed form: ID:104 / TAG:104 / N°:104 / GT:cow:104 / GT:sheep:OV-1 / sheep:OV-1
         m3 = re.match(r"^(?:id|tag|no|n°|boucle|ear_?tag)\s*[:=]\s*(.+)$", raw, re.I)
         if m3:
             return {"raw": raw, "kind": None, "id": None, "number": m3.group(1).strip()}
+        m_gt = re.match(r"^gt:([a-z0-9_-]+)\s*[:/#-]\s*(.+)$", raw, re.I)
+        if m_gt:
+            return {"raw": raw, "kind": m_gt.group(1).lower(), "id": None, "number": m_gt.group(2).strip()}
+        m2 = re.match(r"^(cow|heifer|calf)\s*[:/#-]\s*(.+)$", raw, re.I)
+        if m2:
+            return {"raw": raw, "kind": m2.group(1).lower(), "id": None, "number": m2.group(2).strip()}
+        m_sp = re.match(r"^([a-z0-9_-]+)\s*:\s*(.+)$", raw, re.I)
+        if m_sp:
+            return {"raw": raw, "kind": m_sp.group(1).lower(), "id": None, "number": m_sp.group(2).strip()}
         return {"raw": raw, "kind": None, "id": None, "number": raw}
+
+    def _species_qr_rows(self, kind: str | None = None) -> list[dict]:
+        q = """SELECT sa.id, sa.animal_type_code, sa.tag_or_batch, sa.status
+               FROM species_animals sa
+               JOIN animal_types at ON at.code = sa.animal_type_code
+               WHERE at.enabled=1 AND sa.animal_type_code != 'cows'"""
+        params: tuple = ()
+        if kind:
+            q += " AND sa.animal_type_code=?"
+            params = (kind,)
+        rows = self.db.con.execute(q, params).fetchall()
+        return [
+            {
+                "id": int(r["id"]),
+                "kind": r["animal_type_code"],
+                "number": r["tag_or_batch"],
+                "phase": "open" if (r["status"] or "active") == "active" else "dry",
+            }
+            for r in rows
+        ]
 
     @expose
     def lookup_qr(self, code: str) -> dict:
@@ -67,7 +112,8 @@ class AnimalsMixin:
         if not raw:
             return {"query": "", "match": None, "candidates": []}
         _, cows, heifers, calves = self._herd()
-        all_rows = cows + heifers + calves
+        species_rows = self._species_qr_rows(parsed["kind"] if parsed["kind"] and parsed["kind"] not in KIND_TABLE else None)
+        all_rows = cows + heifers + calves + species_rows
         slim = lambda r: {"id": r["id"], "kind": r["kind"], "number": r["number"], "phase": r["phase"]}
 
         if parsed["kind"] and parsed["id"] is not None:
@@ -80,7 +126,12 @@ class AnimalsMixin:
         if not target:
             return {"query": raw, "match": None, "candidates": []}
 
-        pool = {"cow": cows, "heifer": heifers, "calf": calves}.get(parsed["kind"], all_rows)
+        if parsed["kind"] in KIND_TABLE:
+            pool = {"cow": cows, "heifer": heifers, "calf": calves}[parsed["kind"]]
+        elif parsed["kind"]:
+            pool = [r for r in species_rows if r["kind"] == parsed["kind"]]
+        else:
+            pool = all_rows
         exact = [r for r in pool if str(r["number"]).strip().lstrip("#").lower() == target]
         if len(exact) == 1:
             item = slim(exact[0])
@@ -103,6 +154,8 @@ class AnimalsMixin:
 
     @expose
     def animal(self, kind: str, animal_id: int) -> dict:
+        if kind not in KIND_TABLE:
+            return fe.get_species_animal_profile(self.db, kind, int(animal_id), today=self.today)
         table = KIND_TABLE[kind]
         raw = next((r for r in self.db.rows(table) if r["id"] == animal_id), None)
         if raw is None:
@@ -149,9 +202,11 @@ class AnimalsMixin:
 
     @expose
     def animal_inseminations(self, kind: str, animal_id: int) -> dict:
-        if kind not in {"cow", "heifer"}:
-            raise ValueError("Les inséminations ne concernent que les vaches et les génisses.")
+        if kind == "calf":
+            raise ValueError("Les inséminations ne concernent pas les veaux.")
         aid = int(animal_id)
+        if kind not in {"cow", "heifer"}:
+            return fe.list_species_inseminations(self.db, kind, aid)
         table = KIND_TABLE[kind]
         raw = next((r for r in self.db.rows(table) if r["id"] == aid), None)
         if raw is None:
@@ -177,12 +232,20 @@ class AnimalsMixin:
 
     @expose
     def save_animal_insemination(self, kind: str, animal_id: int, data: dict) -> dict:
-        return self.db.save_insemination(kind, int(animal_id), data or {})
+        if kind == "calf":
+            raise ValueError("Les inséminations ne concernent pas les veaux.")
+        if kind in {"cow", "heifer"}:
+            return self.db.save_insemination(kind, int(animal_id), data or {})
+        return fe.save_species_insemination(self.db, kind, int(animal_id), data or {})
 
     @expose
     def delete_animal_insemination(self, kind: str, animal_id: int, event_id: int) -> bool:
-        self.db.delete_insemination(kind, int(animal_id), int(event_id))
-        return True
+        if kind == "calf":
+            raise ValueError("Les inséminations ne concernent pas les veaux.")
+        if kind in {"cow", "heifer"}:
+            self.db.delete_insemination(kind, int(animal_id), int(event_id))
+            return True
+        return fe.delete_species_insemination(self.db, kind, int(animal_id), int(event_id))
 
     def _plain_history(self, events: list[dict]) -> list:
         out = []

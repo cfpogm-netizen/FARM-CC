@@ -28,6 +28,9 @@ from .warehouse import (
     compute_stock_adjustment, is_low_stock, compute_plot_net_yield,
     evaluate_supply_due, compute_habitat_volume,
 )
+from .insemination import (
+    normalize_straw_type, validate_insemination_entry, summarize_insemination_attempts,
+)
 
 __all__ = [
     "slugify", "slug_hash", "unique_key", "to_float", "to_pos_float",
@@ -47,4 +50,5 @@ __all__ = [
     "generate_staggered_cycles", "compute_cycle_kpis", "generate_milestone_tasks",
     "compute_stock_adjustment", "is_low_stock", "compute_plot_net_yield",
     "evaluate_supply_due", "compute_habitat_volume",
+    "normalize_straw_type", "validate_insemination_entry", "summarize_insemination_attempts",
 ]

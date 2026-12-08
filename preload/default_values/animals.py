@@ -122,6 +122,7 @@ POULTRY_SCALE_PRESETS = [
 
 DEFAULT_LIST_PROFILE_NEUTRAL = {
     "default_display_mode": "table",
+    "use_tag_icon": True,
     "batch_unit": False,
     "show_organization_option": False,
     "suppress_individual_growth": False,
@@ -297,6 +298,13 @@ DEFAULT_LIST_PROFILES_BY_SPECIES = {
         "habitat_title": "Bassins",
         "habitat_singular": "Bassin",
         "add_habitat_label": "Bassin",
+    },
+    "sheep": {
+        "use_tag_icon": True,
+        "labels": {
+            "tag_column": "Numéro",
+            "list_title": "{name} — liste des sujets",
+        },
     },
 }
 
@@ -971,3 +979,39 @@ def get_animal_default_profile(code: str, animal_type: dict | None = None) -> di
         "groups_meta": groups_profile,
         "cycle_program": default_sheep_program() if c == "sheep" else {},
     }
+
+
+INSEMINATION_MAX_ATTEMPTS = 4
+
+STRAW_TYPE_CATALOG = (
+    {"key": "standard", "label_fr": "Standard", "label_ar": "عادية"},
+    {"key": "sexed", "label_fr": "Sélectionnée par sexe", "label_ar": "محددة الجنس"},
+)
+STRAW_TYPE_KEYS = ("standard", "sexed")
+
+FEMALE_SEX_VALUES = ("femelle", "f", "female", "أنثى", "انثى", "brebis", "chamelle", "chèvre", "jument", "vache", "génisse")
+MALE_SEX_VALUES = ("mâle", "male", "m", "ذكر", "bélier", "belier", "bouc", "étalon", "etalon", "taureau")
+
+INSEMINATION_ALERT_MESSAGES = {
+    "title_fr": "ALERTE 4+ INSÉMINATIONS",
+    "title_ar": "تنبيه: 4+ تلقيحات دون حمل",
+    "body_fr": "Cette femelle n’est pas gestante après {n} inséminations. Elle doit être examinée par le vétérinaire ou la paillette (semence) doit être changée.",
+    "body_ar": "لم يحدث حمل لهذه الأنثى بعد {n} تلقيحات. يجب عرض الحيوان على الطبيب البيطري أو تغيير القشة.",
+}
+
+
+def is_female_sex(value: str | None) -> bool:
+    """Return True when the supplied sex label denotes a female animal."""
+    s = str(value or "").strip().lower()
+    if not s:
+        return False
+    return s in FEMALE_SEX_VALUES
+
+
+def is_male_sex(value: str | None) -> bool:
+    """Return True when the supplied sex label explicitly denotes a male animal."""
+    s = str(value or "").strip().lower()
+    if not s:
+        return False
+    return s in MALE_SEX_VALUES
+

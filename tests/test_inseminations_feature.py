@@ -139,3 +139,97 @@ def test_inseminations_crud_straw_metadata_and_4_ia_alert():
             assert h_res3["n_ia"] == 3 and h_res3["alert_repeat"] is False
         finally:
             db.con.close()
+
+
+def test_species_female_inseminations_mandatory_straw_and_4_ia_alerts():
+    with tempfile.TemporaryDirectory() as folder:
+        db = DB(pathlib.Path(folder) / "t.db")
+        try:
+            today = date.today()
+            api = FarmApi(db, frontend="test")
+
+            # Numéro de série de paillette obligatoire sur vaches, génisses et autres femelles
+            cow_id = db.insert("cows", {"number": "C99", "race": "H"})
+            assert not api.call("save_animal_insemination", ["cow", cow_id, {
+                "event_date": today.isoformat(), "straw_serial": "", "straw_type": "standard",
+            }])["ok"]
+
+            # Activer l'espèce ovine puis créer une brebis femelle et un bélier mâle
+            _ok(api.call("toggle_animal_type", ["sheep", True]))
+            ewe = _ok(api.call("save_species_animal", [{
+                "animal_type_code": "sheep", "tag_or_batch": "OV-F1", "name": "Brebis 1", "sex": "Femelle", "count": 1, "status": "active",
+            }]))
+            ram = _ok(api.call("save_species_animal", [{
+                "animal_type_code": "sheep", "tag_or_batch": "OV-M1", "name": "Bélier 1", "sex": "Mâle", "count": 1, "status": "active",
+            }]))
+            assert ewe["id"] and ram["id"]
+
+            # Numéro de paillette obligatoire sur la femelle multi-espèces
+            assert not api.call("save_animal_insemination", ["sheep", ewe["id"], {
+                "event_date": today.isoformat(), "straw_serial": "  ", "straw_type": "sexed",
+            }])["ok"]
+
+            # Mâle refusé pour les inséminations femelles
+            assert not api.call("save_animal_insemination", ["sheep", ram["id"], {
+                "event_date": today.isoformat(), "straw_serial": "RAM-1", "straw_type": "standard",
+            }])["ok"]
+
+            # 3 inséminations -> pas encore d'alerte 4+ IA
+            for idx in range(1, 4):
+                _ok(api.call("save_animal_insemination", ["sheep", ewe["id"], {
+                    "event_date": (today - timedelta(days=70 - idx * 17)).isoformat(),
+                    "straw_serial": f"OV-ST-{idx}",
+                    "straw_type": "sexed" if idx == 2 else "standard",
+                    "inseminator": "Dr Sami",
+                }]))
+            s3 = _ok(api.call("animal_inseminations", ["sheep", ewe["id"]]))
+            assert s3["n_ia"] == 3 and s3["alert_repeat"] is False
+            assert s3["items"][1]["straw_type"] == "sexed"
+
+            # 4e insémination sans gestation -> alerte dans modal, species_overview, alerts, dashboard, farm_dashboard
+            fourth = _ok(api.call("save_animal_insemination", ["sheep", ewe["id"], {
+                "event_date": (today - timedelta(days=3)).isoformat(),
+                "straw_serial": "OV-ST-4",
+                "straw_type": "sexed",
+            }]))
+            s4 = _ok(api.call("animal_inseminations", ["sheep", ewe["id"]]))
+            assert s4["n_ia"] == 4 and s4["alert_repeat"] is True and s4["pregnant"] is False
+
+            ov = _ok(api.call("species_overview", ["sheep"]))
+            assert ov["kpis"]["ia_repeat_alerts_count"] == 1
+            ewe_row = next(a for a in ov["animals"] if a["id"] == ewe["id"])
+            assert ewe_row["is_female"] is True
+            assert ewe_row["ia_count"] == 4
+            assert ewe_row["ia_alert_repeat"] is True
+
+            alerts_payload = _ok(api.call("alerts"))
+            sp_group = next(g for g in alerts_payload["groups"] if g["type"] == "species_ia_repeat")
+            assert any(a["species_code"] == "sheep" and a["number"] == "OV-F1" for a in sp_group["animals"])
+
+            dash = _ok(api.call("dashboard"))
+            assert any(a["type"] == "species_ia_repeat" and a["species_code"] == "sheep" for a in dash["agenda"])
+
+            fdash = _ok(api.call("farm_dashboard"))
+            assert any(
+                a.get("kind") == "species_ia_repeat"
+                and a.get("severity") == "critical"
+                and "OV-F1" in (a.get("title") or "")
+                and a.get("route") == "#/alerts/sheep"
+                for a in fdash["alerts"]
+            )
+
+            # Marquer la 4e insémination comme fécondante -> alerte disparaît partout
+            _ok(api.call("save_animal_insemination", ["sheep", ewe["id"], {
+                "id": fourth["id"],
+                "event_date": (today - timedelta(days=3)).isoformat(),
+                "straw_serial": "OV-ST-4",
+                "straw_type": "sexed",
+                "is_fertile": True,
+            }]))
+            s_preg = _ok(api.call("animal_inseminations", ["sheep", ewe["id"]]))
+            assert s_preg["pregnant"] is True and s_preg["alert_repeat"] is False
+            ov_after = _ok(api.call("species_overview", ["sheep"]))
+            assert ov_after["kpis"]["ia_repeat_alerts_count"] == 0
+        finally:
+            db.con.close()
+

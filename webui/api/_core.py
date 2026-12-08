@@ -151,6 +151,7 @@ _NOTIF_PREFIXES_AR = {
     "Tarissement proche": "تجفيف قريب",
     "Vêlage proche": "ولادة قريبة",
     "Génisses : 4+ inséminations sans gestation": "العجلات: 4+ تلقيحات دون حمل",
+    "Autres espèces : 4+ inséminations sans gestation": "أنواع أخرى: 4+ تلقيحات دون حمل",
     "Génisses à diagnostiquer": "عجلات للتشخيص",
     "Génisses : vêlage proche": "العجلات: ولادة قريبة",
     "Sevrage proche (veaux)": "فطام قريب (العجول)",

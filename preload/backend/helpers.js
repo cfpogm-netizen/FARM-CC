@@ -391,6 +391,80 @@
     };
   }
 
+  function normalizeStrawType(value, opts) {
+    const o = opts || {};
+    const allowed = Array.isArray(o.allowed) && o.allowed.length ? o.allowed.map(x => String(x).trim().toLowerCase()) : ['standard', 'sexed'];
+    const fallback = String(o.defaultValue || allowed[0] || 'standard').trim().toLowerCase();
+    const raw = String(value == null ? '' : value).trim().toLowerCase();
+    if (!raw) return fallback;
+    if (['standard', 'std', 'normal', 'normale', 'ordinaire', 'عادية', 'عادي'].includes(raw) && allowed.includes('standard')) {
+      return 'standard';
+    }
+    if (['sexed', 'sexée', 'sexee', 'sélectionnée par sexe', 'selectionnee par sexe', 'sex-selected', 'محددة الجنس', 'مختارة الجنس', 'مختارة'].includes(raw) && allowed.includes('sexed')) {
+      return 'sexed';
+    }
+    if (allowed.includes(raw)) return raw;
+    return fallback;
+  }
+
+  function validateInseminationInput(data, opts) {
+    const d = (data && typeof data === 'object') ? data : {};
+    const o = opts || {};
+    const requireSerial = o.requireStrawSerial !== false;
+    const eventDate = String(d.event_date || '').trim();
+    const strawSerial = String(d.straw_serial || '').trim();
+    if (!eventDate) {
+      return { ok: false, errorKey: 'missing_date', error: "La date d'insémination est obligatoire." };
+    }
+    if (requireSerial && !strawSerial) {
+      return { ok: false, errorKey: 'missing_serial', error: 'Le numéro de série de la paillette est obligatoire.' };
+    }
+    const strawType = normalizeStrawType(d.straw_type, { allowed: o.allowedStrawTypes, defaultValue: o.defaultStrawType || 'standard' });
+    return {
+      ok: true,
+      value: {
+        event_date: eventDate,
+        straw_serial: strawSerial,
+        straw_type: strawType,
+        inseminator: String(d.inseminator || '').trim(),
+        details: String(d.details || '').trim(),
+        is_fertile: !!d.is_fertile,
+      },
+    };
+  }
+
+  function evaluateInseminationAlert(records, opts) {
+    const o = opts || {};
+    const threshold = Math.max(1, Number(o.threshold || 4));
+    const sorted = (Array.isArray(records) ? records.slice() : []).sort(function (a, b) {
+      const da = String((a && a.event_date) || '');
+      const db = String((b && b.event_date) || '');
+      if (da !== db) return da.localeCompare(db);
+      return Number((a && a.id) || 0) - Number((b && b.id) || 0);
+    });
+    let cycleAttempts = 0;
+    let lastFertile = false;
+    sorted.forEach(function (r) {
+      cycleAttempts += 1;
+      if (r && r.is_fertile) {
+        cycleAttempts = 0;
+        lastFertile = true;
+      } else {
+        lastFertile = false;
+      }
+    });
+    const pregnant = !!(o.pregnant || (sorted.length && lastFertile));
+    const unsuccessfulCount = pregnant ? 0 : cycleAttempts;
+    return {
+      totalCount: sorted.length,
+      attemptCount: (pregnant && cycleAttempts === 0) ? sorted.length : cycleAttempts,
+      unsuccessfulCount: unsuccessfulCount,
+      threshold: threshold,
+      pregnant: pregnant,
+      alertTriggered: !pregnant && unsuccessfulCount >= threshold,
+    };
+  }
+
   globalThis.PreloadBackend = {
     safeNum,
     safePos,
@@ -402,5 +476,8 @@
     normalizeGroupsConfig,
     filterListRows,
     partitionListByGroups,
+    normalizeStrawType,
+    validateInseminationInput,
+    evaluateInseminationAlert,
   };
 })();

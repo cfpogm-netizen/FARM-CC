@@ -111,6 +111,9 @@ const renderedEmpty = {{
   headcountCard: String(ui.headcountCard({{}})),
   groupPartitionView: String(ui.groupPartitionView({{}})),
   criteriaConfigurator: String(ui.criteriaConfigurator({{}})),
+  alertBanner: String(ui.alertBanner({{ title: 'Alert', message: 'Check required', severity: 'danger' }})),
+  inseminationRecordsPanel: String(ui.inseminationRecordsPanel({{ emptyTitle: 'No records', fields: [{{ id: 'f-s', name: 'straw_serial', type: 'text', label: 'Serial', required: true }}] }})),
+  subjectTag: String(ui.subjectTag({{ number: '104', href: '#/animal/demo/1', phase: 'open', size: 'sm', plain: 1 }})),
 }};
 for (const [k, html] of Object.entries(renderedEmpty)) {{
   if (!html || typeof html !== 'string' || !html.includes('<')) {{
@@ -236,6 +239,19 @@ process.stdout.write(JSON.stringify({{ ok: true, count: catalogKeys.length }}));
         self.assertAlmostEqual(preload_backend.period_gain_rate(4.0, 10.0, 30.0), 200.0)
         self.assertAlmostEqual(preload_backend.compute_habitat_volume(4, 5, 2, "rectangle"), 40.0)
 
+        # Generic insemination validation & 4-attempt summary helpers
+        v_ok = preload_backend.validate_insemination_entry({"event_date": "2026-04-01", "straw_serial": "LOT-99", "straw_type": "sexée"})
+        self.assertEqual(v_ok["straw_serial"], "LOT-99")
+        self.assertEqual(v_ok["straw_type"], "sexed")
+        with self.assertRaises(ValueError):
+            preload_backend.validate_insemination_entry({"event_date": "2026-04-01", "straw_serial": ""})
+        summary4 = preload_backend.summarize_insemination_attempts(
+            [{"event_date": f"2026-01-0{i}", "is_fertile": False} for i in range(1, 5)],
+            threshold=preload_defaults.INSEMINATION_MAX_ATTEMPTS,
+        )
+        self.assertTrue(summary4["alert_triggered"])
+        self.assertEqual(summary4["unsuccessful_count"], 4)
+
         node_bin = shutil.which("node")
         if node_bin:
             js_check = f"""
@@ -253,12 +269,23 @@ const rows = [
 ];
 const fl = pb.filterListRows(rows, {{ q: 'lot-1', status: 'active', purpose: 'A', custom: {{ zone: 'z1' }} }});
 const part = pb.partitionListByGroups(rows, ng, {{ includeInactive: false }});
+const badIa = pb.validateInseminationInput({{ event_date: '2026-04-01', straw_serial: '' }});
+const okIa = pb.validateInseminationInput({{ event_date: '2026-04-01', straw_serial: 'STR-12', straw_type: 'sexée' }});
+const alIa = pb.evaluateInseminationAlert([
+  {{ id: 1, event_date: '2026-01-01', is_fertile: false }},
+  {{ id: 2, event_date: '2026-02-01', is_fertile: false }},
+  {{ id: 3, event_date: '2026-03-01', is_fertile: false }},
+  {{ id: 4, event_date: '2026-04-01', is_fertile: false }},
+]);
 if (p.computedValue !== 120 || p.revenue !== 12000) throw new Error('JS calc mismatch: ' + JSON.stringify(p));
 if (h.netYieldKg !== 1710) throw new Error('JS harvest mismatch: ' + JSON.stringify(h));
 if (m.margin !== 6000 || m.periodMargin !== 180000) throw new Error('JS margin mismatch: ' + JSON.stringify(m));
 if (nl.display_mode !== 'number' || nl.organization_enabled !== true) throw new Error('JS normalizeListConfig mismatch: ' + JSON.stringify(nl));
 if (fl.length !== 1 || fl[0].tag_or_batch !== 'LOT-1') throw new Error('JS filterListRows mismatch: ' + JSON.stringify(fl));
 if (part.total_active_headcount !== 10 || !part.buckets.some(b => b.dimension === 'custom:zone' && b.value === 'z1')) throw new Error('JS partitionListByGroups mismatch: ' + JSON.stringify(part));
+if (badIa.ok !== false || badIa.errorKey !== 'missing_serial') throw new Error('JS validateInseminationInput should require serial');
+if (!okIa.ok || okIa.value.straw_type !== 'sexed') throw new Error('JS validateInseminationInput mismatch: ' + JSON.stringify(okIa));
+if (!alIa.alertTriggered || alIa.unsuccessfulCount !== 4) throw new Error('JS evaluateInseminationAlert mismatch: ' + JSON.stringify(alIa));
 process.stdout.write('OK');
 """
             proc = subprocess.run([node_bin, "-e", js_check], capture_output=True, text=True, check=False)

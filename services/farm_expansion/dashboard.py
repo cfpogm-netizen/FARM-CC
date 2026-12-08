@@ -7,7 +7,12 @@ from typing import Any
 
 from .catalogs import list_animal_types, list_crop_types
 from .warehouse import _low_stock_items, warehouse_overview
-from .species import get_species_settings, habitats_for_species, species_characteristics_summary
+from .species import (
+    get_species_settings,
+    habitats_for_species,
+    species_characteristics_summary,
+    species_insemination_alerts,
+)
 
 
 # ------------------------------------------------------------ farm dashboard & finance
@@ -281,6 +286,26 @@ def farm_dashboard(
             "title": f"Tâche ({st['species_fr']}) : {st['title']}",
             "detail": str(st["due_date"] or ""),
             "route": f"#/species/{st['animal_type']}/tasks",
+        })
+
+    # 4+ unsuccessful inseminations across cows, heifers, and all female species animals
+    for item in cow_dashboard.get("agenda") or []:
+        if item.get("type") in ("ia_repeat", "heifer_ia_repeat") and item.get("id"):
+            lbl = "Vache" if item.get("type") == "ia_repeat" else "Génisse"
+            alerts.append({
+                "kind": item["type"],
+                "severity": "critical",
+                "title": f"{lbl} {item.get('number')} : {item.get('n_ia') or 4}+ inséminations sans gestation",
+                "detail": "Consulter le vétérinaire ou changer la paillette",
+                "route": f"#/animal/{item.get('kind') or 'cow'}/{item['id']}",
+            })
+    for sp_a in species_insemination_alerts(db):
+        alerts.append({
+            "kind": "species_ia_repeat",
+            "severity": "critical",
+            "title": f"{sp_a['species_name_fr']} · {sp_a['number']} : {sp_a['n_ia']} inséminations sans gestation",
+            "detail": "Consulter le vétérinaire ou changer la paillette",
+            "route": f"#/alerts/{sp_a['species_code']}",
         })
 
     fin = financial_summary(db, date_from=date_from, date_to=date_to, scope_filter=scope_filter)

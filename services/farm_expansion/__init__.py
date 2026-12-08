@@ -63,7 +63,10 @@ from .species import (
     species_characteristics_summary, list_species_templates,
     apply_species_template, list_animal_groups, save_animal_group,
     delete_animal_group, evaluate_animal_groups, species_genealogy,
-    species_growth_summary, save_species_weight, sync_stage_health_tasks
+    species_growth_summary, save_species_weight, sync_stage_health_tasks,
+    list_species_inseminations, save_species_insemination,
+    delete_species_insemination, species_insemination_alerts,
+    get_species_animal_profile,
 )
 from .crops import (
     crop_overview, save_crop_cultivation,
@@ -122,6 +125,8 @@ __all__ = [
     'species_characteristics_summary', 'list_species_templates', 'apply_species_template',
     'list_animal_groups', 'save_animal_group', 'delete_animal_group', 'evaluate_animal_groups',
     'species_genealogy', 'species_growth_summary', 'save_species_weight', 'sync_stage_health_tasks',
+    'list_species_inseminations', 'save_species_insemination', 'delete_species_insemination', 'species_insemination_alerts',
+    'get_species_animal_profile',
     'save_crop_cultivation', 'save_crop_care', 'calculate_harvest_yield', 'export_harvest_to_storage',
     'record_crop_harvest', 'SHEEP_LOTS', 'SHEEP_LAMB_MILESTONES', 'SHEEP_CYCLE_TASKS',
     'SHEEP_LOTS_AR', 'SHEEP_LAMB_MILESTONES_AR', 'SHEEP_CYCLE_TASKS_AR',

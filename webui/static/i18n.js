@@ -2482,6 +2482,13 @@
     'Femelle non gestante après 4+ inséminations : consulter le vétérinaire ou changer la paillette': 'أنثى غير حامل بعد 4+ تلقيحات: يجب عرض الحيوان على الطبيب البيطري أو تغيير القشة',
     'Génisses : 4+ inséminations sans gestation': 'العجلات: 4+ تلقيحات دون حمل',
     'Génisse non gestante après 4+ inséminations : consulter le vétérinaire ou changer la paillette': 'عجلة غير حامل بعد 4+ تلقيحات: يجب عرض الحيوان على الطبيب البيطري أو تغيير القشة',
+    'Autres espèces : 4+ inséminations sans gestation': 'أنواع أخرى: 4+ تلقيحات دون حمل',
+    'Insémination fécondante (gestation)': 'تلقيح مُخصِّب (حمل)',
+    '4+ IA sans gestation : véto ou changer la paillette': '4+ تلقيحات دون حمل: استشارة الطبيب البيطري أو تغيير القشة',
+    'Aucune alerte active pour cette espèce. Les tâches et délais d’attente sont suivis ci-dessous.': 'لا توجد تنبيهات نشطة لهذا النوع. تتم متابعة المهام وفترات الانتظار أدناه.',
+    '{n} alerte(s) 4+ IA': '{n} تنبيه (4+ تلقيحات)',
+    'Les inséminations concernent uniquement les femelles.': 'التلقيحات تخص الإناث فقط.',
+    'Les inséminations ne concernent pas les veaux.': 'التلقيحات لا تخص العجول.',
 
     /* --- Architecture Lego & Conception universelle par animal --- */
     'Activez ou masquez les espèces dans la barre latérale. Désactiver ou retirer une espèce ne supprime pas ses données existantes.': 'قم بتفعيل أو إخفاء الأنواع في القائمة الجانبية. إلغاء التفعيل أو الحذف لا يمسح البيانات الموجودة.',
@@ -3112,6 +3119,8 @@
     'Calculateur NPK': 'حاسبة احتياجات NPK',
     'Surface (ha)': 'المساحة (هكتار)',
     'Déficit estimé': 'العجز المقدّر',
+    'Ascendance & descendance': 'النسب والذرية',
+    '{name} — liste des sujets': '{name} — قائمة الأفراد',
   };
   var I18N = { lang: 'fr', ar: AR, t: function (k, v) {
     var s = I18N.lang === 'ar' && AR[k] ? AR[k] : k;

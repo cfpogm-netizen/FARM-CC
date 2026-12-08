@@ -161,14 +161,14 @@
   const forms = {
     event(values) {
       GT.form({
-        title: t('Enregistrer un événement de reproduction'), values: Object.assign({ event_date: GT.today(), animal_type: 'cow' }, values),
+        title: t('Enregistrer un événement de reproduction'), values: Object.assign({ event_date: GT.today(), animal_type: 'cow', straw_type: 'standard' }, values),
         fields: [
           { name: 'animal', type: 'animal', kinds: ['cow', 'heifer'], required: true, lockAnimal: !!(values && values.animal_id) },
           { name: 'event_type', type: 'select', label: t('Événement'), options: optList(REPRO_TYPES) },
           { name: 'event_date', type: 'date', label: t('Date'), required: true },
-          { name: 'straw_serial', label: t('N° série paillette (semence)'), show: v => v.event_type === 'insemination' },
-          { name: 'straw_type', type: 'select', label: t('Type de paillette'), show: v => v.event_type === 'insemination',
-            options: [{ v: '', l: '—' }, { v: 'standard', l: t('Standard') }, { v: 'sexed', l: t('Sélectionnée par sexe') }] },
+          { name: 'straw_serial', label: t('N° série paillette (semence)'), required: true, show: v => v.event_type === 'insemination' },
+          { name: 'straw_type', type: 'select', label: t('Type de paillette'), required: true, show: v => v.event_type === 'insemination',
+            options: [{ v: 'standard', l: t('Standard') }, { v: 'sexed', l: t('Sélectionnée par sexe') }] },
           { name: 'sire', label: t('Taureau ou semence'), show: v => v.event_type === 'insemination' },
           { name: 'inseminator', label: t('Inséminateur'), show: v => v.event_type === 'insemination' },
           { name: 'result', type: 'select', label: t('Résultat'), show: v => v.event_type === 'pregnancy_check',
@@ -357,7 +357,7 @@
   });
 
   /* ================================================================= dashboard */
-  const AGENDA = { ia_repeat: '4+ IA : véto ou changer paillette', heifer_ia_repeat: 'Génisse 4+ IA : véto ou changer paillette', calving: 'Vêlage proche', dry: 'À tarir', dg: 'À diagnostiquer', ia: 'À inséminer' };
+  const AGENDA = { ia_repeat: '4+ IA : véto ou changer paillette', heifer_ia_repeat: 'Génisse 4+ IA : véto ou changer paillette', species_ia_repeat: '4+ IA : véto ou changer paillette', calving: 'Vêlage proche', dry: 'À tarir', dg: 'À diagnostiquer', ia: 'À inséminer' };
 
   /* ===================================================================== herd */
 
@@ -372,6 +372,7 @@
   /* ==================================================================== alerts */
   const GROUP = { ia_repeat: ['4+ inséminations sans gestation', 'Femelle non gestante après 4+ inséminations : consulter le vétérinaire ou changer la paillette'],
     heifer_ia_repeat: ['Génisses : 4+ inséminations sans gestation', 'Génisse non gestante après 4+ inséminations : consulter le vétérinaire ou changer la paillette'],
+    species_ia_repeat: ['Autres espèces : 4+ inséminations sans gestation', 'Femelle non gestante après 4+ inséminations : consulter le vétérinaire ou changer la paillette'],
     calving: ['Vêlages proches', 'Vaches dont le vêlage est attendu ou dépassé'], dry: ['À tarir', 'Tarissement prévu prochainement'], ia: ['À inséminer', 'Longtemps après le vêlage, sans chaleur ni IA'],
     dg: ['À diagnostiquer', 'Dernière IA ancienne, gestation non confirmée'], heifer_dg: ['Génisses à diagnostiquer', 'IA sans confirmation'], weaning: ['Sevrage proche', 'Veaux bientôt à sevrer'] };
 

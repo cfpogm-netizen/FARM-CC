@@ -73,3 +73,30 @@ Journal réservé à l'agent (non affiché dans l'interface utilisateur).
 - **Approbation** : `apr-e481225fb2` (approved_and_enabled)
 - **Résumé** : Enable Good Calc
 - **Vérification / Tests** : OK
+
+## [2026-12-08T15:38:12Z] `addon_request_enable` — `good_calc` (approved_and_enabled)
+
+- **Addon** : `good_calc`
+- **Fichier** : `Addons/good_calc/config.cfg`
+- **Contexte agent** : provider=`—` · session=`sess-apr` · turn=`trn-1`
+- **Approbation** : `apr-8cbcc45a19` (approved_and_enabled)
+- **Résumé** : Enable Good Calc
+- **Vérification / Tests** : OK
+
+## [2026-12-08T15:38:44Z] `addon_request_enable` — `good_calc` (approved_and_enabled)
+
+- **Addon** : `good_calc`
+- **Fichier** : `Addons/good_calc/config.cfg`
+- **Contexte agent** : provider=`—` · session=`sess-apr` · turn=`trn-1`
+- **Approbation** : `apr-43a2ae13d5` (approved_and_enabled)
+- **Résumé** : Enable Good Calc
+- **Vérification / Tests** : OK
+
+## [2026-12-08T15:39:22Z] `addon_request_enable` — `good_calc` (approved_and_enabled)
+
+- **Addon** : `good_calc`
+- **Fichier** : `Addons/good_calc/config.cfg`
+- **Contexte agent** : provider=`—` · session=`sess-apr` · turn=`trn-1`
+- **Approbation** : `apr-86acdf47a2` (approved_and_enabled)
+- **Résumé** : Enable Good Calc
+- **Vérification / Tests** : OK

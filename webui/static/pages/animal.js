@@ -3,8 +3,18 @@
   'use strict';
   const { html, raw, esc, t, fmt, $, tag, phasePill, alertPills, icon, P, call, chartLine, chartBars, COLORS, num, sub, dateLabels, monthYearLabel, seriesPts, head, btn, section, panel, moreBtn, evLabel, histLabel, recordForm, sheetTable, sheetFacts } = PageCommon;
 
+  const isLegacyCattle = kind => ['cow', 'heifer', 'calf'].includes(kind);
+  const speciesLabel = d => {
+    if (d && d.species) {
+      return (I18N.lang === 'ar'
+        ? (d.species.name_ar || d.species.name_fr || d.species.name)
+        : (d.species.name_fr || d.species.name || d.species.name_ar)) || d.kind;
+    }
+    return t(GT.KIND[d && d.kind] || (d && d.kind) || '');
+  };
+
   P.animal = {
-    title: d => `${t(GT.KIND[d.kind])} ${d.record.number}`,
+    title: d => `${speciesLabel(d)} ${d.record.number}`,
     async load(kind, id) {
       const [data, form, photo] = await Promise.all([
         call('animal', kind, +id), call('animal_form', kind),
@@ -13,21 +23,48 @@
     },
     view(d) {
       const r = d.record, s = d.summary, kind = d.kind, id = r.id;
+      const isSp = !!d.is_species || !isLegacyCattle(kind);
+      const spLbl = speciesLabel(d);
       const fact = (l, v) => html`<div><dt>${l}</dt><dd>${v}</dd></div>`;
-      const facts = kind === 'cow' ? [fact(t('Race'), r.race || '—'), fact(t('Lactation'), r.lactation_no ? '#' + r.lactation_no : '—'), fact(t('Poids'), s.weight != null ? fmt.num(s.weight) + ' ' + t('kg') : '—'), fact(t('Dernier vêlage'), fmt.date(r.last_calving)),
-        fact(t('Jours en lait'), s.days_since_calving != null ? fmt.int(s.days_since_calving) : '—'), fact(t('Vêlage prévu'), s.exp_calving ? fmt.date(s.exp_calving) : '—'), fact(t('Tarissement prévu'), s.exp_dry ? fmt.date(s.exp_dry) : '—')]
-        : kind === 'heifer' ? [fact(t('Naissance'), fmt.date(r.birth)), fact(t('Âge'), s.age_months != null ? t('{n} mois', { n: fmt.num(s.age_months) }) : '—'), fact(t('IA'), fmt.int(s.n_ia)), fact(t('Vêlage prévu'), s.exp_calving ? fmt.date(s.exp_calving) : '—')]
-        : [fact(t('Sexe'), r.sex ? t(r.sex) : '—'), fact(t('Mère'), r.mother || '—'), fact(t('Naissance'), fmt.date(r.birth)), fact(t('Âge'), s.age_months != null ? t('{n} mois', { n: fmt.num(s.age_months) }) : '—'), fact(t('Sevrage prévu'), s.weaning_date ? fmt.date(s.weaning_date) : '—')];
-      const actions = html`${kind !== 'calf' ? btn(`event:${kind}:${id}`, t('Événement'), 'primary', 'plus') : ''}${kind !== 'calf' ? html`<button type="button" class="btn" data-inseminations="${kind}:${id}">${t('Inséminations')}</button>` : ''}${btn(`health:${kind}:${id}`, t('Santé'))}${btn(`weight:${kind}:${id}`, t('Pesée'))}${btn(`task:${kind}:${id}`, t('Tâche'))}${kind === 'cow' ? btn(`cowmilk:cow:${id}`, t('Lait du jour')) : ''}
-        ${btn(`animaledit:${kind}:${id}`, t('Modifier la fiche'))}${btn(`photo:${kind}:${id}`, d.photo ? t('Changer la photo') : t('Ajouter une photo'))}<button type="button" class="btn" data-show-qr>${icon('qrcode')}${t('QR Boucle')}</button><button class="btn" data-print-sheet>${t('Imprimer la fiche')}</button>${btn(`delanimal:${kind}:${id}`, t('Supprimer'), 'ghost')}`;
-      return html`<div class="crumb"><a data-go="#/herd/${kind}">← ${t({ cow: 'Vaches', heifer: 'Génisses', calf: 'Veaux' }[kind])}</a></div>
-        <div class="profile-head">${d.photo ? html`<img class="profile-photo" src="${d.photo}" alt="${t('Photo de {n}', { n: r.number })}">` : ''}${tag({ id, kind, number: r.number, phase: s.phase, alerts: [] }, { size: 'lg', plain: 1 })}
-          <div class="who"><h1>${t(GT.KIND[kind])} ${r.number}</h1><div style="margin-top:8px">${phasePill(s.phase)} ${alertPills(s.alerts)}</div><dl class="facts">${facts}</dl></div>
+      const spAgeText = () => {
+        if (s.age_days == null) return '—';
+        if (s.age_days < 60) return `${fmt.int(s.age_days)} ${t('j')}`;
+        return t('{n} mois', { n: fmt.num(s.age_months) });
+      };
+      const facts = isSp
+        ? [
+          ...(r.name ? [fact(t('Nom'), r.name)] : []),
+          fact(t('Race'), r.race || r.breed || '—'),
+          fact(t('Sexe'), r.sex ? t(r.sex) : '—'),
+          ...(r.group_name || r.lot ? [fact(t('Groupe / Lot'), r.group_name || r.lot)] : []),
+          fact(t('Enclos'), s.habitat_label || '—'),
+          fact(t('Naissance'), fmt.date(r.birth_or_stock_date || r.birth)),
+          fact(t('Âge'), spAgeText()),
+          fact(t('Poids'), s.weight != null ? fmt.num(s.weight) + ' ' + t('kg') : '—'),
+          ...(Number(s.count || 1) > 1 ? [fact(t('Effectif'), fmt.int(s.count))] : []),
+          ...(!s.is_male ? [fact(t('IA'), fmt.int(s.n_ia || 0))] : []),
+          ...(r.father ? [fact(t('Père'), r.father)] : []),
+          ...(r.mother ? [fact(t('Mère'), r.mother)] : []),
+        ]
+        : (kind === 'cow' ? [fact(t('Race'), r.race || '—'), fact(t('Lactation'), r.lactation_no ? '#' + r.lactation_no : '—'), fact(t('Poids'), s.weight != null ? fmt.num(s.weight) + ' ' + t('kg') : '—'), fact(t('Dernier vêlage'), fmt.date(r.last_calving)),
+          fact(t('Jours en lait'), s.days_since_calving != null ? fmt.int(s.days_since_calving) : '—'), fact(t('Vêlage prévu'), s.exp_calving ? fmt.date(s.exp_calving) : '—'), fact(t('Tarissement prévu'), s.exp_dry ? fmt.date(s.exp_dry) : '—')]
+          : kind === 'heifer' ? [fact(t('Naissance'), fmt.date(r.birth)), fact(t('Âge'), s.age_months != null ? t('{n} mois', { n: fmt.num(s.age_months) }) : '—'), fact(t('IA'), fmt.int(s.n_ia)), fact(t('Vêlage prévu'), s.exp_calving ? fmt.date(s.exp_calving) : '—')]
+            : [fact(t('Sexe'), r.sex ? t(r.sex) : '—'), fact(t('Mère'), r.mother || '—'), fact(t('Naissance'), fmt.date(r.birth)), fact(t('Âge'), s.age_months != null ? t('{n} mois', { n: fmt.num(s.age_months) }) : '—'), fact(t('Sevrage prévu'), s.weaning_date ? fmt.date(s.weaning_date) : '—')]);
+      const actions = isSp
+        ? html`${!s.is_male ? html`<button type="button" class="btn ${s.ia_alert_repeat ? 'danger' : ''}" data-inseminations="${kind}:${id}">${t('Inséminations')}${s.n_ia ? ` (${fmt.int(s.n_ia)})` : ''}</button>` : ''}<button type="button" class="btn" data-sp-health>${t('Santé')}</button><button type="button" class="btn" data-sp-weight>${t('Pesée')}</button><button type="button" class="btn" data-sp-task>${t('Tâche')}</button><button type="button" class="btn" data-sp-edit>${t('Modifier la fiche')}</button>${btn(`photo:${kind}:${id}`, d.photo ? t('Changer la photo') : t('Ajouter une photo'))}<button type="button" class="btn" data-show-qr>${icon('qrcode')}${t('QR Boucle')}</button><button type="button" class="btn" data-print-sheet>${t('Imprimer la fiche')}</button><button type="button" class="btn ghost" data-sp-del>${t('Supprimer')}</button>`
+        : html`${kind !== 'calf' ? btn(`event:${kind}:${id}`, t('Événement'), 'primary', 'plus') : ''}${kind !== 'calf' ? html`<button type="button" class="btn" data-inseminations="${kind}:${id}">${t('Inséminations')}</button>` : ''}${btn(`health:${kind}:${id}`, t('Santé'))}${btn(`weight:${kind}:${id}`, t('Pesée'))}${btn(`task:${kind}:${id}`, t('Tâche'))}${kind === 'cow' ? btn(`cowmilk:cow:${id}`, t('Lait du jour')) : ''}
+          ${btn(`animaledit:${kind}:${id}`, t('Modifier la fiche'))}${btn(`photo:${kind}:${id}`, d.photo ? t('Changer la photo') : t('Ajouter une photo'))}<button type="button" class="btn" data-show-qr>${icon('qrcode')}${t('QR Boucle')}</button><button class="btn" data-print-sheet>${t('Imprimer la fiche')}</button>${btn(`delanimal:${kind}:${id}`, t('Supprimer'), 'ghost')}`;
+      const crumbHtml = isSp
+        ? html`<div class="crumb"><a data-go="#/species/${kind}/list">← ${spLbl}</a></div>`
+        : html`<div class="crumb"><a data-go="#/herd/${kind}">← ${t({ cow: 'Vaches', heifer: 'Génisses', calf: 'Veaux' }[kind])}</a></div>`;
+      return html`${crumbHtml}
+        <div class="profile-head">${d.photo ? html`<img class="profile-photo" src="${d.photo}" alt="${t('Photo de {n}', { n: r.number })}">` : ''}${tag({ id, kind, kindLabel: spLbl, number: r.number, phase: s.phase, alerts: [] }, { size: 'lg', plain: 1 })}
+          <div class="who"><h1>${spLbl} ${r.number}</h1><div style="margin-top:8px">${phasePill(s.phase)} ${alertPills(s.alerts)}</div><dl class="facts">${facts}</dl></div>
           <div class="actions">${actions}</div></div>
         ${r.notes ? html`<div class="note">${r.notes}</div>` : ''}
         <div class="cols two">
           ${section(t('Parcours'), this.timeline(d.history))}
-          <div>${kind === 'cow' ? this.milkBlock(d.milk) : ''}${this.weightBlock(d.weights)}${this.eventsBlock(d.events)}${kind === 'cow' ? this.offspring(d.offspring) : ''}${this.tasks(d.tasks, kind)}</div>
+          <div>${kind === 'cow' ? this.milkBlock(d.milk) : ''}${this.weightBlock(d.weights)}${this.eventsBlock(d.events)}${isSp ? this.lineageBlock(d.parents, d.offspring) : (kind === 'cow' ? this.offspring(d.offspring) : '')}${this.tasks(d.tasks, kind, isSp)}</div>
         </div>`;
     },
     timeline(hist) {
@@ -64,19 +101,37 @@
       return section(t('Événements enregistrés'), html`<div class="table-wrap" id="events-table"><table class="t"><thead><tr><th>${t('Date')}</th><th>${t('Événement')}</th><th>${t('Détails')}</th><th>${t('Délai')}</th><th></th></tr></thead><tbody>
         ${rows.map(e => html`<tr class="static"><td>${fmt.date(e.event_date)}</td><td>${evLabel(e.event_type)}</td><td>${detailText(e)}</td>
           <td>${e.withdrawal_until ? t("jusqu'au {d}", { d: fmt.date(e.withdrawal_until) }) : '—'}</td>
-          <td class="n"><button class="btn small ghost" data-del-event="${e.id}">${t('Supprimer')}</button></td></tr>`)}</tbody></table></div>`, t('{n}', { n: rows.length }));
+          <td class="n"><button class="btn small ghost" data-del-event="${e.id}" data-event-source="${e.source || ''}">${t('Supprimer')}</button></td></tr>`)}</tbody></table></div>`, t('{n}', { n: rows.length }));
     },
     sheet(d) {
       const r = d.record, s = d.summary, kind = d.kind;
-      const info = [[t('Catégorie'), t(GT.KIND[kind])], [t('Numéro'), r.number],
-        [t('Race'), r.race || '—'], [t('Lactation'), r.lactation_no ? '#' + r.lactation_no : '—'],
-        [t('Poids'), s.weight != null ? fmt.num(s.weight) + ' ' + t('kg') : '—'],
-        [t('Naissance'), r.birth ? fmt.date(r.birth) : '—'], [t('Mère'), r.mother || '—'],
-        [t('Dernier vêlage'), r.last_calving ? fmt.date(r.last_calving) : '—'],
-        [t('Jours en lait'), s.days_since_calving != null ? fmt.int(s.days_since_calving) : '—'],
-        [t('Vêlage prévu'), s.exp_calving ? fmt.date(s.exp_calving) : '—'],
-        [t('Tarissement prévu'), s.exp_dry ? fmt.date(s.exp_dry) : '—'],
-        [t('Alertes'), (s.alerts || []).map(a => t(GT.ALERT[a] || a)).join(' · ') || t('aucune')]];
+      const isSp = !!d.is_species || !isLegacyCattle(kind);
+      const spLbl = speciesLabel(d);
+      const info = isSp
+        ? [
+          [t('Catégorie'), spLbl],
+          [t('Numéro'), r.number],
+          [t('Nom'), r.name || '—'],
+          [t('Race'), r.race || r.breed || '—'],
+          [t('Sexe'), r.sex ? t(r.sex) : '—'],
+          [t('Groupe / Lot'), r.group_name || r.lot || '—'],
+          [t('Enclos'), s.habitat_label || '—'],
+          [t('Poids'), s.weight != null ? fmt.num(s.weight) + ' ' + t('kg') : '—'],
+          [t('Naissance'), (r.birth_or_stock_date || r.birth) ? fmt.date(r.birth_or_stock_date || r.birth) : '—'],
+          [t('Effectif'), fmt.int(s.count || 1)],
+          [t('Père'), r.father || '—'],
+          [t('Mère'), r.mother || '—'],
+          [t('Alertes'), (s.alerts || []).map(a => t(GT.ALERT[a] || a)).join(' · ') || t('aucune')],
+        ]
+        : [[t('Catégorie'), spLbl], [t('Numéro'), r.number],
+          [t('Race'), r.race || '—'], [t('Lactation'), r.lactation_no ? '#' + r.lactation_no : '—'],
+          [t('Poids'), s.weight != null ? fmt.num(s.weight) + ' ' + t('kg') : '—'],
+          [t('Naissance'), r.birth ? fmt.date(r.birth) : '—'], [t('Mère'), r.mother || '—'],
+          [t('Dernier vêlage'), r.last_calving ? fmt.date(r.last_calving) : '—'],
+          [t('Jours en lait'), s.days_since_calving != null ? fmt.int(s.days_since_calving) : '—'],
+          [t('Vêlage prévu'), s.exp_calving ? fmt.date(s.exp_calving) : '—'],
+          [t('Tarissement prévu'), s.exp_dry ? fmt.date(s.exp_dry) : '—'],
+          [t('Alertes'), (s.alerts || []).map(a => t(GT.ALERT[a] || a)).join(' · ') || t('aucune')]];
       let body = sheetFacts(t('Informations'), info);
       if (kind === 'cow' && d.milk && d.milk.stats && d.milk.stats.n) {
         const st = d.milk.stats;
@@ -94,7 +149,7 @@
             .map(h => [fmt.date(h.date), histLabel(h.label), h.forecast ? t('prévu') : t('réel')]));
       }
       if (r.notes) body += `<h2>${esc(t('Observations'))}</h2><p>${esc(r.notes)}</p>`;
-      return GT.printDoc(t('Fiche {k} n° {n}', { k: t(GT.KIND[kind]).toLowerCase(), n: r.number }), t('Historique et production'), body, false);
+      return GT.printDoc(t('Fiche {k} n° {n}', { k: String(spLbl).toLowerCase(), n: r.number }), t('Historique et production'), body, false);
     },
     async openInseminationsModal(kind, id) {
       const dlg = $('#dlg');
@@ -104,73 +159,94 @@
       let dirty = false;
       let pendingDelId = null;
 
+      const PUI = globalThis.PreloadUI || GT.preload || {};
+      const PB = globalThis.PreloadBackend || GT.preloadBackend || {};
+      const isMultiSpecies = !['cow', 'heifer'].includes(kind);
       const strawTypeLabel = v => v === 'sexed' ? t('Sélectionnée par sexe') : t('Standard');
       const render = () => {
         const items = (data && data.items) || [];
-        const alertBanner = data && data.alert_repeat
-          ? html`<div class="alert-band" role="alert" style="margin-bottom:4px">${icon('warn')}<div><b>${t('ALERTE 4+ INSÉMINATIONS')}</b><div>${t('Cette femelle n’est pas gestante après {n} inséminations. Elle doit être examinée par le vétérinaire ou la paillette (semence) doit être changée.', { n: data.n_ia })}</div></div></div>`
-          : '';
-        const tableHtml = items.length
-          ? html`<div class="table-wrap"><table class="t"><thead><tr><th>#</th><th>${t("Date d'insémination")}</th><th>${t('N° série paillette (semence)')}</th><th>${t('Type de paillette')}</th><th>${t('Statut')}</th><th></th></tr></thead><tbody>
-              ${items.map(it => html`<tr class="static">
-                <td><b>${it.index}</b></td>
-                <td>${fmt.date(it.event_date)}</td>
-                <td>${it.straw_serial || '—'}</td>
-                <td><span class="badge-soft ${it.straw_type === 'sexed' ? 'warn' : ''}">${strawTypeLabel(it.straw_type)}</span></td>
-                <td>${it.is_fertile ? html`<span class="pill pregnant">${t('Fécondante')}</span>` : '—'}</td>
-                <td class="n row-actions">
-                  <button type="button" class="btn small" data-ia-edit="${it.id}">${t('Modifier')}</button>
-                  <button type="button" class="btn small ${pendingDelId === it.id ? 'danger' : 'ghost'}" data-ia-del="${it.id}">${pendingDelId === it.id ? t('Confirmer') : t('Supprimer')}</button>
-                </td>
-              </tr>`)}
-            </tbody></table></div>`
-          : GT.empty(t('Aucune insémination enregistrée'), t('Ajoutez une insémination avec le formulaire ci-dessous.'));
-
         const fDate = editing ? editing.event_date : GT.today();
         const fSerial = editing ? (editing.straw_serial || '') : '';
         const fType = editing ? (editing.straw_type || 'standard') : 'standard';
         const fInsem = editing ? (editing.inseminator || '') : '';
         const fDetails = editing ? (editing.details || '') : '';
+        const fFertile = editing ? !!editing.is_fertile : false;
+
+        const columns = [
+          { key: 'index', label: '#', render: it => `<b>${esc(it.index)}</b>` },
+          { key: 'event_date', label: t("Date d'insémination"), render: it => esc(fmt.date(it.event_date)) },
+          { key: 'straw_serial', label: t('N° série paillette (semence)'), render: it => esc(it.straw_serial || '—') },
+          {
+            key: 'straw_type',
+            label: t('Type de paillette'),
+            render: it => `<span class="badge-soft ${it.straw_type === 'sexed' ? 'warn' : ''}">${esc(strawTypeLabel(it.straw_type))}</span>`,
+          },
+          {
+            key: 'is_fertile',
+            label: t('Statut'),
+            render: it => it.is_fertile ? `<span class="pill pregnant">${esc(t('Fécondante'))}</span>` : '—',
+          },
+          {
+            key: '_actions',
+            label: '',
+            align: 'n',
+            cls: 'n row-actions',
+            render: it => `<button type="button" class="btn small" data-ia-edit="${esc(it.id)}">${esc(t('Modifier'))}</button><button type="button" class="btn small ${pendingDelId === it.id ? 'danger' : 'ghost'}" data-ia-del="${esc(it.id)}">${esc(pendingDelId === it.id ? t('Confirmer') : t('Supprimer'))}</button>`,
+          },
+        ];
+
+        const fields = [
+          { id: 'ia-date', name: 'event_date', type: 'date', label: t("Date d'insémination") + ' *', value: fDate, required: true },
+          { id: 'ia-serial', name: 'straw_serial', type: 'text', label: t('N° série paillette (semence)') + ' *', value: fSerial, placeholder: t('Ex. FR-2026-00412'), required: true },
+          {
+            id: 'ia-type',
+            name: 'straw_type',
+            type: 'select',
+            label: t('Type de paillette') + ' *',
+            value: fType,
+            required: true,
+            choices: [
+              { value: 'standard', label: t('Standard') },
+              { value: 'sexed', label: t('Sélectionnée par sexe') },
+            ],
+          },
+          { id: 'ia-insem', name: 'inseminator', type: 'text', label: t('Inséminateur'), value: fInsem },
+          { id: 'ia-details', name: 'details', type: 'text', label: t('Remarques'), value: fDetails, full: true },
+        ];
+
+        const extraFieldsHtml = isMultiSpecies
+          ? `<div class="switch-list" style="margin-top:10px"><label class="switch-line"><input type="checkbox" id="ia-fertile" name="is_fertile"${fFertile ? ' checked' : ''}><span><b>${esc(t('Insémination fécondante (gestation)'))}</b></span></label></div>`
+          : '';
+
+        const alertCfg = (data && data.alert_repeat)
+          ? {
+            severity: 'danger',
+            title: t('ALERTE 4+ INSÉMINATIONS'),
+            message: t('Cette femelle n’est pas gestante après {n} inséminations. Elle doit être examinée par le vétérinaire ou la paillette (semence) doit être changée.', { n: data.n_ia }),
+          }
+          : null;
+
+        const panelContent = (typeof PUI.inseminationRecordsPanel === 'function')
+          ? PUI.inseminationRecordsPanel({
+            alert: alertCfg,
+            records: items,
+            columns,
+            emptyTitle: t('Aucune insémination enregistrée'),
+            emptyText: t('Ajoutez une insémination avec le formulaire ci-dessous.'),
+            formId: 'ia-modal-form',
+            errorId: 'ia-form-err',
+            formTitle: editing ? t("Modifier l'insémination #{n}", { n: editing.index }) : t('Ajouter une insémination'),
+            fields,
+            extraFieldsHtml,
+            editing: !!editing,
+            cancelLabel: t('Annuler'),
+            submitLabel: editing ? t('Enregistrer') : t('Ajouter'),
+          })
+          : '';
 
         dlg.classList.add('wide');
         dlg.innerHTML = html`<div class="dlg-head"><h2>${t('Inséminations — {n}', { n: data.number })}</h2><span class="badge-soft">${t('{n} insémination(s)', { n: items.length })}</span></div>
-          <div class="dlg-body">
-            ${alertBanner}
-            ${tableHtml}
-            <form id="ia-modal-form" class="ia-form-box" novalidate>
-              <h3>${editing ? t("Modifier l'insémination #{n}", { n: editing.index }) : t('Ajouter une insémination')}</h3>
-              <div class="form-error" id="ia-form-err" hidden></div>
-              <div class="grid-2">
-                <div class="fld">
-                  <label for="ia-date">${t("Date d'insémination")} *</label>
-                  <input id="ia-date" name="event_date" type="date" value="${fDate}" required>
-                </div>
-                <div class="fld">
-                  <label for="ia-serial">${t('N° série paillette (semence)')} *</label>
-                  <input id="ia-serial" name="straw_serial" type="text" value="${fSerial}" placeholder="${t('Ex. FR-2026-00412')}" required>
-                </div>
-                <div class="fld">
-                  <label for="ia-type">${t('Type de paillette')} *</label>
-                  <select id="ia-type" name="straw_type" required>
-                    <option value="standard" ${fType === 'standard' ? raw('selected') : ''}>${t('Standard')}</option>
-                    <option value="sexed" ${fType === 'sexed' ? raw('selected') : ''}>${t('Sélectionnée par sexe')}</option>
-                  </select>
-                </div>
-                <div class="fld">
-                  <label for="ia-insem">${t('Inséminateur')}</label>
-                  <input id="ia-insem" name="inseminator" type="text" value="${fInsem}">
-                </div>
-              </div>
-              <div class="fld" style="margin-top:10px">
-                <label for="ia-details">${t('Remarques')}</label>
-                <input id="ia-details" name="details" type="text" value="${fDetails}">
-              </div>
-              <div class="ia-form-actions">
-                ${editing ? html`<button type="button" class="btn" id="ia-cancel-edit">${t('Annuler')}</button>` : ''}
-                <button type="submit" class="btn primary">${editing ? t('Enregistrer') : t('Ajouter')}</button>
-              </div>
-            </form>
-          </div>
+          <div class="dlg-body">${raw(panelContent)}</div>
           <div class="dlg-foot"><button type="button" class="btn primary" data-ia-close>${t('Fermer')}</button></div>`.s;
 
         const form = $('#ia-modal-form', dlg);
@@ -217,26 +293,42 @@
           ev.preventDefault();
           errEl.hidden = true;
           const fd = new FormData(form);
-          const eventDate = String(fd.get('event_date') || '').trim();
-          const strawSerial = String(fd.get('straw_serial') || '').trim();
-          const strawType = String(fd.get('straw_type') || 'standard').trim();
-          if (!eventDate) {
-            errEl.textContent = t("La date d'insémination est obligatoire.");
-            errEl.hidden = false;
-            return;
-          }
-          if (!strawSerial) {
-            errEl.textContent = t('Le numéro de série de la paillette est obligatoire.');
-            errEl.hidden = false;
-            return;
-          }
-          const payload = {
-            event_date: eventDate,
-            straw_serial: strawSerial,
-            straw_type: strawType,
+          const rawInput = {
+            event_date: String(fd.get('event_date') || '').trim(),
+            straw_serial: String(fd.get('straw_serial') || '').trim(),
+            straw_type: String(fd.get('straw_type') || 'standard').trim(),
             inseminator: String(fd.get('inseminator') || '').trim(),
             details: String(fd.get('details') || '').trim(),
+            is_fertile: isMultiSpecies ? !!(form.querySelector('#ia-fertile') && form.querySelector('#ia-fertile').checked) : false,
           };
+          if (typeof PB.validateInseminationInput === 'function') {
+            const res = PB.validateInseminationInput(rawInput, { requireStrawSerial: true });
+            if (!res.ok) {
+              errEl.textContent = t(res.error);
+              errEl.hidden = false;
+              return;
+            }
+            Object.assign(rawInput, res.value);
+          } else {
+            if (!rawInput.event_date) {
+              errEl.textContent = t("La date d'insémination est obligatoire.");
+              errEl.hidden = false;
+              return;
+            }
+            if (!rawInput.straw_serial) {
+              errEl.textContent = t('Le numéro de série de la paillette est obligatoire.');
+              errEl.hidden = false;
+              return;
+            }
+          }
+          const payload = {
+            event_date: rawInput.event_date,
+            straw_serial: rawInput.straw_serial,
+            straw_type: rawInput.straw_type,
+            inseminator: rawInput.inseminator,
+            details: rawInput.details,
+          };
+          if (isMultiSpecies) payload.is_fertile = !!rawInput.is_fertile;
           if (editing) payload.id = editing.id;
           try {
             await call('save_animal_insemination', kind, id, payload);
@@ -263,12 +355,144 @@
       if (!dlg.open) dlg.showModal();
     },
     bind(root, d) {
+      const isSp = !!d.is_species || !isLegacyCattle(d.kind);
+      const spLbl = speciesLabel(d);
       const pr = $('[data-print-sheet]', root);
       if (pr) pr.onclick = () => this.sheet(d);
       const qr = $('[data-show-qr]', root);
-      if (qr && window.EarTagQR) qr.onclick = () => window.EarTagQR.openTagCard({ id: d.record.id, kind: d.kind, number: d.record.number, phase: d.summary && d.summary.phase, race: d.record.race });
+      if (qr && window.EarTagQR) {
+        qr.onclick = () => {
+          if (isSp && !GT.KIND[d.kind]) GT.KIND[d.kind] = spLbl;
+          window.EarTagQR.openTagCard({ id: d.record.id, kind: d.kind, number: d.record.number, phase: d.summary && d.summary.phase, race: d.record.race });
+        };
+      }
       const iaBtn = $('[data-inseminations]', root);
       if (iaBtn) iaBtn.onclick = () => this.openInseminationsModal(d.kind, d.record.id);
+
+      if (isSp) {
+        const hlBtn = $('[data-sp-health]', root);
+        if (hlBtn) {
+          hlBtn.onclick = () => GT.form({
+            title: t('Nouvelle intervention sanitaire'),
+            wide: true,
+            values: { event_date: GT.today(), event_type: 'treatment', title: '' },
+            fields: [
+              { name: 'event_date', type: 'date', label: t('Date'), required: true },
+              { name: 'title', label: t('Libellé du soin'), required: true },
+              { name: 'event_type', type: 'choice', label: t('Type'), choices: [
+                { value: 'treatment', label: t('Traitement') },
+                { value: 'vaccination', label: t('Vaccination') },
+                { value: 'vet_visit', label: t('Visite vétérinaire') },
+                { value: 'disease', label: t('Maladie') },
+              ] },
+              { name: 'treatment', label: t('Traitement / Protocole') },
+              { name: 'withdrawal_until', type: 'date', label: t('Délai d’attente jusqu’au') },
+              { name: 'cost', type: 'number', step: '1', label: t('Coût (DA)') },
+              { name: 'notes', type: 'textarea', label: t('Notes') },
+            ],
+            onSubmit: v => call('save_species_health', Object.assign({}, v, { animal_type_code: d.kind, animal_ref_id: d.record.id })),
+            done: t('Intervention sanitaire enregistrée.'),
+          });
+        }
+        const wtBtn = $('[data-sp-weight]', root);
+        if (wtBtn) {
+          wtBtn.onclick = () => GT.form({
+            title: t('Nouvelle pesée'),
+            values: { day: GT.today(), weight: '', notes: '' },
+            fields: [
+              { name: 'day', type: 'date', label: t('Date de pesée'), required: true },
+              { name: 'weight', type: 'number', step: '0.1', label: t('Poids (kg)'), required: true },
+              { name: 'notes', label: t('Notes') },
+            ],
+            onSubmit: v => call('save_species_weight', d.kind, Object.assign({}, v, { animal_id: d.record.id })),
+            done: t('Pesée enregistrée.'),
+          });
+        }
+        const tkBtn = $('[data-sp-task]', root);
+        if (tkBtn) {
+          tkBtn.onclick = () => GT.form({
+            title: t('Nouvelle tâche'),
+            wide: true,
+            values: { due_date: GT.today(), title: '', details: '' },
+            fields: [
+              { name: 'title', label: t('Tâche'), required: true, placeholder: t('Parage, contrôle, traitement…') },
+              { name: 'due_date', type: 'date', label: t('Échéance'), required: true },
+              { name: 'details', type: 'textarea', label: t('Détails') },
+            ],
+            onSubmit: v => call('save_species_task', Object.assign({}, v, { animal_type: d.kind, animal_id: d.record.id })),
+            done: t('Tâche enregistrée.'),
+          });
+        }
+        const edBtn = $('[data-sp-edit]', root);
+        if (edBtn) {
+          edBtn.onclick = () => {
+            const rec = d.record || {};
+            const ss = d.species_settings || {};
+            const lm = ss.list_meta || {};
+            const labels = lm.labels || {};
+            const divs = lm.divisions || {};
+            const sexList = Array.isArray(divs.sex) && divs.sex.length
+              ? divs.sex
+              : [{ key: 'Femelle', label_fr: 'Femelle', label_ar: 'أنثى' }, { key: 'Mâle', label_fr: 'Mâle', label_ar: 'ذكر' }, { key: 'Mixte', label_fr: 'Mixte', label_ar: 'مختلط' }];
+            const lang = I18N.lang === 'ar' ? 'ar' : 'fr';
+            const optLbl = it => (lang === 'ar' ? (it.label_ar || it.label_fr || it.key) : (it.label_fr || it.label_ar || it.key));
+            const habChoices = [{ value: '', label: '—' }].concat((d.habitats || []).map(h => ({ value: String(h.id), label: `${h.code}${h.name ? ' — ' + h.name : ''}` })));
+            const mods = ss.modules || {};
+            const fmc = globalThis.FarmModuleCommon || {};
+            const lotLabels = fmc.SHEEP_LOT_LABELS || {};
+            const fields = [
+              { name: 'tag_or_batch', label: t(labels.tag_field || 'N° boucle / code lot'), required: true },
+              { name: 'name', label: t(labels.name_field || 'Nom / Désignation') },
+              { name: 'breed', label: t(labels.breed_field || 'Race / Souche') },
+              { name: 'sex', type: 'choice', label: t('Sexe'), choices: [{ value: '', label: '—' }].concat(sexList.map(it => ({ value: it.key, label: optLbl(it) }))) },
+              { name: 'birth_or_stock_date', type: 'date', label: t(labels.date_field || 'Naissance / Entrée') },
+              { name: 'count', type: 'number', step: '1', label: t('Effectif'), required: true },
+              { name: 'avg_weight_kg', type: 'number', step: '0.1', label: t('Poids moyen (kg)') },
+              { name: 'pen_id', type: 'choice', label: t(lm.habitat_singular || 'Enclos'), choices: habChoices },
+              { name: 'status', type: 'choice', label: t('Statut'), choices: [{ value: 'active', label: t('Actif') }, { value: 'closed', label: t('Clôturé') }, { value: 'sold', label: t('Vendu') }, { value: 'deceased', label: t('Décédé') }] },
+              { name: 'color', label: t('Couleur') },
+              { name: 'group_name', label: t('Groupe') },
+              { name: 'notes', type: 'textarea', label: t('Notes') },
+            ];
+            if (mods.sheep_program || Object.keys(lotLabels).length) {
+              fields.push({ name: 'lot', type: 'choice', label: t('Lot / Catégorie ovin'), choices: [{ value: '', label: '—' }].concat(Object.entries(lotLabels).map(([k, l]) => ({ value: k, label: t(l) }))) });
+            }
+            if (mods.genealogy || mods.sheep_program) {
+              const others = Array.isArray(d.all_animals) ? d.all_animals : [];
+              fields.push(
+                { name: 'dam_id', type: 'choice', label: t('Mère (généalogie)'), choices: [{ value: '', label: '—' }].concat(others.filter(a => !a.sex || a.sex === 'Femelle').map(a => ({ value: String(a.id), label: `${a.tag_or_batch}${a.name ? ' — ' + a.name : ''}` }))) },
+                { name: 'sire_id', type: 'choice', label: t('Père (généalogie)'), choices: [{ value: '', label: '—' }].concat(others.filter(a => !a.sex || a.sex === 'Mâle').map(a => ({ value: String(a.id), label: `${a.tag_or_batch}${a.name ? ' — ' + a.name : ''}` }))) },
+                { name: 'sire_ref', label: t('Père (N° animal)') },
+                { name: 'dam_ref', label: t('Mère (N° animal)') },
+              );
+            }
+            GT.form({
+              title: t('Modifier le sujet / lot'),
+              wide: true,
+              values: Object.assign({}, rec, {
+                pen_id: rec.pen_id == null ? '' : String(rec.pen_id),
+                dam_id: rec.dam_id == null ? '' : String(rec.dam_id),
+                sire_id: rec.sire_id == null ? '' : String(rec.sire_id),
+              }),
+              fields,
+              onSubmit: v => call('save_species_animal', Object.assign({}, v, { id: rec.id, animal_type_code: d.kind })),
+              done: t('Enregistrement sauvegardé.'),
+            });
+          };
+        }
+        const dlBtn = $('[data-sp-del]', root);
+        if (dlBtn) {
+          dlBtn.onclick = async () => {
+            if (!await GT.confirm(t('Supprimer définitivement la fiche {n} ?', { n: d.record.number }), { danger: true, ok: t('Supprimer') })) return;
+            try {
+              await call('delete_animal', d.kind, d.record.id);
+              GT.toast(t('Fiche supprimée.'));
+              location.hash = '#/species/' + d.kind + '/list';
+            } catch (er) { GT.toast(er.message, { error: true }); }
+          };
+        }
+      }
+
       const host = $('#events-table', root);
       if (!host) return;
       host.addEventListener('click', async e => {
@@ -276,22 +500,46 @@
         e.preventDefault(); e.stopPropagation();
         if (!await GT.confirm(t('Supprimer cet événement ?'), { danger: true, ok: t('Supprimer') })) return;
         try {
-          await call('delete_event', +b.dataset.delEvent);
-          GT.toast(t('Événement supprimé.'), { undo: true });
+          const src = b.dataset.eventSource || '';
+          if (src === 'species_health') {
+            await call('delete_species_health', +b.dataset.delEvent);
+            GT.toast(t('Intervention supprimée.'));
+          } else if (src === 'species_insemination') {
+            await call('delete_animal_insemination', d.kind, d.record.id, +b.dataset.delEvent);
+            GT.toast(t('Insémination supprimée.'));
+          } else {
+            await call('delete_event', +b.dataset.delEvent);
+            GT.toast(t('Événement supprimé.'), { undo: true });
+          }
           GT.refresh();
         } catch (er) { GT.toast(er.message, { error: true }); }
       });
+    },
+    lineageBlock(parents, offspringList) {
+      const p = parents || {};
+      const items = [];
+      if (p.dam) items.push({ node: p.dam, role: t('Mère') });
+      if (p.sire) items.push({ node: p.sire, role: t('Père') });
+      const off = Array.isArray(offspringList) ? offspringList : [];
+      if (!items.length && !off.length) return '';
+      return section(t('Ascendance & descendance'), html`<div class="tag-row">
+        ${items.map(it => html`<div style="text-align:center">${tag(it.node, { size: 'sm', plain: 1 })}<div class="muted" style="font-size:13px">${it.role}</div></div>`)}
+        ${off.map(c => html`<div style="text-align:center">${tag(c, { size: 'sm', plain: 1 })}<div class="muted" style="font-size:13px">${c.sex ? t(c.sex) : t('Descendance')}</div></div>`)}
+      </div>`);
     },
     offspring(list) {
       if (!list.length) return '';
       return section(t('Descendance'), html`<div class="tag-row">${list.map(c => html`<div style="text-align:center">${tag(c, { size: 'sm', plain: 1 })}<div class="muted" style="font-size:13px">${c.sex ? t(c.sex) : ''}</div></div>`)}</div>`);
     },
-    tasks(list, kind) {
+    tasks(list, kind, isSp) {
       const open = list.filter(x => !x.completed);
-      const manage = html`<div class="toolbar" style="margin-bottom:8px"><button type="button" class="btn small" data-go="#/herd/tasks/${kind || 'cow'}">${t('Gérer les tâches')}</button></div>`;
+      const route = isSp ? `#/species/${kind}/tasks` : `#/herd/tasks/${kind || 'cow'}`;
+      const manage = html`<div class="toolbar" style="margin-bottom:8px"><button type="button" class="btn small" data-go="${route}">${t('Gérer les tâches')}</button></div>`;
       return section(t('Tâches'), html`${manage}${open.length ? html`${open.map(x => html`<div class="row-line"><button class="tick agenda-tick" style="width:24px;height:24px;border-radius:50%;border:2px solid var(--ink-3);background:none;cursor:pointer" data-do="done:${x.id}" aria-label="${t('Marquer comme terminée')}"></button><div class="grow"><b>${x.title}</b><div class="sub">${fmt.date(x.due_date)}</div></div></div>`)}` : html`<p class="muted">${t('Aucune tâche ouverte.')}</p>`}`);
     },
   };
+
+  GT.openInseminationsModal = (kind, id) => P.animal.openInseminationsModal(kind, id);
 
   P.repro = {
     title: () => t('Reproduction'),

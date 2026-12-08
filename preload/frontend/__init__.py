@@ -140,6 +140,24 @@ FRONTEND_UI_CATALOG: dict[str, dict[str, Any]] = {
         "options": ["groupingMode", "modeName", "modeOptions", "modeAttr", "scalePresets", "scalePresetLabel", "scalePresetAttr", "dimensions", "dimensionAttr", "dimensionsTitle", "optionSections", "customDimensionsTitle", "customDimensions", "customLabels", "alwaysShowCriteria", "showCustomBuilder", "cls"],
         "description": "Neutral grouping criteria & option configurator.",
     },
+    "alertBanner": {
+        "js": "GT.preload.alertBanner",
+        "css_class": ".alert-band",
+        "options": ["title", "message", "severity", "icon", "role", "cls"],
+        "description": "Neutral alert banner shell.",
+    },
+    "inseminationRecordsPanel": {
+        "js": "GT.preload.inseminationRecordsPanel",
+        "css_class": ".ia-records-shell",
+        "options": ["alert", "records", "columns", "emptyTitle", "emptyText", "formId", "formTitle", "errorId", "fields", "values", "fieldsHtml", "extraFieldsHtml", "gridCls", "submitLabel", "cancelLabel", "cancelId", "editing", "cls"],
+        "description": "Neutral breeding attempt records table, alert slot, and entry form shell.",
+    },
+    "subjectTag": {
+        "js": "GT.preload.subjectTag",
+        "css_class": ".tag",
+        "options": ["number", "href", "dataGo", "phase", "size", "plain", "alertCount", "tip", "ariaLabel", "cls", "attrs", "tagName"],
+        "description": "Neutral identification tag icon shell.",
+    },
 }
 
 

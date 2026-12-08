@@ -11,6 +11,7 @@
 
   const DEFAULT_NEUTRAL_LIST_META = {
     default_display_mode: 'table',
+    use_tag_icon: true,
     batch_unit: false,
     show_organization_option: false,
     suppress_individual_growth: false,
@@ -137,6 +138,9 @@
     const sexMap = Object.fromEntries(sexOpts.map(it => [String(it.key || ''), optLabel(it)]));
     return { purposeOpts, stageOpts, sexOpts, customDims, purposeMap, stageMap, sexMap, optLabel };
   };
+
+  const FEMALE_SEX_SET = new Set(['femelle', 'f', 'female', 'أنثى', 'انثى', 'brebis', 'chamelle', 'chèvre', 'jument', 'vache', 'génisse']);
+  const isFemaleSpeciesRow = a => !!(a && (a.is_female === true || FEMALE_SEX_SET.has(String(a.sex || '').trim().toLowerCase())));
 
   const SP_CHART_COLORS = {
     cow: '#4c9a3a',
@@ -979,6 +983,7 @@
       const renderSubjectAction = (a, withStatusToggle = false) => (a.is_legacy_cattle && a.legacy_kind && a.legacy_id)
         ? html`<button type="button" class="btn small" data-go="#/animal/${a.legacy_kind}/${a.legacy_id}">${t('Ouvrir fiche')}</button>`
         : html`<div class="row-actions">
+            ${isFemaleSpeciesRow(a) ? html`<button type="button" class="btn small ${a.ia_alert_repeat ? 'danger' : ''}" data-species-inseminations="${a.id}">${t('Inséminations')}${a.ia_count ? ` (${fmt.int(a.ia_count)})` : ''}</button>` : ''}
             ${withStatusToggle ? (a.status === 'active'
               ? html`<button type="button" class="btn small" data-toggle-animal-status="${a.id}" data-next-status="closed">${t('Clôturer')}</button>`
               : html`<button type="button" class="btn small" data-toggle-animal-status="${a.id}" data-next-status="active">${t('Réouvrir')}</button>`) : ''}
@@ -1016,9 +1021,17 @@
         const activeWithdrawals = health.filter(hl => hl.withdrawal_until && String(hl.withdrawal_until).slice(0, 10) >= todayIso);
         const totalWithdrawalsCount = activeWithdrawals.length + (isCows ? cowWithdrawals.length : 0);
         const lowFeedsCount = linkedFeeds.filter(f => f.is_low).length;
-        const vigilanceTotal = openTasks.length + totalWithdrawalsCount + lowFeedsCount;
-        const vigilanceCrit = overdueTasks.length + totalWithdrawalsCount;
-        const vigilanceRoute = totalWithdrawalsCount > 0 ? healthRoute : (lowFeedsCount > 0 ? nutritionRoute : (openTasks.length ? tasksRoute : healthRoute));
+        const cowRepeatCount = (isCows && cowDash && Array.isArray(cowDash.agenda))
+          ? cowDash.agenda.filter(x => x.type === 'ia_repeat' || x.type === 'heifer_ia_repeat').length
+          : 0;
+        const iaRepeatCount = isCows
+          ? cowRepeatCount
+          : Number(s.ia_repeat_alerts_count != null ? s.ia_repeat_alerts_count : animals.filter(a => a.ia_alert_repeat).length);
+        const vigilanceTotal = openTasks.length + totalWithdrawalsCount + lowFeedsCount + iaRepeatCount;
+        const vigilanceCrit = overdueTasks.length + totalWithdrawalsCount + iaRepeatCount;
+        const vigilanceRoute = iaRepeatCount > 0
+          ? `#/alerts/${sp.code}`
+          : (totalWithdrawalsCount > 0 ? healthRoute : (lowFeedsCount > 0 ? nutritionRoute : (openTasks.length ? tasksRoute : healthRoute)));
 
         const totalOccupied = ovSumNums(habitats, h => h.occupied || 0);
         const occPct = Math.min(100, Math.round(Number(s.occupancy_rate || 0)));
@@ -1324,7 +1337,7 @@
               </div>
               <div class="dash-kpi-val num" style="color:${vigilanceCrit ? 'var(--red)' : (vigilanceTotal ? 'var(--orange)' : 'var(--green)')}">${fmt.int(vigilanceTotal)}</div>
               <div class="dash-kpi-sub">
-                <span>${vigilanceTotal ? t('{a} tâche(s) · {b} alerte(s)', { a: openTasks.length, b: totalWithdrawalsCount + lowFeedsCount }) : t('Tout est à jour')}</span>
+                <span>${vigilanceTotal ? t('{a} tâche(s) · {b} alerte(s)', { a: openTasks.length, b: totalWithdrawalsCount + lowFeedsCount + iaRepeatCount }) : t('Tout est à jour')}</span>
               </div>
               <div class="dash-kpi-bar"><i style="width:${vigilanceTotal ? Math.min(100, vigilanceTotal * 16) : 100}%;background:${vigilanceCrit ? 'var(--red)' : (vigilanceTotal ? 'var(--orange)' : 'var(--green)')}"></i></div>
             </button>
@@ -1546,10 +1559,10 @@
                     <strong class="num">${fmt.int(linkedFeeds.length)}</strong>
                     <small>${lowFeedsCount ? t('{n} faible(s)', { n: lowFeedsCount }) : t('Stocks conformes')}</small>
                   </button>
-                  <button type="button" class="dash-pulse-tile is-ok" data-go="${listRoute}">
+                  <button type="button" class="dash-pulse-tile ${iaRepeatCount ? 'is-crit' : 'is-ok'}" data-go="${listRoute}">
                     <span class="dash-pulse-lbl">${t('Sujets / lots actifs')}</span>
                     <strong class="num">${fmt.int(activeAnimals.length)}</strong>
-                    <small>${inactiveAnimals.length ? t('{n} clôturé(s) / autre(s)', { n: inactiveAnimals.length }) : t('Tout actif')}</small>
+                    <small>${iaRepeatCount ? t('{n} alerte(s) 4+ IA', { n: iaRepeatCount }) : (inactiveAnimals.length ? t('{n} clôturé(s) / autre(s)', { n: inactiveAnimals.length }) : t('Tout actif'))}</small>
                   </button>
                 </div>
 
@@ -1684,14 +1697,48 @@
           return filtered;
         };
 
+        const useTagIcon = listMeta.use_tag_icon != null ? !!listMeta.use_tag_icon : true;
+        const rowPhase = (a) => {
+          if (a.phase) return a.phase;
+          if (a.ia_pregnant) return 'pregnant';
+          if (Number(a.ia_count || 0) > 0) return 'inseminated';
+          if (String(a.status || 'active').toLowerCase() !== 'active') return 'dry';
+          return 'open';
+        };
+        const rowRoute = (a) => (a.is_legacy_cattle && a.legacy_kind && a.legacy_id)
+          ? `#/animal/${a.legacy_kind}/${a.legacy_id}`
+          : `#/animal/${sp.code}/${a.id}`;
+        const renderTagCell = (a) => {
+          const route = rowRoute(a);
+          if (!useTagIcon) {
+            return html`<a href="${route}" data-go="${route}"><b>${a.tag_or_batch}</b></a>`;
+          }
+          const ph = rowPhase(a);
+          const lbl = a.tag_or_batch || `#${a.id}`;
+          if (typeof PUI.subjectTag === 'function') {
+            return PUI.subjectTag({
+              number: lbl,
+              href: route,
+              dataGo: route,
+              phase: ph,
+              size: 'sm',
+              plain: 1,
+              tip: `${lbl}${a.name ? ' — ' + a.name : ''}`,
+              ariaLabel: `${name} ${lbl}`,
+            });
+          }
+          return GT.tag({ id: a.id, kind: sp.code, kindLabel: name, number: lbl, phase: ph, alerts: [] }, { size: 'sm', plain: 1, attrs: `data-go="${route}"` });
+        };
+
         const activeCustomDims = enabledDims.includes('custom') ? customDims.filter(cd => cd && cd.key) : [];
         const listRowsHtml = (rows) => {
           if (hasStructuredDivisions) {
             const span = 6 + (showPurposeCol ? 1 : 0) + (showStageCol ? 1 : 0) + (showBatchCycleCol ? 1 : 0) + activeCustomDims.length;
             return rows.length ? rows.map(a => {
               const ca = (a.custom_attrs && typeof a.custom_attrs === 'object') ? a.custom_attrs : {};
-              return html`<tr class="static">
-                <td><b>${a.tag_or_batch}</b></td>
+              const route = rowRoute(a);
+              return html`<tr data-go="${route}">
+                <td>${renderTagCell(a)}</td>
                 <td>${a.name || '—'}</td>
                 ${showPurposeCol ? html`<td>${a.production_purpose ? t(purposeMap[a.production_purpose] || a.production_purpose) : '—'}</td>` : ''}
                 ${showStageCol ? html`<td>${a.age_stage ? t(stageMap[a.age_stage] || a.age_stage) : '—'}</td>` : ''}
@@ -1700,13 +1747,13 @@
                 <td>${a.habitat_label || '—'}</td>
                 <td>${a.birth_or_stock_date ? fmt.date(a.birth_or_stock_date) : '—'}</td>
                 <td class="n">${fmt.int(a.count || 0)}</td>
-                <td>${statusPill(a.status)}</td>
+                <td>${statusPill(a.status)}${a.ia_alert_repeat ? html` <span class="pill red" title="${esc(t('4+ IA sans gestation : véto ou changer la paillette'))}">${t('{n} IA · véto / paillette', { n: a.ia_count || 4 })}</span>` : ''}</td>
                 <td class="n">${renderSubjectAction(a, true)}</td>
               </tr>`;
             }).map(x => x.s).join('') : html`<tr class="static"><td colspan="${span}">${GT.empty(t(listLabels.org_empty_title), t(listLabels.org_empty_text))}</td></tr>`.s;
           }
-          return rows.length ? rows.map(a => html`<tr class="static">
-            <td><b>${a.tag_or_batch}</b></td>
+          return rows.length ? rows.map(a => html`<tr data-go="${rowRoute(a)}">
+            <td>${renderTagCell(a)}</td>
             <td>${a.name || '—'}</td>
             <td>${a.breed || '—'}</td>
             <td>${a.sex ? (sexMap[a.sex] || t(a.sex)) : '—'}</td>
@@ -1715,7 +1762,7 @@
             <td>${a.habitat_label || '—'}</td>
             <td class="n">${fmt.int(a.count || 1)}</td>
             <td class="n">${a.avg_weight_kg != null ? fmt.num(a.avg_weight_kg, 1) : '—'}</td>
-            <td>${statusPill(a.status)}</td>
+            <td>${statusPill(a.status)}${a.ia_alert_repeat ? html` <span class="pill red" title="${esc(t('4+ IA sans gestation : véto ou changer la paillette'))}">${t('{n} IA · véto / paillette', { n: a.ia_count || 4 })}</span>` : ''}</td>
             <td class="n">${renderSubjectAction(a)}</td>
           </tr>`).map(x => x.s).join('') : html`<tr class="static"><td colspan="11">${GT.empty(t(listLabels.empty_title), t(listLabels.empty_text))}</td></tr>`.s;
         };
@@ -3635,6 +3682,13 @@
             GT.toast(t(nextSt === 'closed' ? 'Lot clôturé.' : 'Lot réouvert.'));
             GT.refresh();
           } catch (err) { GT.toast(err.message, { error: true }); }
+          return;
+        }
+        const insemBtn = e.target.closest('[data-species-inseminations]');
+        if (insemBtn) {
+          if (typeof GT.openInseminationsModal === 'function') {
+            GT.openInseminationsModal(sp.code, +insemBtn.dataset.speciesInseminations);
+          }
           return;
         }
         const ea = e.target.closest('[data-edit-animal]');

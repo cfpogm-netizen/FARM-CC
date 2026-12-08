@@ -76,10 +76,25 @@ class FichesMixin:
             fields.append(field)
         return fields
 
+    def _require_species_type(self, kind: str) -> dict | None:
+        c = str(kind or "").strip()
+        if not c:
+            return None
+        row = self.db.con.execute("SELECT * FROM animal_types WHERE code=?", (c,)).fetchone()
+        return dict(row) if row else None
+
     @expose
     def animal_form(self, kind: str) -> dict:
         if kind not in KIND_TABLE:
-            raise ValueError("Type d'animal inconnu.")
+            sp = self._require_species_type(kind)
+            if not sp:
+                raise ValueError("Type d'animal inconnu.")
+            return {
+                "kind": kind,
+                "is_species": True,
+                "title": sp.get("name_fr") or kind,
+                "fields": [],
+            }
         title = {"cow": "vache", "heifer": "génisse", "calf": "veau"}[kind]
         return {"kind": kind, "title": f"Fiche {title}", "fields": self._animal_form_fields(kind)}
 
@@ -153,15 +168,33 @@ class FichesMixin:
 
     @expose
     def delete_animal(self, kind: str, animal_id: int) -> bool:
+        aid = int(animal_id)
         if kind not in KIND_TABLE:
-            raise ValueError("Type d'animal inconnu.")
-        self.db.delete(KIND_TABLE[kind], int(animal_id))
+            if not self._require_species_type(kind):
+                raise ValueError("Type d'animal inconnu.")
+            row = self.db.con.execute(
+                "SELECT id FROM species_animals WHERE id=? AND animal_type_code=?",
+                (aid, kind),
+            ).fetchone()
+            if not row:
+                raise ValueError("Animal introuvable.")
+            self.db.delete("species_animals", aid)
+            return True
+        self.db.delete(KIND_TABLE[kind], aid)
         return True
 
     @expose
     def upload_photo(self, kind: str, animal_id: int, filename: str, data_b64: str) -> str:
-        if kind not in KIND_TABLE:
-            raise ValueError("Type d'animal inconnu.")
+        aid = int(animal_id)
+        is_species = kind not in KIND_TABLE
+        if is_species:
+            if not self._require_species_type(kind):
+                raise ValueError("Type d'animal inconnu.")
+            if not self.db.con.execute(
+                "SELECT id FROM species_animals WHERE id=? AND animal_type_code=?",
+                (aid, kind),
+            ).fetchone():
+                raise ValueError("Animal introuvable.")
         suffix = Path(str(filename or "")).suffix.lower()
         if suffix not in (".png", ".jpg", ".jpeg", ".bmp", ".webp"):
             raise ValueError("Format d'image non pris en charge.")
@@ -173,17 +206,26 @@ class FichesMixin:
             raise ValueError("Image vide ou supérieure à 8 Mo.")
         folder = Path(self.db.path).parent / "photos"
         folder.mkdir(parents=True, exist_ok=True)
-        destination = folder / f"{kind}_{int(animal_id)}_{datetime.now():%Y%m%d_%H%M%S}{suffix}"
+        destination = folder / f"{kind}_{aid}_{datetime.now():%Y%m%d_%H%M%S}{suffix}"
         destination.write_bytes(payload)
-        self.db.update(KIND_TABLE[kind], int(animal_id), {"photo_path": str(destination)})
+        target_table = "species_animals" if is_species else KIND_TABLE[kind]
+        self.db.update(target_table, aid, {"photo_path": str(destination)})
         return str(destination)
 
     @expose
     def animal_photo(self, kind: str, animal_id: int) -> dict:
         """Photo de la fiche, encodée pour l'affichage dans la page web."""
+        aid = int(animal_id)
         if kind not in KIND_TABLE:
-            raise ValueError("Type d'animal inconnu.")
-        row = next((r for r in self.db.rows(KIND_TABLE[kind]) if r["id"] == int(animal_id)), None)
+            if not self._require_species_type(kind):
+                raise ValueError("Type d'animal inconnu.")
+            r = self.db.con.execute(
+                "SELECT * FROM species_animals WHERE id=? AND animal_type_code=?",
+                (aid, kind),
+            ).fetchone()
+            row = dict(r) if r else None
+        else:
+            row = next((r for r in self.db.rows(KIND_TABLE[kind]) if r["id"] == aid), None)
         if row is None:
             raise ValueError("Animal introuvable.")
         raw = row.get("photo_path")
