@@ -116,6 +116,14 @@ COLUMN_UNITS: dict[str, str] = {
     "water_temp_c": "°C",
     "water_ph": "pH",
     "dissolved_oxygen": "mg/L",
+    "nitrogen_ppm": "ppm",
+    "phosphorus_ppm": "ppm",
+    "potassium_ppm": "ppm",
+    "ph": "pH",
+    "ec_ds_m": "dS/m",
+    "vwc_pct": "%",
+    "matric_potential_kpa": "kPa",
+    "soil_temp_c": "°C",
     "growth_days": "days",
     "payment_term_days": "days",
     "lactation_no": "lactation",
@@ -604,6 +612,14 @@ DATASET_META: dict[str, dict[str, Any]] = {
             {"field": "warehouse_item_id", "target_dataset": "warehouse_items", "target_field": "id"},
         ],
     },
+    "soil_analyses": {
+        "category": "crops",
+        "title": "Soil Analyses & Sensor Readings",
+        "description": "Historical soil lab & sensor readings: chemical (N, P, K, pH, EC) and physical (VWC %, matric potential kPa, soil temperature °C) with event tags (before/after).",
+        "scope": "operational",
+        "date_column": "reading_at",
+        "default_sort": "reading_at DESC, id DESC",
+    },
     "warehouse_items": {
         "category": "inventory",
         "title": "Central Warehouse Inventory",
@@ -892,7 +908,7 @@ def _infer_field_type(col_name: str, sql_type: str, schema_spec: dict | None = N
               "analysis_date", "sowing_date", "delivery_date", "movement_date", "expiry_date",
               "hire_date", "period_start", "period_end"} or re.fullmatch(r"ia[1-7]", ln):
         return "date"
-    if ln in {"created_at", "updated_at", "last_seen_at", "done_at", "completed_at", "created", "read_at"}:
+    if ln in {"created_at", "updated_at", "last_seen_at", "done_at", "completed_at", "created", "read_at", "reading_at"}:
         return "datetime"
     if ln.endswith("_json"):
         return "json"
@@ -925,11 +941,12 @@ def _compute_supported_filters(
         filters.extend(["date_from", "date_to"])
     if dataset_id == "alerts" and "created_at" in col_set and "date_from" not in filters:
         filters.extend(["date_from", "date_to"])
-    if {"updated_at", "created_at", "day", "date", "event_date", "log_date", "created"} & col_set:
+    if {"updated_at", "created_at", "day", "date", "event_date", "log_date", "created", "reading_at"} & col_set:
         filters.append("updated_since")
     for cand in ("animal_type_code", "crop_type_code", "status", "category", "pen_id",
                  "current_pen_id", "animal_id", "event_type", "severity", "sex", "race",
-                 "cow_number", "number", "cultivation_id", "item_id", "ration_id"):
+                 "cow_number", "number", "cultivation_id", "item_id", "ration_id",
+                 "zone_code", "sensor_id", "event_tag"):
         if cand in col_set:
             if cand == "current_pen_id" and "pen_id" not in filters:
                 filters.append("pen_id")

@@ -2280,6 +2280,51 @@ def harness_tool_definitions() -> list[dict[str, Any]]:
                 },
             },
         },
+        {
+            "type": "function",
+            "function": {
+                "name": "soil_lab_overview",
+                "description": (
+                    "Analyse complète des relevés de laboratoire et capteurs du sol (N, P, K, pH, EC, VWC %, "
+                    "tension hydrique, température), diagnostic agronomique (besoins, cultures adaptées ou déconseillées) "
+                    "et courbes historiques. Lecture seule."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "zone_code": {"type": "string", "description": "Optionnel : filtrer sur une zone/parcelle (ex: PLOT-1)."},
+                        "date_from": {"type": "string", "description": "Date début YYYY-MM-DD (optionnel)."},
+                        "date_to": {"type": "string", "description": "Date fin YYYY-MM-DD (optionnel)."},
+                        "event_tag": {"type": "string", "description": "Tag événement optionnel (baseline, before, after, irrigation, fertilization, amendment)."},
+                        "lang": {"type": "string", "enum": ["fr", "ar", "en"]},
+                    },
+                    "additionalProperties": False,
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "soil_compare_periods",
+                "description": (
+                    "Compare deux analyses de sol (Avant vs Après une intervention, deux dates ou deux relevés) "
+                    "pour tous les paramètres chimiques (N, P, K, pH, EC) et physiques (VWC, tension, température). Lecture seule."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "zone_code": {"type": "string", "description": "Zone ou parcelle (optionnel)."},
+                        "before_id": {"type": "integer", "description": "ID du relevé Avant (optionnel)."},
+                        "after_id": {"type": "integer", "description": "ID du relevé Après (optionnel)."},
+                        "intervention_ref": {"type": "string", "description": "Référence d'intervention (optionnel)."},
+                        "before_date": {"type": "string", "description": "Date Avant YYYY-MM-DD (optionnel)."},
+                        "after_date": {"type": "string", "description": "Date Après YYYY-MM-DD (optionnel)."},
+                        "lang": {"type": "string", "enum": ["fr", "ar", "en"]},
+                    },
+                    "additionalProperties": False,
+                },
+            },
+        },
     ]
 
 
@@ -2896,6 +2941,28 @@ def make_harness_executor(
         try:
             if name in ("get_farm_catalog", "get_farm_snapshot", "query_farm_datasets"):
                 res = farm_exec(name, a)
+            elif name == "soil_lab_overview":
+                from services.farm_expansion import soil as _soil_svc
+                res = _soil_svc.soil_overview(
+                    db,
+                    zone_code=str(a.get("zone_code") or ""),
+                    date_from=str(a.get("date_from") or ""),
+                    date_to=str(a.get("date_to") or ""),
+                    event_tag=str(a.get("event_tag") or ""),
+                    lang=str(a.get("lang") or "fr"),
+                )
+            elif name == "soil_compare_periods":
+                from services.farm_expansion import soil as _soil_svc
+                res = _soil_svc.compare_soil_readings(
+                    db,
+                    before_id=int(a["before_id"]) if a.get("before_id") not in (None, "", 0) else None,
+                    after_id=int(a["after_id"]) if a.get("after_id") not in (None, "", 0) else None,
+                    zone_code=str(a.get("zone_code") or ""),
+                    intervention_ref=str(a.get("intervention_ref") or ""),
+                    before_date=str(a.get("before_date") or ""),
+                    after_date=str(a.get("after_date") or ""),
+                    lang=str(a.get("lang") or "fr"),
+                )
             elif name == "set_build_mode":
                 building = bool(a.get("building"))
                 res = set_build_state(

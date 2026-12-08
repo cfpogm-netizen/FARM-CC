@@ -547,13 +547,17 @@ def _csv_table(path) -> tuple[list[str], list[dict]]:
 
 def _excel_table(path) -> tuple[list[str], list[dict]]:
     """Lit la première feuille d'un classeur Excel comme un tableau d'effectif."""
-    import openpyxl
-    workbook = openpyxl.load_workbook(path, data_only=True, read_only=True)
     try:
-        sheet = workbook.active
-        values = [list(row) for row in sheet.iter_rows(values_only=True)]
-    finally:
-        workbook.close()
+        import openpyxl
+        workbook = openpyxl.load_workbook(path, data_only=True, read_only=True)
+        try:
+            sheet = workbook.active
+            values = [list(row) for row in sheet.iter_rows(values_only=True)]
+        finally:
+            workbook.close()
+    except ImportError:
+        from services._xlsx_fallback import read_xlsx_rows
+        values = read_xlsx_rows(path)
     values = [row for row in values if any(cell not in (None, "") for cell in row)]
     if not values:
         raise ValueError("Le fichier Excel est vide.")

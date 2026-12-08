@@ -124,11 +124,13 @@
       }
       if (tab === 'habitats') {
         if (code === 'cows' && routes.has('pens')) return 'pens';
+        if (routes.has(`species/${code}/groups`)) return `species/${code}/groups`;
         return routes.has(`species/${code}/list`)
           ? `species/${code}/list`
           : (code === 'cows' ? 'herd' : `species/${code}/overview`);
       }
       if (tab === 'resting_place' || tab === 'groups') {
+        if (routes.has(`species/${code}/groups`)) return `species/${code}/groups`;
         return routes.has(`species/${code}/list`)
           ? `species/${code}/list`
           : (code === 'cows' ? (routes.has('pens') ? 'pens' : 'herd') : `species/${code}/overview`);

@@ -329,15 +329,14 @@
               <h3 title="${penTitle}">${penTitle}</h3>
               <span class="shed-count">${fmt.int(list.length)}</span>
             </div>
-            ${GT.renderHabitatShape ? GT.renderHabitatShape(p.shape || 'rectangle', p.habitat_type || 'pen', p) : ''}
             <div class="shed-yard">
               ${list.length
                 ? html`<div class="tag-row tight shed-tags">${list.slice(0, SHED_LIMIT).map(a => tag({ id: a.id, kind: a.kind || 'cow', number: a.number, phase: 'open' }, { size: 'sm', plain: 1 }))}</div>`
                 : html`<p class="shed-empty">${t('Parc vide.')}</p>`}
             </div>
             <div class="shed-gate">
-              <span class="shed-period">${t(p.physio_state_label || '—')}</span>
-              <button type="button" class="btn small" data-edit-shape="${p.id}">${t('Forme / Dim.')}</button>
+              <span class="shed-period">${t(p.physio_state_label || '—')}${p.length_m && p.width_m ? ` · ${fmt.num(p.length_m, 1)}×${fmt.num(p.width_m, 1)} m` : ''}</span>
+              <button type="button" class="btn small" data-edit-shape="${p.id}">${t('Dimensions')}</button>
               ${list.length > SHED_LIMIT
                 ? html`<button type="button" class="btn small shed-all-btn" data-more="pen-list:${p.id}">${t('Voir tout ({n})', { n: list.length })}</button>`
                 : ''}
@@ -369,20 +368,19 @@
           const p = d.pens.find(x => String(x.id) === edSh.dataset.editShape);
           if (!p) return;
           GT.form({
-            title: `${p.code} — ${t("Forme & Dimensions de l'enclos")}`,
-            values: Object.assign({ shape: 'rectangle', habitat_type: 'pen', capacity: p.capacity || 20 }, p),
+            title: `${p.code} — ${t("Dimensions de l'enclos")}`,
+            values: Object.assign({ habitat_type: 'pen', capacity: p.capacity || 20 }, p),
             fields: [
-              { name: 'shape', type: 'choice', label: t('Forme'), choices: [
-                { value: 'rectangle', label: t('Rectangle') },
-                { value: 'square', label: t('Carré') },
-                { value: 'l_shape', label: t('Forme en L') },
-                { value: 'circle_oval', label: t('Cercle / Ovale') },
-              ] },
               { name: 'capacity', type: 'number', step: '1', label: t('Capacité') },
               { name: 'length_m', type: 'number', step: '0.1', label: t('Longueur (m)') },
               { name: 'width_m', type: 'number', step: '0.1', label: t('Largeur (m)') },
             ],
-            onSubmit: v => call('save_habitat', Object.assign({}, p, v, { id: p.id, animal_type_code: 'cows', habitat_type: 'pen' })),
+            onSubmit: v => call('save_habitat', Object.assign({}, p, v, {
+              id: p.id,
+              animal_type_code: 'cows',
+              habitat_type: 'pen',
+              shape: p.shape || 'rectangle',
+            })),
             done: t('Dimensions enregistrées.'),
           });
           return;

@@ -996,12 +996,6 @@
               { value: 'corral', label: t('Parc / Corral') },
               { value: 'pond', label: t('Bassin aquacole') },
             ] },
-            { name: 'default_shape', type: 'choice', label: t('Forme par défaut'), choices: [
-              { value: 'rectangle', label: t('Rectangle') },
-              { value: 'square', label: t('Carré') },
-              { value: 'l_shape', label: t('Forme en L') },
-              { value: 'circle_oval', label: t('Cercle / Ovale') },
-            ] },
             { name: 'unit_label', label: t('Unité de comptage (tête, lot, banc…)') },
           ];
           if (!existing) {
@@ -1019,7 +1013,7 @@
             values: Object.assign({}, cur, { icon: iconKey }),
             fields,
             onSubmit: async v => {
-              const payload = Object.assign({}, v, existing ? { code: existing.code } : {});
+              const payload = Object.assign({ default_shape: cur.default_shape || 'rectangle' }, v, existing ? { code: existing.code } : {});
               if (!payload.template_key) delete payload.template_key;
               if (!payload.clone_from) delete payload.clone_from;
               await call('save_animal_type', payload);

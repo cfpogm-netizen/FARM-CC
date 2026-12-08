@@ -21,7 +21,7 @@ try:
 except ImportError:  # pragma: no cover - direct script execution fallback
     import dialogue_planner as dp  # type: ignore[no-redef]
 
-DOMAINS = ("milk", "health", "repro", "ration", "fodder", "finance", "herd", "alerts")
+DOMAINS = ("soil", "milk", "health", "repro", "ration", "fodder", "finance", "herd", "alerts")
 
 _AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
@@ -43,6 +43,10 @@ def _prev_month_bounds(ref: date) -> tuple[date, date]:
 
 # Domain keyword patterns (norm-normalized: Arabic alef/ta marbuta/ya unified, lowercase ASCII without accents)
 _DOMAIN_PATTERNS: dict[str, tuple[tuple[str, int], ...]] = {
+    "soil": (
+        (r"\b(?:soil|soils|sol|sols|terroir|pedolog\w*|npk|nitrogen|azote|phosphor\w*|potassium|ph|salinit\w*|ec|tds|vwc|matric\s+potential|potentiel\s+matriciel|water\s+tension|tension\s+hydrique|soil\s+temp\w*|temperature\s+du\s+sol|amendment|amendement)\b", 4),
+        (r"(?:تربه|التربه|تحليل التربه|تحاليل التربه|فحص التربه|تقرير التربه|مخبر التربه|نيتروجين|ازوت|فوسفور|فسفور|بوتاسيوم|حموضه التربه|قلويه|ملوحه التربه|الموصليه|رطوبه التربه|شد الرطوبه|جهد مصفوفي|حراره التربه|تسميد التربه|صلاحيه التربه)", 4),
+    ),
     "milk": (
         (r"\b(?:milk|milking|yield|dairy|liters?|litres?|lactation|lait|laitiere|traite|rendement)\b", 3),
         (r"(?:حليب|الحليب|حلب|الحلب|ادرار|الادرار|لتر|لترات)", 3),
@@ -435,7 +439,9 @@ def extract_slots(
 
     # Determine if query should prefer the universal query engine over narrow legacy intents
     prefer_query_engine = False
-    if has_health_signal and not (operation in {"compare", "count", "list"} and not ents.get("has_clinical_symptoms") and not ents.get("species") in {"sheep", "chicken", "camels", "turkey", "pigeons", "fish"}):
+    if top_domain == "soil":
+        prefer_query_engine = True
+    elif has_health_signal and not (operation in {"compare", "count", "list"} and not ents.get("has_clinical_symptoms") and not ents.get("species") in {"sheep", "chicken", "camels", "turkey", "pigeons", "fish"}):
         prefer_query_engine = False
     elif is_farm_query and top_domain != "ration" and operation in {"top", "bottom", "compare"}:
         prefer_query_engine = True

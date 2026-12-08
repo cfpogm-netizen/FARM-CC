@@ -3264,6 +3264,20 @@ ul.pedigree li.rel > span:first-child {
   margin-bottom: 8px;
 }
 
+/* Panel body flex alignment so sibling panels match height cleanly even with empty states */
+.dash-panel > .panel-body {
+  display: flex;
+  flex-direction: column;
+}
+.dash-panel > .panel-body > .empty-state {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 210px;
+}
+
 /* Glass theme compatibility when dashboard cards sit in/alongside glass containers */
 .is-theme-glass .dash-kpi-card,
 .is-theme-glass .dash-panel,
@@ -3273,11 +3287,25 @@ ul.pedigree li.rel > span:first-child {
   -webkit-backdrop-filter: blur(12px) saturate(130%);
   backdrop-filter: blur(12px) saturate(130%);
 }
+.is-theme-glass .dash-chart-stats,
+.is-theme-glass .dash-pulse-tile,
+.is-theme-glass .dash-sev-box,
+.is-theme-glass .chart-donut-item {
+  background: rgba(255, 255, 255, .52);
+  border-color: rgba(255, 255, 255, .62);
+}
 [data-theme="dark"] .is-theme-glass .dash-kpi-card,
 [data-theme="dark"] .is-theme-glass .dash-panel,
 [data-theme="dark"] .is-theme-glass .dash-atelier-card {
   background: linear-gradient(135deg, rgba(30, 47, 39, .82) 0%, rgba(16, 27, 22, .72) 100%);
   border-color: rgba(169, 194, 179, .24);
+}
+[data-theme="dark"] .is-theme-glass .dash-chart-stats,
+[data-theme="dark"] .is-theme-glass .dash-pulse-tile,
+[data-theme="dark"] .is-theme-glass .dash-sev-box,
+[data-theme="dark"] .is-theme-glass .chart-donut-item {
+  background: rgba(17, 31, 24, .64);
+  border-color: rgba(169, 194, 179, .22);
 }
 
 @media (prefers-reduced-motion: reduce) {

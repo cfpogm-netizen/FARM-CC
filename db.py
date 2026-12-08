@@ -2437,17 +2437,22 @@ class DB:
         destination.parent.mkdir(parents=True, exist_ok=True)
         headers = template_headers(language)
         if destination.suffix.lower() in {".xlsx", ".xlsm"}:
-            import openpyxl
-            workbook = openpyxl.Workbook()
-            sheet = workbook.active
             try:
                 from localization import translated
-                sheet.title = translated("Effectif", language)[:31]
+                sheet_title = translated("Effectif", language)[:31]
             except Exception:
-                sheet.title = "Effectif"
-            sheet.sheet_view.rightToLeft = language == "ar"
-            sheet.append(headers)
-            workbook.save(destination)
+                sheet_title = "Effectif"
+            try:
+                import openpyxl
+                workbook = openpyxl.Workbook()
+                sheet = workbook.active
+                sheet.title = sheet_title
+                sheet.sheet_view.rightToLeft = language == "ar"
+                sheet.append(headers)
+                workbook.save(destination)
+            except ImportError:
+                from services._xlsx_fallback import write_xlsx
+                write_xlsx(destination, [{"title": sheet_title, "rows": [headers], "rtl": language == "ar"}])
             return destination
         with open(destination, "w", newline="", encoding="utf-8-sig") as target:
             writer = csv.writer(target)

@@ -687,10 +687,13 @@ def get_species_settings(db, code: str) -> dict:
     # Modules optionnels : booléens, avec repli sur les valeurs par défaut.
     raw_mods = merged.get("modules") if isinstance(merged.get("modules"), dict) else {}
     default_mods = _default_modules(code)
-    merged["modules"] = {
+    mods_out = {
         key: bool(raw_mods.get(key, default_mods.get(key, False)))
         for key in ANIMAL_MODULE_KEYS
     }
+    if raw_mods.get("resting_place") or raw_mods.get("habitats"):
+        mods_out["groups"] = True
+    merged["modules"] = mods_out
 
     merged["list_config"] = _normalize_list_config(
         merged.get("list_config"), defaults.get("list_config")
@@ -780,7 +783,7 @@ def _module_route(code: str, module_key: str) -> str:
         return "sheep_program"
     if code == "cows":
         return {
-            "resting_place": "species/cows/resting_place",
+            "resting_place": "species/cows/groups",
             "habitats": "pens",
             "groups": "species/cows/groups",
             "genealogy": "herd/genealogy",
@@ -790,8 +793,8 @@ def _module_route(code: str, module_key: str) -> str:
             "phase_rules": "species/cows/settings",
         }.get(module_key, f"species/cows/{module_key}")
     return {
-        "resting_place": f"species/{code}/resting_place",
-        "habitats": f"species/{code}/habitats",
+        "resting_place": f"species/{code}/groups",
+        "habitats": f"species/{code}/groups",
         "groups": f"species/{code}/groups",
         "genealogy": f"species/{code}/genealogy",
         "growth": f"species/{code}/growth",
@@ -943,18 +946,18 @@ def resolve_species_menu(db, species_row, settings_doc: dict | None = None) -> l
         })
     # Optional Lego modules enabled for this species (only dedicated view modules).
     mods = settings.get("modules") or {}
-    is_pond = row.get("habitat_type") == "pond" or code == "fish"
     module_menu_defs = (
-        ("resting_place", "Lieux de repos", "أماكن الراحة", "pens"),
-        ("groups", "Groupes", "المجموعات", "pens"),
+        ("groups", "Groupes & lieux de repos", "المجموعات وأماكن الراحة", "pens"),
         ("genealogy", "Généalogie", "النسب", "tag"),
         ("growth", "Croissance & GMQ", "النمو", "scale"),
-        ("habitats", "Bassins" if is_pond else "Habitats", "الأحواض" if is_pond else "الموائل", "pond" if is_pond else "pens"),
         ("tasks", "Tâches", "المهام", "tasks"),
         ("sheep_program", "Programme reproduction", "برنامج التكاثر", "calendar"),
     )
     for m_idx, (mkey, mlbl_fr, mlbl_ar, mic) in enumerate(module_menu_defs):
-        if not mods.get(mkey):
+        if mkey == "groups":
+            if not (mods.get("groups") or mods.get("resting_place") or mods.get("habitats")):
+                continue
+        elif not mods.get(mkey):
             continue
         route = _module_route(code, mkey)
         if route in seen_routes:
@@ -1205,9 +1208,16 @@ def save_species_settings(db, code: str, data: dict) -> dict:
     # Validate & normalize optional modules (booleans only).
     mods = dict(current.get("modules") or _default_modules(code))
     if isinstance(data.get("modules"), dict):
+        in_mods = data["modules"]
         for key in ANIMAL_MODULE_KEYS:
-            if key in data["modules"]:
-                mods[key] = bool(data["modules"].get(key))
+            if key in in_mods:
+                mods[key] = bool(in_mods.get(key))
+        if in_mods.get("resting_place") and "groups" not in in_mods:
+            mods["groups"] = True
+        if in_mods.get("habitats") and "groups" not in in_mods:
+            mods["groups"] = True
+        elif "groups" in in_mods and "habitats" not in in_mods:
+            mods["habitats"] = bool(in_mods.get("groups"))
 
     # Validate & normalize menu personalisation (base items + custom sections)
     menu_cfg = _normalize_menu_config(

@@ -283,15 +283,39 @@ def _cell_value(value):
 def export_excel(report, comparison_rows=None, out_path=None, language="fr") -> Path:
     """Même contenu au format Excel (openpyxl) : feuille « Rapport » (sections, clés/valeurs)
     et feuille « Comparaison ». L'arabe est écrit tel quel : Excel le façonne lui-même."""
-    import openpyxl
-    from openpyxl.styles import Font, PatternFill
-
     period = report.get("period") or {}
     period_key = str(period.get("type") or "monthly")
     period_label = _tr({"monthly": "mensuel", "semi_annual": "semestriel",
                         "annual": "annuel"}.get(period_key, period_key), language)
     out = Path(out_path) if out_path else Path(f"rapport_{period.get('type', 'mensuel')}.xlsx")
     out.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        import openpyxl
+        from openpyxl.styles import Font, PatternFill
+    except ImportError:
+        from services._xlsx_fallback import write_xlsx
+        report_rows = [
+            [f"{_tr('Animals farm', language)} — {_tr('Rapport', language).lower()} {period_label}"],
+            [f"{_tr('Période', language)} : {period.get('start')} → {period.get('end')} ({period.get('days')} {_tr('jours', language)})", ""],
+        ]
+        for name, values in (report.get("sections") or {}).items():
+            report_rows.append([])
+            report_rows.append([_tr(SECTION_LABELS.get(name, name), language)])
+            for key, value in (values or {}).items():
+                report_rows.append([key, _cell_value(value)])
+        sheets = [{"title": _tr("Rapport", language), "rows": report_rows, "rtl": language == "ar"}]
+        if comparison_rows:
+            comp_rows = [[_tr(h, language) for h in COMPARE_HEADERS]]
+            for row in comparison_rows:
+                better = _tr({True: "meilleure", False: "pire"}.get(row.get("better"), "—"), language)
+                comp_rows.append([
+                    row.get("key", ""), _cell_value(row.get("value")), _cell_value(row.get("previous")),
+                    _cell_value(row.get("difference")), row.get("pct_change"), better,
+                ])
+            sheets.append({"title": _tr("Comparaison", language), "rows": comp_rows, "rtl": language == "ar"})
+        write_xlsx(out, sheets)
+        return out
 
     workbook = openpyxl.Workbook()
     sheet = workbook.active

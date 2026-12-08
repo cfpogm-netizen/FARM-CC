@@ -330,12 +330,9 @@ PRODUCTION_CALCULATION_KEYS = {m["key"] for m in PRODUCTION_CALCULATION_METHODS}
 ANIMAL_MODULE_CATALOG = [
     {"key": "genealogy", "label_fr": "Généalogie", "label_ar": "النسب", "icon": "tag", "default": False,
      "description_fr": "Pedigree, parents et consanguinité.", "description_ar": "النسب والآباء والأم."},
-    {"key": "groups", "label_fr": "Groupes", "label_ar": "المجموعات", "icon": "pens", "default": False,
-     "description_fr": "Partition manuelle ou par conditions définies par l’utilisateur.", "description_ar": "تقسيم يدوي أو بشروط."},
-    {"key": "resting_place", "label_fr": "Lieux de repos", "label_ar": "أماكن الراحة", "icon": "pens", "default": False,
-     "description_fr": "Étables, parcs, enclos et autres lieux de repos configurables.", "description_ar": "الإسطبلات والحظائر وأماكن الراحة."},
-    {"key": "habitats", "label_fr": "Habitats", "label_ar": "الموائل", "icon": "pens", "default": False,
-     "description_fr": "Gestion avancée des habitats (formes, capacités).", "description_ar": "إدارة متقدمة للموائل."},
+    {"key": "groups", "label_fr": "Groupes & lieux de repos", "label_ar": "المجموعات وأماكن الراحة", "icon": "pens", "default": False,
+     "description_fr": "Groupes manuels ou conditionnels, habitats, étables, parcs et lieux de repos.",
+     "description_ar": "مجموعات يدوية أو شرطية والموائل والإسطبلات والحظائر وأماكن الراحة."},
     {"key": "growth", "label_fr": "Croissance", "label_ar": "النمو", "icon": "scale", "default": False,
      "description_fr": "Courbes de poids et objectifs de croissance.", "description_ar": "منحنيات الوزن وأهداف النمو."},
     {"key": "rations", "label_fr": "Rations", "label_ar": "الحصص", "icon": "ration", "default": False,
@@ -347,8 +344,11 @@ ANIMAL_MODULE_CATALOG = [
     {"key": "sheep_program", "label_fr": "Programme de reproduction", "label_ar": "برنامج التكاثر", "icon": "calendar", "default": False,
      "description_fr": "Programme de reproduction avancé (cycles, lots).", "description_ar": "برنامج تكاثر متقدم."},
 ]
-ANIMAL_MODULE_KEYS = {m["key"] for m in ANIMAL_MODULE_CATALOG}
-ANIMAL_MODULE_DEFAULT = {m["key"]: bool(m["default"]) for m in ANIMAL_MODULE_CATALOG}
+_LEGACY_MODULE_KEYS = {"habitats"}
+ANIMAL_MODULE_KEYS = {m["key"] for m in ANIMAL_MODULE_CATALOG} | _LEGACY_MODULE_KEYS
+ANIMAL_MODULE_DEFAULT = {k: False for k in ANIMAL_MODULE_KEYS}
+for _m in ANIMAL_MODULE_CATALOG:
+    ANIMAL_MODULE_DEFAULT[_m["key"]] = bool(_m["default"])
 
 SPECIES_TEMPLATES = [
     {
@@ -384,7 +384,7 @@ SPECIES_TEMPLATES = [
         "tracking_mode": "individual",
         "patch": {
             "modules": {
-                "genealogy": True, "groups": True, "resting_place": True,
+                "genealogy": True, "groups": True,
                 "habitats": True, "growth": True, "rations": True,
                 "phase_rules": True, "tasks": True, "sheep_program": False,
             },
@@ -411,7 +411,7 @@ SPECIES_TEMPLATES = [
         "tracking_mode": "both",
         "patch": {
             "modules": {
-                "genealogy": True, "groups": True, "resting_place": True,
+                "genealogy": True, "groups": True,
                 "habitats": True, "growth": True, "rations": True,
                 "phase_rules": True, "tasks": True, "sheep_program": True,
             },
@@ -464,7 +464,7 @@ SPECIES_TEMPLATES = [
                 "scale_preset": "small_simple",
             },
             "modules": {
-                "genealogy": False, "groups": True, "resting_place": False,
+                "genealogy": False, "groups": True,
                 "habitats": True, "growth": False, "rations": True,
                 "phase_rules": True, "tasks": True, "sheep_program": False,
             },
@@ -510,7 +510,7 @@ SPECIES_TEMPLATES = [
                 "scale_preset": "small_simple",
             },
             "modules": {
-                "genealogy": False, "groups": True, "resting_place": False,
+                "genealogy": False, "groups": True,
                 "habitats": True, "growth": True, "rations": True,
                 "phase_rules": True, "tasks": True, "sheep_program": False,
             },
@@ -545,7 +545,7 @@ SPECIES_TEMPLATES = [
         "tracking_mode": "batch",
         "patch": {
             "modules": {
-                "genealogy": False, "groups": True, "resting_place": False,
+                "genealogy": False, "groups": True,
                 "habitats": True, "growth": True, "rations": True,
                 "phase_rules": True, "tasks": True, "sheep_program": False,
             },
@@ -578,7 +578,7 @@ SPECIES_TEMPLATES = [
         "tracking_mode": "batch",
         "patch": {
             "modules": {
-                "genealogy": False, "groups": False, "resting_place": False,
+                "genealogy": False, "groups": False,
                 "habitats": True, "growth": False, "rations": False,
                 "phase_rules": False, "tasks": True, "sheep_program": False,
             },

@@ -64,11 +64,10 @@
       ['nutrition', isCows ? 'fodder' : `species/${c}/nutrition`, t('Alimentation'), 'ration'],
       ['production', `species/${c}/production`, t('Revenus et consommation'), 'finance'],
     ];
-    if (mods.resting_place) chips.push(['resting_place', `species/${c}/resting_place`, t('Lieux de repos'), 'pens']);
-    if (mods.groups) chips.push(['groups', `species/${c}/groups`, t('Groupes'), 'herd']);
+    if (mods.groups || mods.resting_place || mods.habitats) chips.push(['groups', `species/${c}/groups`, t('Groupes & lieux de repos'), 'pens']);
     if (mods.genealogy) chips.push(['genealogy', isCows ? 'herd/genealogy' : `species/${c}/genealogy`, t('Généalogie'), 'tag']);
     if (mods.growth) chips.push(['growth', isCows ? 'milk/growth' : `species/${c}/growth`, t('Croissance & GMQ'), 'scale']);
-    if (mods.habitats) chips.push(['habitats', isCows ? 'pens' : `species/${c}/habitats`, isFish ? t('Bassins') : t('Habitats'), isFish ? 'pond' : 'pens']);
+    if (isCows && mods.habitats) chips.push(['habitats', 'pens', t('Parcs'), 'pens']);
     if (mods.tasks) chips.push(['tasks', isCows ? 'herd/tasks' : `species/${c}/tasks`, t('Tâches'), 'tasks']);
     if (mods.sheep_program) chips.push(['sheep_program', 'sheep_program', t('Programme agnelage'), 'calendar']);
     chips.push(['settings', `species/${c}/settings`, t('Paramètres'), 'settings']);
@@ -139,6 +138,7 @@
 
   function renderGroupsTab(d) {
     const sp = d.species || {};
+    const isFish = sp.code === 'fish' || sp.habitat_type === 'pond';
     const spSet = d.spSettings || d.species_settings || {};
     const ev = d.groupsEval || d.groups_summary || { groups: [], ungrouped_animals: [], legacy_cow_groups: [] };
     const groups = ev.groups || [];
@@ -148,12 +148,22 @@
     const condCount = groups.filter(g => !g.is_manual).length;
     const groupedHeads = groups.reduce((s, g) => s + Number(g.headcount || 0), 0);
 
+    const animals = (d.animals || []).filter(a => a.status === 'active');
+    const byPen = {};
+    animals.forEach(a => {
+      const k = a.pen_id == null ? 'none' : String(a.pen_id);
+      (byPen[k] = byPen[k] || []).push(a);
+    });
+    const placedHeads = animals.filter(a => a.pen_id != null).reduce((s, a) => s + Number(a.count || 1), 0);
+    const totalCap = habitats.reduce((s, h) => s + Number(h.capacity || 0), 0);
+
     return html`
-      <dl class="kpi-strip">
-        <div><dt>${t('Groupes configurés')}</dt><dd>${fmt.int(groups.length)}</dd></div>
-        <div><dt>${t('Groupes conditionnels')}</dt><dd>${fmt.int(condCount)}</dd></div>
+      <dl class="kpi-strip five">
+        <div><dt>${t('Groupes configurés')}</dt><dd>${fmt.int(groups.length)}<small>${fmt.int(condCount)} ${t('Conditionnel')}</small></dd></div>
+        <div><dt>${isFish ? t('Bassins') : t('Lieux de repos / Enclos')}</dt><dd>${fmt.int(habitats.length)}</dd></div>
+        <div><dt>${t('Capacité totale')}</dt><dd>${fmt.int(totalCap)}</dd></div>
         <div><dt>${t('Effectif classé')}</dt><dd>${fmt.int(groupedHeads)}</dd></div>
-        <div><dt>${t('Non classés')}</dt><dd>${fmt.int(ungrouped.length)}</dd></div>
+        <div><dt>${t('Sujets placés')}</dt><dd>${fmt.int(placedHeads)}</dd></div>
       </dl>
       ${GT.section(t('Partitionnement & groupes de l’espèce'), html`
         <div class="toolbar">
@@ -189,6 +199,66 @@
           ${ungrouped.length > 24 ? html`<span class="muted">+${ungrouped.length - 24}</span>` : ''}
         </div>
       `) : ''}
+      ${GT.section(isFish ? t('Bassins & répartition') : t('Lieux de repos & répartition par enclos'), html`
+        <div class="toolbar">
+          <span class="muted grow">${isFish ? t('Gestion des bassins aquacoles : volume d’eau, profondeur, température, pH et oxygène dissous.') : t('Vue bâtiment et couchage : répartition des sujets/lots, capacités et dimensions des enclos.')}</span>
+          ${sp.code === 'cows' ? html`<button type="button" class="btn small" data-go="#/pens">${t('Ouvrir Parcs')}</button>` : ''}
+          <button type="button" class="btn small" data-add-animal>${icon('plus')}${t('Sujet / Lot')}</button>
+          <button type="button" class="btn primary" data-add-habitat>${icon('plus')}${isFish ? t('Nouveau bassin') : t('Nouvel enclos')}</button>
+        </div>
+        ${habitats.length ? html`<div class="shed-grid">
+          ${habitats.map(h => {
+            const occList = byPen[String(h.id)] || [];
+            const SHED_LIMIT = 8;
+            const title = `${h.code}${h.name ? ' — ' + h.name : ''}`;
+            const dimsLabel = (h.length_m && h.width_m) ? ` · ${fmt.num(h.length_m, 1)}×${fmt.num(h.width_m, 1)} m (${fmt.num(h.length_m * h.width_m, 1)} m²)` : '';
+            const occPct = h.capacity ? `${fmt.num(h.occupancy_pct || Math.round(((h.occupied || 0) / h.capacity) * 100), 0)}%` : '';
+            return html`<article class="shed-bay">
+              <div class="shed-roof" aria-hidden="true">
+                <svg class="shed-roof-svg" viewBox="0 0 400 20" preserveAspectRatio="none">
+                  <polygon class="shed-gable" points="0,20 200,2 400,20"></polygon>
+                  <polyline class="shed-eaves" points="0,20 200,2 400,20"></polyline>
+                </svg>
+              </div>
+              <div class="shed-head">
+                <h3 title="${title}">${title}</h3>
+                <span class="shed-count">${fmt.int(h.occupied || 0)}${h.capacity ? ` / ${fmt.int(h.capacity)}` : ''}${occPct ? ` (${occPct})` : ''}</span>
+              </div>
+              ${isFish ? html`<div class="pond-metrics" style="margin-bottom:8px">
+                <span>${t('Volume')}: <b>${fmt.num(h.volume_m3 || 0, 1)} m³</b></span>
+                <span>${t('Profondeur')}: <b>${h.depth_m != null ? fmt.num(h.depth_m, 2) + ' m' : '—'}</b></span>
+                <span>${t('Temp. eau')}: <b>${h.water_temp_c != null ? fmt.num(h.water_temp_c, 1) + ' °C' : '—'}</b></span>
+                <span>pH: <b>${h.water_ph != null ? fmt.num(h.water_ph, 2) : '—'}</b></span>
+                <span>O₂: <b>${h.dissolved_oxygen != null ? fmt.num(h.dissolved_oxygen, 1) + ' mg/L' : '—'}</b></span>
+              </div>` : ''}
+              <div class="shed-yard">
+                ${occList.length
+                  ? html`<div class="tag-row tight shed-tags">${occList.slice(0, SHED_LIMIT).map(a => a.is_legacy_cattle && a.legacy_kind && a.legacy_id
+                    ? html`<button type="button" class="tag sm p-open" data-go="#/animal/${a.legacy_kind}/${a.legacy_id}">${a.tag_or_batch}</button>`
+                    : html`<button type="button" class="tag sm p-open" data-edit-animal="${a.id}">${a.tag_or_batch}${Number(a.count || 1) > 1 ? ` ×${a.count}` : ''}</button>`)}</div>`
+                  : html`<p class="shed-empty">${t('Espace vide.')}</p>`}
+              </div>
+              ${h.notes ? html`<p class="muted" style="margin:6px 0 4px;font-size:12px">${h.notes}</p>` : ''}
+              <div class="shed-gate">
+                <span class="shed-period">${t(HABITAT_LABELS[h.habitat_type] || h.habitat_type || 'Enclos')}${dimsLabel}</span>
+                <div class="row-actions">
+                  <button type="button" class="btn small" data-edit-habitat="${h.id}">${t('Modifier')}</button>
+                  <button type="button" class="btn small ghost" data-del-habitat="${h.id}">${t('Supprimer')}</button>
+                  ${occList.length > SHED_LIMIT ? html`<button type="button" class="btn small shed-all-btn" data-more-resting="${h.id}">${t('Voir tout ({n})', { n: occList.length })}</button>` : ''}
+                </div>
+              </div>
+            </article>`;
+          })}
+        </div>` : GT.empty(isFish ? t('Aucun bassin enregistré') : t('Aucun enclos enregistré'), t('Créez un enclos ou un abri pour répartir les sujets.'))}
+        ${(byPen.none || []).length ? html`<div style="margin-top:12px">
+          <div class="muted" style="margin-bottom:6px">${t('Sujets / lots sans emplacement ({n})', { n: byPen.none.length })}</div>
+          <div class="tag-row">
+            ${byPen.none.map(a => a.is_legacy_cattle && a.legacy_kind && a.legacy_id
+              ? html`<button type="button" class="tag sm p-open" data-go="#/animal/${a.legacy_kind}/${a.legacy_id}">${a.tag_or_batch}</button>`
+              : html`<button type="button" class="tag sm p-open" data-edit-animal="${a.id}">${a.tag_or_batch}${Number(a.count || 1) > 1 ? ` ×${a.count}` : ''}</button>`)}
+          </div>
+        </div>` : ''}
+      `)}
       ${sp.code === 'cows' && legacy.length ? GT.section(t('Groupes physiologiques bovins (hérités)'), html`
         <div class="toolbar">
           <span class="muted grow">${t('{n} groupe(s) bovins gérés dans Parcs & Enclos.', { n: legacy.length })}</span>
@@ -317,72 +387,7 @@
   }
 
   function renderRestingPlaceTab(d) {
-    const sp = d.species || {};
-    const isFish = sp.code === 'fish' || sp.habitat_type === 'pond';
-    const habitats = d.habitats || [];
-    const animals = (d.animals || []).filter(a => a.status === 'active');
-    const byPen = {};
-    animals.forEach(a => {
-      const k = a.pen_id == null ? 'none' : String(a.pen_id);
-      (byPen[k] = byPen[k] || []).push(a);
-    });
-    const placedHeads = animals.filter(a => a.pen_id != null).reduce((s, a) => s + Number(a.count || 1), 0);
-    const unassignedHeads = (byPen.none || []).reduce((s, a) => s + Number(a.count || 1), 0);
-    const totalCap = habitats.reduce((s, h) => s + Number(h.capacity || 0), 0);
-
-    return html`
-      <dl class="kpi-strip">
-        <div><dt>${isFish ? t('Bassins') : t('Lieux de repos / Enclos')}</dt><dd>${fmt.int(habitats.length)}</dd></div>
-        <div><dt>${t('Capacité totale')}</dt><dd>${fmt.int(totalCap)}</dd></div>
-        <div><dt>${t('Sujets placés')}</dt><dd>${fmt.int(placedHeads)}</dd></div>
-        <div><dt>${t('Non assignés')}</dt><dd>${fmt.int(unassignedHeads)}</dd></div>
-      </dl>
-      <div class="toolbar">
-        <span class="muted grow">${t('Vue bâtiment et couchage : répartition des sujets/lots dans les espaces disponibles.')}</span>
-        ${sp.code === 'cows' ? html`<button type="button" class="btn small" data-go="#/pens">${t('Ouvrir Parcs')}</button>` : html`<button type="button" class="btn small" data-go="#/species/${sp.code}/habitats">${icon('pens')}${isFish ? t('Bassins') : t('Habitats')}</button>`}
-        <button type="button" class="btn small" data-add-animal>${icon('plus')}${t('Sujet / Lot')}</button>
-        <button type="button" class="btn primary" data-add-habitat>${icon('plus')}${isFish ? t('Nouveau bassin') : t('Nouvel enclos')}</button>
-      </div>
-      ${habitats.length ? html`<div class="shed-grid">
-        ${habitats.map(h => {
-          const occList = byPen[String(h.id)] || [];
-          const SHED_LIMIT = 8;
-          const title = `${h.code}${h.name ? ' — ' + h.name : ''}`;
-          return html`<article class="shed-bay">
-            <div class="shed-roof" aria-hidden="true">
-              <svg class="shed-roof-svg" viewBox="0 0 400 20" preserveAspectRatio="none">
-                <polygon class="shed-gable" points="0,20 200,2 400,20"></polygon>
-                <polyline class="shed-eaves" points="0,20 200,2 400,20"></polyline>
-              </svg>
-            </div>
-            <div class="shed-head">
-              <h3 title="${title}">${title}</h3>
-              <span class="shed-count">${fmt.int(h.occupied || 0)}${h.capacity ? ` / ${fmt.int(h.capacity)}` : ''}</span>
-            </div>
-            ${GT.renderHabitatShape ? GT.renderHabitatShape(h.shape || 'rectangle', h.habitat_type || 'pen', h) : ''}
-            <div class="shed-yard">
-              ${occList.length
-                ? html`<div class="tag-row tight shed-tags">${occList.slice(0, SHED_LIMIT).map(a => a.is_legacy_cattle && a.legacy_kind && a.legacy_id
-                  ? html`<button type="button" class="tag sm p-open" data-go="#/animal/${a.legacy_kind}/${a.legacy_id}">${a.tag_or_batch}</button>`
-                  : html`<button type="button" class="tag sm p-open" data-edit-animal="${a.id}">${a.tag_or_batch}${Number(a.count || 1) > 1 ? ` ×${a.count}` : ''}</button>`)}</div>`
-                : html`<p class="shed-empty">${t('Espace vide.')}</p>`}
-            </div>
-            <div class="shed-gate">
-              <span class="shed-period">${t(HABITAT_LABELS[h.habitat_type] || h.habitat_type || 'Enclos')}</span>
-              <button type="button" class="btn small" data-edit-habitat="${h.id}">${t('Modifier')}</button>
-              ${occList.length > SHED_LIMIT ? html`<button type="button" class="btn small shed-all-btn" data-more-resting="${h.id}">${t('Voir tout ({n})', { n: occList.length })}</button>` : ''}
-            </div>
-          </article>`;
-        })}
-      </div>` : GT.empty(isFish ? t('Aucun bassin enregistré') : t('Aucun enclos enregistré'), t('Créez un enclos ou un abri pour répartir les sujets.'))}
-      ${(byPen.none || []).length ? GT.section(t('Sujets / lots sans emplacement ({n})', { n: byPen.none.length }), html`
-        <div class="tag-row">
-          ${byPen.none.map(a => a.is_legacy_cattle && a.legacy_kind && a.legacy_id
-            ? html`<button type="button" class="tag sm p-open" data-go="#/animal/${a.legacy_kind}/${a.legacy_id}">${a.tag_or_batch}</button>`
-            : html`<button type="button" class="tag sm p-open" data-edit-animal="${a.id}">${a.tag_or_batch}${Number(a.count || 1) > 1 ? ` ×${a.count}` : ''}</button>`)}
-        </div>
-      `) : ''}
-    `;
+    return renderGroupsTab(d);
   }
 
   function renderGenealogyTab(d) {

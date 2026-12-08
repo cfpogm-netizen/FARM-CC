@@ -127,31 +127,39 @@ class ReportsMixin:
         """Export Excel d'une table secondaire, comme les boutons « Exporter Excel » classiques."""
         import io
 
-        import openpyxl
-        from openpyxl.styles import Font, PatternFill
-
         spec = schema.spec(table)
         lang = str(self._cfg().get("language") or "fr")
         rows = [self._enrich_record(table, row) for row in self.db.rows(table, spec.get("order", "id"))]
         columns = spec["columns"]
-        workbook = openpyxl.Workbook()
-        sheet = workbook.active
         title_src = self.AUDIT_TABLE_LABELS_AR.get(table, self._table_label(table)) if lang == "ar" else self._table_label(table)
-        sheet.title = (title_src or ("البيانات" if lang == "ar" else "Données"))[:31]
-        sheet.sheet_view.rightToLeft = lang == "ar"
+        sheet_title = (title_src or ("البيانات" if lang == "ar" else "Données"))[:31]
         headers = [_ar_text(column["label"], lang) for column in columns]
-        sheet.append(headers)
-        for cell in sheet[1]:
-            cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="2F6F4E")
-        for row in rows:
-            sheet.append([self._export_cell(row, column, lang) for column in columns])
-        for index, column in enumerate(columns, 1):
-            width = max([len(str(headers[index - 1]))] + [len(str(self._export_cell(row, column, lang) or "")) for row in rows])
-            sheet.column_dimensions[openpyxl.utils.get_column_letter(index)].width = min(48, max(10, width + 2))
-        sheet.freeze_panes = "A2"
         buffer = io.BytesIO()
-        workbook.save(buffer)
+        try:
+            import openpyxl
+            from openpyxl.styles import Font, PatternFill
+
+            workbook = openpyxl.Workbook()
+            sheet = workbook.active
+            sheet.title = sheet_title
+            sheet.sheet_view.rightToLeft = lang == "ar"
+            sheet.append(headers)
+            for cell in sheet[1]:
+                cell.font = Font(bold=True, color="FFFFFF")
+                cell.fill = PatternFill("solid", fgColor="2F6F4E")
+            for row in rows:
+                sheet.append([self._export_cell(row, column, lang) for column in columns])
+            for index, column in enumerate(columns, 1):
+                width = max([len(str(headers[index - 1]))] + [len(str(self._export_cell(row, column, lang) or "")) for row in rows])
+                sheet.column_dimensions[openpyxl.utils.get_column_letter(index)].width = min(48, max(10, width + 2))
+            sheet.freeze_panes = "A2"
+            workbook.save(buffer)
+        except ImportError:
+            from services._xlsx_fallback import write_xlsx
+            data_rows = [headers] + [
+                [self._export_cell(row, column, lang) for column in columns] for row in rows
+            ]
+            write_xlsx(buffer, [{"title": sheet_title, "rows": data_rows, "rtl": lang == "ar"}])
         name = f"{table}_{self.today.isoformat()}.xlsx"
         return {"name": name,
                 "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

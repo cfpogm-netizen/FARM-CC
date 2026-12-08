@@ -36,17 +36,15 @@
           <div class="toolbar">${taskTabs}</div>
           ${P.tasks.view(d.tasks, true)}`;
       }
-      const kinds = [['cow', 'Vaches', d.counts.cows], ['heifer', 'Génisses', d.counts.heifers], ['calf', 'Veaux', d.counts.calves], ['effectif', 'Effectif', null], ['genealogy', 'Généalogie', null], ['plan', 'Planification', null]];
+      if (d.kind === 'genealogy') {
+        return P.genealogy.view(d.gen, false);
+      }
+      const kinds = [['cow', 'Vaches', d.counts.cows], ['heifer', 'Génisses', d.counts.heifers], ['calf', 'Veaux', d.counts.calves], ['effectif', 'Effectif', null], ['plan', 'Planification', null]];
       const tabs = html`<div class="tabs" role="tablist">${kinds.map(([k, l, n]) => html`<button role="tab" aria-selected="${k === d.kind}" data-go="#/herd/${k}">${t(l)}${n != null ? raw(`<span class="n">${n}</span>`) : ''}</button>`)}</div>`;
       if (d.kind === 'effectif') {
         return html`${head(t('Troupeau'), t('Effectif jour par jour, naissances prévues et phases de lactation.'), '')}
           <div class="toolbar">${tabs}</div>
           ${P.effectif.view(d.eff, true)}`;
-      }
-      if (d.kind === 'genealogy') {
-        return html`${head(t('Troupeau'), t('Arbre des origines sur trois générations et descendance avec GMQ.'), '')}
-          <div class="toolbar">${tabs}</div>
-          ${P.genealogy.view(d.gen, true)}`;
       }
       if (d.kind === 'plan') {
         return html`${head(t('Troupeau'), t('Groupes de vaches, lots de veaux et paramètres de planification : données de la page Fourrages, conservées et modifiables ici.'), '')}

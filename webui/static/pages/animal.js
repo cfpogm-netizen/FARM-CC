@@ -349,19 +349,12 @@
       return Object.assign({}, data, { spec, kind: 'health' });
     },
     view(d) {
-      const tabs = html`<div class="tabs" role="tablist" style="margin-bottom:16px">
-        <button type="button" role="tab" aria-selected="${d.kind !== 'tasks'}" data-go="#/health">${t('Santé')}</button>
-        <button type="button" role="tab" aria-selected="${d.kind === 'tasks'}" data-go="#/health/tasks">${t('Tâches des vaches')}</button>
-      </div>`;
       if (d.kind === 'tasks') {
-        return html`${head(t('Santé'), t('Soins, contrôles et rappels du troupeau.'), '')}
-          <div class="toolbar">${tabs}</div>
-          ${P.tasks.view(d.tasks, true)}`;
+        return P.tasks.view(d.tasks, false);
       }
       const scc = d.scc.map(x => ({ x: fmt.parse(x.day).getTime(), y: x.value, tip: `<b>${fmt.int(x.value)}</b> ${esc(t('/ml'))} · ${esc(x.number || '')} · ${esc(fmt.date(x.day))}` }));
       const WD_MAX = 5, EV_MAX = 12, CAMP_MAX = 4;
       return html`${head(t('Santé'), t('Maladies, traitements, vaccinations et délais d\'attente.'), html`${btn('health', t('Enregistrer un événement'), 'primary', 'plus')}<button class="btn" data-campaign-add>${t('Nouvelle campagne')}</button>`)}
-        <div class="toolbar">${tabs}</div>
         <div id="health-intervention-slot"></div>
         ${section(t("Lait à écarter"), panel('', d.withdrawals.length ? html`${d.withdrawals.slice(0, WD_MAX).map(w => html`<div class="row-line">${tag({ id: w.animal_id, kind: w.animal_type, number: w.animal_number, phase: 'open' }, { size: 'sm', plain: 1 })}<div class="grow"><b>${evLabel(w.event_type)}</b><div class="sub">${w.details || ''}</div></div><span class="pill red">${t("jusqu'au {d}", { d: fmt.date(w.withdrawal_until, { day: 'numeric', month: 'long' }) })}</span></div>`)}` : html`<p class="muted">${t("Aucun délai d'attente en cours : tout le lait peut être livré.")}</p>`,
           { foot: moreBtn('health-wd', d.withdrawals.length, WD_MAX) }), d.withdrawals.length || '')}
