@@ -2098,7 +2098,17 @@ class DB:
             self.insert("ration_items", {"ration_id": ration_id, **item})
         return ration_id
 
-    def add_care_task(self, animal_type: str, animal_id: int, title: str, due_date, details=None) -> int:
+    def add_care_task(
+        self,
+        animal_type: str,
+        animal_id: int,
+        title: str,
+        due_date,
+        details=None,
+        *,
+        source: str | None = None,
+        stage_key: str | None = None,
+    ) -> int:
         parsed = L.parse_date(due_date)
         animal_type = str(animal_type or "").strip()
         try:
@@ -2126,10 +2136,20 @@ class DB:
                 valid_animal = False
         if not valid_animal or not title.strip() or parsed is None:
             raise ValueError("Animal, tâche et échéance sont obligatoires.")
-        return self.insert("care_tasks", {
-            "animal_type": animal_type, "animal_id": animal_id, "title": title.strip(),
-            "due_date": parsed.isoformat(), "details": details,
-        })
+        payload = {
+            "animal_type": animal_type,
+            "animal_id": animal_id,
+            "title": title.strip(),
+            "due_date": parsed.isoformat(),
+            "details": details,
+        }
+        if source is not None:
+            self._ensure_column("care_tasks", "source", "TEXT")
+            payload["source"] = source
+        if stage_key is not None:
+            self._ensure_column("care_tasks", "stage_key", "TEXT")
+            payload["stage_key"] = stage_key
+        return self.insert("care_tasks", payload)
 
     def record_milk_payment(self, day, liters: float, price_per_liter: float,
                             amount_paid: float = 0, details=None) -> int:

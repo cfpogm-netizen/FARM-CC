@@ -223,6 +223,7 @@ def build_neutral_settings(
             "low_feed_alert_days": alerts.get("low_feed_alert_days", 0),
             "withdrawal_alert_days": alerts.get("withdrawal_alert_days", 0),
             "stocking_density_alert_pct": alerts.get("stocking_density_alert_pct", 0.0),
+            "insemination_max_attempts": alerts.get("insemination_max_attempts", 4),
             "water_ph_min": alerts.get("water_ph_min"),
             "water_ph_max": alerts.get("water_ph_max"),
             "min_dissolved_oxygen": alerts.get("min_dissolved_oxygen"),

@@ -102,6 +102,33 @@ class OperationsMixin:
             if row is not None:
                 items.append({"animal_id": int(row["id"]),
                               "animal_number": str(row["number"] or ""), "kind": animal_type})
+        elif animal_type not in ("", "herd") and raw_animal not in ("", "0"):
+            with self.db._lock:
+                try:
+                    aid_num = int(raw_animal)
+                except ValueError:
+                    aid_num = None
+                row = None
+                if aid_num is not None:
+                    row = self.db.con.execute(
+                        "SELECT id, animal_type_code, tag_or_batch, name, pen_id FROM species_animals "
+                        "WHERE id=? AND LOWER(animal_type_code)=LOWER(?)",
+                        (aid_num, animal_type),
+                    ).fetchone()
+                if row is None:
+                    row = self.db.con.execute(
+                        "SELECT id, animal_type_code, tag_or_batch, name, pen_id FROM species_animals "
+                        "WHERE LOWER(animal_type_code)=LOWER(?) AND LOWER(tag_or_batch)=LOWER(?)",
+                        (animal_type, raw_animal),
+                    ).fetchone()
+            if row is not None:
+                if pen_id is None and row["pen_id"] not in (None, "", 0, "0"):
+                    pen_id = int(row["pen_id"])
+                items.append({
+                    "animal_id": int(row["id"]),
+                    "animal_number": str(row["tag_or_batch"] or row["name"] or ""),
+                    "kind": str(row["animal_type_code"] or animal_type),
+                })
         if not items:
             # General task (whole herd / no specific animal): a single item the
             # worker checks off — the tablet completes the task once all items

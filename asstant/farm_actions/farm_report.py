@@ -8,6 +8,7 @@ from ._common import (
     L,
     _detect_lang,
     _lbl,
+    _multi_species_report_metrics,
     _render,
     _resolve_today,
 )
@@ -17,7 +18,7 @@ def get_farm_report(
     intent_meta: dict[str, Any],
     context: dict[str, Any],
 ) -> tuple[str, dict[str, Any]]:
-    """Generate a summary report: herd counts, pregnant/dry cows, health withdrawals, low-yield alerts."""
+    """Generate a summary report: herd counts, other species, crops, warehouse, withdrawals, low-yield alerts."""
     lang = _detect_lang(context)
     today = _resolve_today(context)
     db = context.get("db")
@@ -35,6 +36,12 @@ def get_farm_report(
             "sick_or_withdrawal": 0, "low_threshold": low_threshold,
             "low_yield_count": 0, "low_yield_list": "—",
             "open_tasks": 0, "total_alerts": 0,
+            "species_animals_count": 0, "species_sick_count": 0,
+            "species_withdrawals": [], "species_production_qty": 0.0,
+            "species_production_revenue": 0.0,
+            "crops_active_count": 0, "crops_area_ha": 0.0, "crops_harvested_kg": 0.0,
+            "warehouse_items_count": 0, "warehouse_low_stock_count": 0,
+            "warehouse_total_value": 0.0,
         }
         return _render(intent_meta, "ok", lang, data), data
 
@@ -46,7 +53,9 @@ def get_farm_report(
 
     pregnant_cows = sum(1 for c in raw_cows if c.get("iaf"))
     dry_cows = sum(1 for c in raw_cows if c.get("dry_date") and (L._d(c, "dry_date") or today) <= today and not c.get("iaf"))
-    withdrawals = db.active_withdrawals(today)
+    cow_withdrawals = list(db.active_withdrawals(today))
+    ms = _multi_species_report_metrics(db, today)
+    withdrawals = cow_withdrawals + ms["species_withdrawals"]
     open_tasks = [t for t in db.rows("care_tasks") if not t.get("completed")]
 
     since = (today - timedelta(days=14)).isoformat()
@@ -72,6 +81,8 @@ def get_farm_report(
         + len(stats.get("alert_dg") or [])
         + len(stats.get("alert_heifer_dg") or [])
         + len(stats.get("alert_weaning") or [])
+        + len(ms["species_withdrawals"])
+        + ms["warehouse_low_stock_count"]
     )
 
     data = {
@@ -84,6 +95,18 @@ def get_farm_report(
         "calving_alerts": calving_alerts,
         "sick_or_withdrawal": len(withdrawals),
         "withdrawals": withdrawals,
+        "species_animals_count": ms["species_animals_count"],
+        "species_sick_count": ms["species_sick_count"],
+        "species_breakdown": ms["species_breakdown"],
+        "species_withdrawals": ms["species_withdrawals"],
+        "species_production_qty": ms["species_production_qty"],
+        "species_production_revenue": ms["species_production_revenue"],
+        "crops_active_count": ms["crops_active_count"],
+        "crops_area_ha": ms["crops_area_ha"],
+        "crops_harvested_kg": ms["crops_harvested_kg"],
+        "warehouse_items_count": ms["warehouse_items_count"],
+        "warehouse_low_stock_count": ms["warehouse_low_stock_count"],
+        "warehouse_total_value": ms["warehouse_total_value"],
         "low_threshold": round(low_threshold, 1),
         "low_yield_count": len(low_yield_cows),
         "low_yield_list": low_yield_list,
@@ -95,6 +118,10 @@ def get_farm_report(
             "cows": len(raw_cows),
             "heifers": len(raw_heifers),
             "calves": len(raw_calves),
+            "species_animals": ms["species_animals_count"],
+            "crops_active": ms["crops_active_count"],
+            "warehouse_items": ms["warehouse_items_count"],
+            "warehouse_low_stock": ms["warehouse_low_stock_count"],
             "pregnant": pregnant_cows,
             "dry": dry_cows,
             "withdrawals": len(withdrawals),

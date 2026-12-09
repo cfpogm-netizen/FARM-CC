@@ -173,18 +173,38 @@ class AddonsMixin:
             res["enabled"] = True
         return {**res, "addons": addons_loader.discover_addons()}
 
-    # ------------------------------------------------------------ AI Office .md
+    # ------------------------------------------------------------ AI Office
     @expose
-    def office_list(self, category: str | None = None) -> dict:
+    def office_list(self, category: str | None = None, service: str | None = None,
+                    include_system: bool = False) -> dict:
         cat = str(category).strip() if category else None
+        svc = str(service).strip() if service else None
         return {
-            "files": ai_harness.list_office_files(category=cat, include_agent_history=False),
+            "files": ai_harness.list_office_files(
+                category=cat,
+                service=svc,
+                include_agent_history=False,
+                include_system=bool(include_system),
+            ),
             "categories": list(ai_harness.OFFICE_CATEGORIES),
+            "services": list(ai_harness.OFFICE_SERVICE_KEYS),
         }
 
     @expose
     def office_read(self, rel_path: str) -> dict:
         return ai_harness.read_office_file(str(rel_path or ""))
+
+    @expose
+    def office_create_note(self, title: str = "", content: str = "",
+                           service: str = "general", priority: str = "normal",
+                           rel_path: str | None = None) -> dict:
+        return ai_harness.create_technician_note(
+            title=str(title or ""),
+            content=str(content or ""),
+            service=str(service or "general"),
+            priority=str(priority or "normal"),
+            rel_path=str(rel_path).strip() if rel_path else None,
+        )
 
     @expose
     def office_save(self, rel_path: str, content: str, category: str | None = "analysis") -> dict:

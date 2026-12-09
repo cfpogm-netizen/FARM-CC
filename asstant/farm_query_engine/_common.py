@@ -160,6 +160,82 @@ def _find_cow(db: Any, cow_id: Any) -> dict[str, Any] | None:
     return None
 
 
+def _safe_rows(db: Any, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+    if db is None:
+        return []
+    try:
+        return [dict(r) for r in db.con.execute(sql, params).fetchall()]
+    except Exception:
+        return []
+
+
+def _find_species_animal(
+    db: Any,
+    ref: Any,
+    species_code: str | None = None,
+) -> dict[str, Any] | None:
+    raw = str(ref or "").strip()
+    if not raw or db is None:
+        return None
+    params: list[Any] = []
+    clause = ""
+    if species_code:
+        clause = "LOWER(sa.animal_type_code)=LOWER(?) AND "
+        params.append(str(species_code).strip())
+    params.extend([raw, raw, raw])
+    rows = _safe_rows(
+        db,
+        f"""SELECT sa.*, at.name AS species_name_en, at.name_fr AS species_name_fr,
+                   at.name_ar AS species_name_ar, p.name AS pen_name, p.code AS pen_code
+            FROM species_animals sa
+            LEFT JOIN animal_types at ON at.code = sa.animal_type_code
+            LEFT JOIN pens p ON p.id = sa.pen_id
+            WHERE {clause}(LOWER(sa.tag_or_batch)=LOWER(?)
+                OR LOWER(COALESCE(sa.name,''))=LOWER(?)
+                OR CAST(sa.id AS TEXT)=?)
+            ORDER BY sa.status='active' DESC, sa.id DESC
+            LIMIT 1""",
+        tuple(params),
+    )
+    return rows[0] if rows else None
+
+
+def _species_active_withdrawals(db: Any, today: date) -> list[dict[str, Any]]:
+    day_iso = today.isoformat()
+    rows = _safe_rows(
+        db,
+        """SELECT h.*, sa.tag_or_batch, sa.name AS animal_name,
+                  at.name_fr AS species_name_fr, at.name_ar AS species_name_ar, at.name AS species_name_en
+           FROM species_health_logs h
+           LEFT JOIN species_animals sa ON sa.id = h.animal_ref_id
+           LEFT JOIN animal_types at ON at.code = h.animal_type_code
+           WHERE h.withdrawal_until IS NOT NULL AND TRIM(h.withdrawal_until) != ''
+             AND h.event_date <= ? AND ? <= h.withdrawal_until
+           ORDER BY h.withdrawal_until ASC, h.id DESC""",
+        (day_iso, day_iso),
+    )
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        num = str(r.get("tag_or_batch") or r.get("animal_name") or r.get("title") or r.get("animal_type_code") or "")
+        out.append({
+            **r,
+            "animal_type": r.get("animal_type_code") or "species_animal",
+            "animal_id": r.get("animal_ref_id"),
+            "animal_number": num,
+            "details": r.get("treatment") or r.get("title") or r.get("notes") or "",
+        })
+    return out
+
+
+def _low_stock_items(db: Any) -> list[dict[str, Any]]:
+    return _safe_rows(
+        db,
+        "SELECT * FROM warehouse_items "
+        "WHERE min_stock_threshold > 0 AND quantity <= min_stock_threshold "
+        "ORDER BY quantity ASC, name ASC",
+    )
+
+
 def _build_print_doc(title: str, subtitle: str, summary: str, tables: list[dict[str, Any]], chart: dict[str, Any] | None) -> dict[str, Any]:
     parts = [f"<p>{_esc(summary)}</p>"]
     if chart:

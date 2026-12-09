@@ -13,8 +13,42 @@ class AnimalsMixin:
     # --------------------------------------------------------------- herd
     @expose
     def herd(self, kind: str = "cow") -> list:
-        cfg, cows, heifers, calves = self._herd()
-        return {"cow": cows, "heifer": heifers, "calf": calves}[kind]
+        if kind in ("cow", "heifer", "calf"):
+            _, cows, heifers, calves = self._herd()
+            return {"cow": cows, "heifer": heifers, "calf": calves}[kind]
+        sp_code = str(kind or "").strip()
+        sp_type = self.db.con.execute(
+            "SELECT code FROM animal_types WHERE LOWER(code)=LOWER(?) LIMIT 1",
+            (sp_code,),
+        ).fetchone()
+        if sp_type is None:
+            raise KeyError(kind)
+        canon = str(sp_type["code"])
+        rows = self.db.con.execute(
+            """SELECT sa.*, p.name AS pen_name, p.code AS pen_code
+               FROM species_animals sa
+               LEFT JOIN pens p ON p.id = sa.pen_id
+               WHERE LOWER(sa.animal_type_code)=LOWER(?)
+               ORDER BY sa.status='active' DESC, sa.tag_or_batch ASC, sa.id ASC""",
+            (canon,),
+        ).fetchall()
+        return [
+            {
+                "id": int(r["id"]),
+                "kind": canon,
+                "species_code": canon,
+                "number": str(r["tag_or_batch"] or r["name"] or r["id"]),
+                "tag_or_batch": str(r["tag_or_batch"] or ""),
+                "name": str(r["name"] or ""),
+                "pen_id": r["pen_id"],
+                "pen_name": r["pen_name"] or "",
+                "pen_code": r["pen_code"] or "",
+                "count": int(r["count"] or 1),
+                "status": str(r["status"] or "active"),
+                "phase": "open" if str(r["status"] or "active") == "active" else "dry",
+            }
+            for r in rows
+        ]
 
     @expose
     def search(self, text: str) -> list:

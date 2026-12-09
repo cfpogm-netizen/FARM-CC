@@ -14,6 +14,7 @@ def calculate_production_metrics(
     head_count: Any = None,
     unit_price: Any = 0.0,
     revenue_amount: Any = None,
+    revenue_pinned: Any = None,
     disposition: str = "sold",
     allowed_methods: Iterable[str] = (),
 ) -> dict:
@@ -46,9 +47,8 @@ def calculate_production_metrics(
     elif uw not in (None, 0.0):
         computed_value = round(qty * uw, 3)
 
-    if revenue_amount not in (None, ""):
-        rev = round(to_pos_float(revenue_amount, "Revenu estimé / vente", 0.0), 2)
-    elif disp == "sold" and up > 0:
+    formula_rev = 0.0
+    if disp == "sold" and up > 0:
         billable = qty
         if calc_method in ("per_head", "per_animal") and (hc or uw not in (None, 0.0)):
             billable = computed_value if computed_value is not None else effective
@@ -56,9 +56,23 @@ def calculate_production_metrics(
             billable = computed_value if computed_value is not None else qty
         elif uw not in (None, 0.0) and computed_value is not None:
             billable = computed_value
-        rev = round(billable * up, 2)
+        formula_rev = round(billable * up, 2)
+
+    has_exp_rev = revenue_amount not in (None, "")
+    if revenue_pinned is not None:
+        explicit_pin = revenue_pinned in (True, 1, "1", "true", "True")
+        use_explicit_rev = explicit_pin and has_exp_rev
+        if use_explicit_rev:
+            rev = round(to_pos_float(revenue_amount, "Revenu estimé / vente", 0.0), 2)
+        else:
+            rev = formula_rev
+        is_pinned = bool(explicit_pin)
+    elif has_exp_rev:
+        rev = round(to_pos_float(revenue_amount, "Revenu estimé / vente", 0.0), 2)
+        is_pinned = bool(disp != "sold" or up <= 0 or abs(rev - formula_rev) > 0.01)
     else:
-        rev = 0.0
+        rev = formula_rev
+        is_pinned = False
 
     return {
         "quantity": qty,
@@ -68,7 +82,9 @@ def calculate_production_metrics(
         "unit_price": up,
         "effective_quantity": effective,
         "computed_value": computed_value,
+        "formula_revenue": formula_rev,
         "revenue_amount": rev,
+        "revenue_pinned": is_pinned,
     }
 
 

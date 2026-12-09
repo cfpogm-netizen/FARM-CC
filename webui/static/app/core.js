@@ -49,13 +49,19 @@
                   'À DIAGNOSTIQUER': 'À diagnostiquer', 'SEVRAGE PROCHE': 'Sevrage proche',
                   'ALERTE 4 INSÉMINATIONS': '4+ IA sans gestation : véto ou changer la paillette' };
   const KIND = { cow: 'Vache', heifer: 'Génisse', calf: 'Veau', herd: 'Troupeau' };
-  Object.assign(GT, { PHASE, ALERT, KIND });
+  const alertText = a => {
+    if (ALERT[a]) return t(ALERT[a]);
+    const m = /^ALERTE\s+(\d+)\s+INSÉMINATIONS$/i.exec(String(a || '').trim());
+    if (m) return Number(m[1]) === 4 ? t('4+ IA sans gestation : véto ou changer la paillette') : t('{k}+ IA sans gestation : véto ou changer la paillette', { k: m[1] });
+    return t(a);
+  };
+  Object.assign(GT, { PHASE, ALERT, KIND, alertText });
 
   GT.tag = (r, o) => {
     o = o || {};
     const n = String(r.number != null ? r.number : (r.tag_or_batch != null ? r.tag_or_batch : '—'));
     const fs = n.length > 7 ? 12 : n.length > 5 ? (o.size === 'lg' ? 24 : 13.5) : null;
-    const tip = [n, t(PHASE[r.phase] || ''), ...(r.alerts || []).map(a => t(ALERT[a] || a))].filter(Boolean).join('|');
+    const tip = [n, t(PHASE[r.phase] || ''), ...(r.alerts || []).map(alertText)].filter(Boolean).join('|');
     const style = [fs ? `font-size:${fs}px` : '', o.style || ''].filter(Boolean).join(';');
     const spMeta = !KIND[r.kind] && GT.meta && Array.isArray(GT.meta.animal_types)
       ? GT.meta.animal_types.find(x => x && x.code === r.kind)
@@ -71,7 +77,7 @@
       aria-label="${kindLbl} ${n}">${n}</a>`;
   };
   GT.phasePill = p => html`<span class="pill ${p}">${t(PHASE[p] || p)}</span>`;
-  GT.alertPills = list => (list || []).map(a => html`<span class="pill red">${t(ALERT[a] || a)}</span> `);
+  GT.alertPills = list => (list || []).map(a => html`<span class="pill red">${alertText(a)}</span> `);
   const PreloadUI = globalThis.PreloadUI || {};
   const PreloadBackend = globalThis.PreloadBackend || {};
   GT.preload = PreloadUI;

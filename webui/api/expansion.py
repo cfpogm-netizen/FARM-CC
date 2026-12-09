@@ -224,6 +224,10 @@ class ExpansionMixin:
         return fe.save_species_weight(self.db, code, dict(data or {}))
 
     @expose
+    def delete_species_weight(self, code: str, weight_id: int) -> dict:
+        return fe.delete_species_weight(self.db, code, int(weight_id))
+
+    @expose
     def sync_stage_health_tasks(self, code: str) -> dict:
         return fe.sync_stage_health_tasks(self.db, code, today=self.today)
 

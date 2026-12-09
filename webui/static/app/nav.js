@@ -254,7 +254,7 @@
       ],
     });
     const extItems = [
-      ['office', t('AI Office (.md)'), 'office'],
+      ['office', t('Bureau IA'), 'office'],
       ['addons', t('Addons & Matériel'), 'addon'],
     ];
     const dynAddons = (GT.addons && GT.addons.list) ? GT.addons.list() : [];

@@ -253,6 +253,7 @@
     _groupsConfigDraft: null,
     _activeGroupBucketId: '',
     _activeRuleMemberIds: null,
+    _growthAnimalId: '',
     _cowAddedPhases: [],
     _cowDrafts: {},
     _cowDeletedKeys: [],
@@ -292,6 +293,7 @@
         P.species._listFilter = null;
         P.species._activeGroupBucketId = '';
         P.species._activeRuleMemberIds = null;
+        P.species._growthAnimalId = '';
         P.species._customTypesDraft = null;
         P.species._stagesDraft = null;
         P.species._menuDraft = null;
@@ -783,6 +785,7 @@
               <div class="fld"><label>${t('Alerte stock aliments bas (jours)')}</label><input class="field-in" type="number" step="1" data-sp-field="alert_thresholds:low_feed_alert_days" value="${at.low_feed_alert_days == null ? '' : at.low_feed_alert_days}"></div>
               <div class="fld"><label>${t('Rappel délai d’attente (jours)')}</label><input class="field-in" type="number" step="1" data-sp-field="alert_thresholds:withdrawal_alert_days" value="${at.withdrawal_alert_days == null ? '' : at.withdrawal_alert_days}"></div>
               <div class="fld"><label>${t('Alerte densité max enclos (%)')}</label><input class="field-in" type="number" step="1" data-sp-field="alert_thresholds:stocking_density_alert_pct" value="${at.stocking_density_alert_pct == null ? '' : at.stocking_density_alert_pct}"></div>
+              <div class="fld"><label>${t('Seuil alerte IA répétées (tentatives)')}</label><input class="field-in" type="number" step="1" min="1" data-sp-field="alert_thresholds:insemination_max_attempts" value="${at.insemination_max_attempts == null ? 4 : at.insemination_max_attempts}"></div>
               ${isFish ? html`
                 <div class="fld"><label>${t('pH eau min')}</label><input class="field-in" type="number" step="0.1" data-sp-field="alert_thresholds:water_ph_min" value="${at.water_ph_min == null ? '' : at.water_ph_min}"></div>
                 <div class="fld"><label>${t('pH eau max')}</label><input class="field-in" type="number" step="0.1" data-sp-field="alert_thresholds:water_ph_max" value="${at.water_ph_max == null ? '' : at.water_ph_max}"></div>
@@ -883,7 +886,7 @@
               <button type="button" class="btn primary small" data-sp-add-stage>${icon('plus')}${t('Ajouter une étape')}</button>
             </div>
             <div class="table-wrap"><table class="t">
-              <thead><tr><th>${t('Phase / Étape')}</th><th>${t('Tranche d’âge')}</th><th>${t('Protocole / Vaccin')}</th><th class="n">${t('Isolement (j)')}</th><th class="n">${t('Attente (j)')}</th><th>${t('Notes')}</th><th></th></tr></thead>
+              <thead><tr><th>${t('Phase / Étape')}</th><th>${t('Tranche d’âge')}</th><th>${t('Protocole / Vaccin')}</th><th class="n">${t('Isolement (j)')}</th><th class="n">${t('Attente (j)')}</th><th class="n">${t('Rappel (j)')}</th><th>${t('Notes')}</th><th></th></tr></thead>
               <tbody>
                 ${stages.length ? stages.map((st, idx) => html`<tr class="static">
                   <td><input class="field-in" type="text" data-sp-stage="${idx}:stage" value="${st.stage || ''}"></td>
@@ -891,9 +894,10 @@
                   <td><input class="field-in" type="text" data-sp-stage="${idx}:vaccine_or_protocol" value="${st.vaccine_or_protocol || ''}"></td>
                   <td class="n"><input class="field-in in-sm" type="number" step="1" min="0" data-sp-stage="${idx}:isolation_days" value="${st.isolation_days == null ? 0 : st.isolation_days}"></td>
                   <td class="n"><input class="field-in in-sm" type="number" step="1" min="0" data-sp-stage="${idx}:withdrawal_days" value="${st.withdrawal_days == null ? 0 : st.withdrawal_days}"></td>
+                  <td class="n"><input class="field-in in-sm" type="number" step="1" min="0" data-sp-stage="${idx}:repeat_days" value="${st.repeat_days == null ? 0 : st.repeat_days}"></td>
                   <td><input class="field-in" type="text" data-sp-stage="${idx}:notes" value="${st.notes || ''}"></td>
                   <td class="n"><button type="button" class="btn small ghost" data-sp-del-stage="${idx}">${t('Supprimer')}</button></td>
-                </tr>`) : html`<tr class="static"><td colspan="7">${GT.empty(t('Aucune règle configurée'), '')}</td></tr>`}
+                </tr>`) : html`<tr class="static"><td colspan="8">${GT.empty(t('Aucune règle configurée'), '')}</td></tr>`}
               </tbody>
             </table></div>
           `);
@@ -917,6 +921,7 @@
       const isCows = sp.code === 'cows';
       const isFish = sp.code === 'fish' || sp.habitat_type === 'pond';
       const spSet = d.spSettings || d.species_settings || {};
+      const iaThreshold = Number((spSet.alert_thresholds && spSet.alert_thresholds.insemination_max_attempts) || (d.kpis && d.kpis.ia_threshold) || 4);
       const listMeta = resolveUiListMeta(sp, spSet);
       const listLabels = listMeta.labels || {};
       const habTitle = t(listMeta.habitat_title || HABITAT_LABELS[sp.habitat_type] || 'Enclos');
@@ -1562,7 +1567,7 @@
                   <button type="button" class="dash-pulse-tile ${iaRepeatCount ? 'is-crit' : 'is-ok'}" data-go="${listRoute}">
                     <span class="dash-pulse-lbl">${t('Sujets / lots actifs')}</span>
                     <strong class="num">${fmt.int(activeAnimals.length)}</strong>
-                    <small>${iaRepeatCount ? t('{n} alerte(s) 4+ IA', { n: iaRepeatCount }) : (inactiveAnimals.length ? t('{n} clôturé(s) / autre(s)', { n: inactiveAnimals.length }) : t('Tout actif'))}</small>
+                    <small>${iaRepeatCount ? (iaThreshold === 4 ? t('{n} alerte(s) 4+ IA', { n: iaRepeatCount }) : t('{n} alerte(s) {k}+ IA', { n: iaRepeatCount, k: iaThreshold })) : (inactiveAnimals.length ? t('{n} clôturé(s) / autre(s)', { n: inactiveAnimals.length }) : t('Tout actif'))}</small>
                   </button>
                 </div>
 
@@ -1680,6 +1685,7 @@
       } else if (tab === 'genealogy') {
         tabBody = BL.renderGenealogyTab ? BL.renderGenealogyTab(d) : '';
       } else if (tab === 'growth') {
+        d._growthAnimalId = P.species._growthAnimalId || '';
         tabBody = BL.renderGrowthTab ? BL.renderGrowthTab(d) : '';
       } else if (tab === 'list') {
         const lf = P.species._listFilter || (P.species._listFilter = { q: '', status: 'all', sex: '', pen: '', group: '', purpose: '', stage: '', batch_cycle: '', custom: {} });
@@ -1747,7 +1753,7 @@
                 <td>${a.habitat_label || '—'}</td>
                 <td>${a.birth_or_stock_date ? fmt.date(a.birth_or_stock_date) : '—'}</td>
                 <td class="n">${fmt.int(a.count || 0)}</td>
-                <td>${statusPill(a.status)}${a.ia_alert_repeat ? html` <span class="pill red" title="${esc(t('4+ IA sans gestation : véto ou changer la paillette'))}">${t('{n} IA · véto / paillette', { n: a.ia_count || 4 })}</span>` : ''}</td>
+                <td>${statusPill(a.status)}${a.ia_alert_repeat ? html` <span class="pill red" title="${esc(iaThreshold === 4 ? t('4+ IA sans gestation : véto ou changer la paillette') : t('{k}+ IA sans gestation : véto ou changer la paillette', { k: iaThreshold }))}">${t('{n} IA · véto / paillette', { n: a.ia_count || iaThreshold })}</span>` : ''}</td>
                 <td class="n">${renderSubjectAction(a, true)}</td>
               </tr>`;
             }).map(x => x.s).join('') : html`<tr class="static"><td colspan="${span}">${GT.empty(t(listLabels.org_empty_title), t(listLabels.org_empty_text))}</td></tr>`.s;
@@ -1762,7 +1768,7 @@
             <td>${a.habitat_label || '—'}</td>
             <td class="n">${fmt.int(a.count || 1)}</td>
             <td class="n">${a.avg_weight_kg != null ? fmt.num(a.avg_weight_kg, 1) : '—'}</td>
-            <td>${statusPill(a.status)}${a.ia_alert_repeat ? html` <span class="pill red" title="${esc(t('4+ IA sans gestation : véto ou changer la paillette'))}">${t('{n} IA · véto / paillette', { n: a.ia_count || 4 })}</span>` : ''}</td>
+            <td>${statusPill(a.status)}${a.ia_alert_repeat ? html` <span class="pill red" title="${esc(iaThreshold === 4 ? t('4+ IA sans gestation : véto ou changer la paillette') : t('{k}+ IA sans gestation : véto ou changer la paillette', { k: iaThreshold }))}">${t('{n} IA · véto / paillette', { n: a.ia_count || iaThreshold })}</span>` : ''}</td>
             <td class="n">${renderSubjectAction(a)}</td>
           </tr>`).map(x => x.s).join('') : html`<tr class="static"><td colspan="11">${GT.empty(t(listLabels.empty_title), t(listLabels.empty_text))}</td></tr>`.s;
         };
@@ -2016,21 +2022,22 @@
              matchedCt && matchedCt.key].filter(Boolean)
           : [];
         const baseList = prodKey
-          ? production.filter(p => labelsToMatch.includes(p.metric_type))
+          ? production.filter(p => (p.metric_key && p.metric_key === prodKey) || labelsToMatch.includes(p.metric_type))
           : production;
         /* Libellé d'un relevé dans la langue active, y compris pour les clés
          * brutes renvoyées par le serveur (« live_production », anciens
          * libellés français…) : catalogue → type_prefs → types personnalisés
          * → t(clé) en dernier recours. */
-        const metricLabel = (mt) => {
-          const key = String(mt == null ? '' : mt);
-          const pt = catalog.find(x => x.key === key);
-          const ct = (prodViewCfg.custom_types || []).find(x => x.key === key);
-          const pf = typePrefs[key] || {};
+        const metricLabel = (mt, mk) => {
+          const key = String(mk == null || mk === '' ? (mt == null ? '' : mt) : mk);
+          const lblFallback = String(mt == null ? '' : mt);
+          const pt = catalog.find(x => x.key === key || x.name_fr === lblFallback || x.name_ar === lblFallback);
+          const ct = (prodViewCfg.custom_types || []).find(x => x.key === key || x.label_fr === lblFallback || x.label_ar === lblFallback);
+          const pf = typePrefs[pt ? pt.key : key] || {};
           if (I18N.lang === 'ar') {
-            return pf.label_ar || (ct && ct.label_ar) || (pt && pt.name_ar) || t(key);
+            return pf.label_ar || (ct && ct.label_ar) || (pt && pt.name_ar) || t(lblFallback || key);
           }
-          return pf.label_fr || (ct && ct.label_fr) || (pt && pt.name_fr) || t(key);
+          return pf.label_fr || (ct && ct.label_fr) || (pt && pt.name_fr) || t(lblFallback || key);
         };
         /* --- État des filtres (conservé d'un rendu à l'autre) --- */
         const filter = P.species._prodFilter
@@ -2043,8 +2050,8 @@
           if (filter.to && day > filter.to) return false;
           const q = String(filter.q || '').trim().toLowerCase();
           if (q) {
-            const hay = [p.notes, p.quality_notes, p.lot_or_batch, p.metric_type,
-              metricLabel(p.metric_type)].join(' ').toLowerCase();
+            const hay = [p.notes, p.quality_notes, p.lot_or_batch, p.metric_type, p.metric_key,
+              metricLabel(p.metric_type, p.metric_key)].join(' ').toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -2085,7 +2092,7 @@
             const disp = String(p.disposition || 'sold');
             return html`<tr class="static">
               <td>${fmt.date(p.log_date)}</td>
-              ${!prodKey ? html`<td><b>${metricLabel(p.metric_type)}</b></td>` : ''}
+              ${!prodKey ? html`<td><b>${metricLabel(p.metric_type, p.metric_key)}</b></td>` : ''}
               <td>${p.pen_id ? habLabel(p.pen_id) : '—'}</td>
               <td>${p.lot_or_batch ? p.lot_or_batch : (p.head_count ? t('{n} têtes', { n: p.head_count }) : '—')}</td>
               <td><span class="pill ${dispCls[disp] || ''}">${dispLbl[disp] || t('Vendu')}</span></td>
@@ -2618,7 +2625,17 @@
         if (src.metric_type && !choices.some(c => c.value === src.metric_type)) {
           choices.push({ value: src.metric_type, label: src.metric_type });
         }
-        const pref = typePrefs[fixedKey || (matchedPt && matchedPt.key) || ''] || {};
+        const resolveMetricSpec = (valStr) => {
+          const vStr = String(valStr || '').trim();
+          const pt = catalog.find(x => x.key !== 'other' && (
+            x.name_fr === vStr || x.name_ar === vStr || x.key === vStr
+            || (typePrefs[x.key] && (typePrefs[x.key].label_fr === vStr || typePrefs[x.key].label_ar === vStr))
+          )) || null;
+          const ct = !pt ? (customList.find(x => x.label_fr === vStr || x.label_ar === vStr || x.key === vStr) || null) : null;
+          return { pt, ct, key: pt ? pt.key : (ct ? ct.key : '') };
+        };
+        const initSpec = resolveMetricSpec(src.metric_type || defType);
+        const pref = typePrefs[fixedKey || (initSpec.pt && initSpec.pt.key) || ''] || {};
         const defPrice = pref.default_price != null ? pref.default_price : ((matchedCt && matchedCt.default_price != null) ? matchedCt.default_price : '');
         const defQuality = pref.quality_standard || (matchedCt && matchedCt.quality_standard) || '';
         const defMethod = pref.calculation_method || (matchedCt && matchedCt.calculation_method)
@@ -2631,25 +2648,61 @@
             label: (h.code || '') + (h.name ? ' — ' + h.name : ''),
           }))
         );
+        const initValues = {
+          log_date: src.log_date || GT.today(),
+          metric_type: src.metric_type || defType,
+          pen_id: src.pen_id == null ? '' : String(src.pen_id),
+          disposition: src.disposition || 'sold',
+          lot_or_batch: src.lot_or_batch || '',
+          quantity: src.quantity == null ? '' : src.quantity,
+          unit: src.unit || pref.unit || (matchedCt && matchedCt.unit) || (matchedPt && (matchedPt.default_unit || matchedPt.unit)) || 'kg',
+          unit_price: isEdit ? (src.unit_price == null ? '' : src.unit_price) : (src.unit_price == null ? defPrice : src.unit_price),
+          head_count: src.head_count == null ? '' : src.head_count,
+          quality_notes: isEdit ? (src.quality_notes || '') : (src.quality_notes || defQuality),
+          revenue_amount: src.revenue_amount == null ? '' : src.revenue_amount,
+          revenue_pinned: isEdit
+            ? (src.revenue_pinned != null
+              ? !!Number(src.revenue_pinned)
+              : (src.revenue_amount != null && !(Number(src.unit_price || 0) > 0)))
+            : false,
+          calculation_method: src.calculation_method || defMethod,
+          unit_weight: isEdit ? (src.unit_weight == null ? '' : src.unit_weight) : (src.unit_weight == null ? defUnitWeight : src.unit_weight),
+          notes: src.notes || '',
+        };
+        const syncLiveRevenue = (name, val, ctx) => {
+          if (!ctx || typeof ctx.collect !== 'function' || typeof ctx.setValue !== 'function') return;
+          if (name === 'revenue_amount') {
+            const hasManual = String(val == null ? '' : val).trim() !== '';
+            ctx.setValue('revenue_pinned', hasManual ? '1' : '0');
+            if (!hasManual && typeof PB.computeProductionCalculation === 'function') {
+              const cur = ctx.collect();
+              const res = PB.computeProductionCalculation(Object.assign({}, cur, { revenue_pinned: false }));
+              if (res && res.valid && res.formulaRevenue > 0) ctx.setValue('revenue_amount', res.formulaRevenue);
+            }
+            return;
+          }
+          if (name === 'revenue_pinned') {
+            if (!isCheckedVal(val) && typeof PB.computeProductionCalculation === 'function') {
+              const cur = ctx.collect();
+              const res = PB.computeProductionCalculation(Object.assign({}, cur, { revenue_pinned: false }));
+              if (res && res.valid) ctx.setValue('revenue_amount', res.formulaRevenue > 0 ? res.formulaRevenue : '');
+            }
+            return;
+          }
+          if (['quantity', 'unit_price', 'unit_weight', 'head_count', 'calculation_method', 'disposition'].includes(name)) {
+            const cur = ctx.collect();
+            if (!isCheckedVal(cur.revenue_pinned) && typeof PB.computeProductionCalculation === 'function') {
+              const res = PB.computeProductionCalculation(Object.assign({}, cur, { revenue_pinned: false }));
+              if (res && res.valid) {
+                ctx.setValue('revenue_amount', res.formulaRevenue > 0 ? res.formulaRevenue : (cur.disposition !== 'sold' ? 0 : ''));
+              }
+            }
+          }
+        };
         GT.form({
           title: isEdit ? t('Modifier la production') : t('Nouveau relevé de production'),
           wide: true,
-          values: {
-            log_date: src.log_date || GT.today(),
-            metric_type: src.metric_type || defType,
-            pen_id: src.pen_id == null ? '' : String(src.pen_id),
-            disposition: src.disposition || 'sold',
-            lot_or_batch: src.lot_or_batch || '',
-            quantity: src.quantity == null ? '' : src.quantity,
-            unit: src.unit || pref.unit || (matchedCt && matchedCt.unit) || (matchedPt && (matchedPt.default_unit || matchedPt.unit)) || 'kg',
-            unit_price: src.unit_price == null ? defPrice : src.unit_price,
-            head_count: src.head_count == null ? '' : src.head_count,
-            quality_notes: src.quality_notes || defQuality,
-            revenue_amount: src.revenue_amount == null ? '' : src.revenue_amount,
-            calculation_method: src.calculation_method || defMethod,
-            unit_weight: src.unit_weight == null ? defUnitWeight : src.unit_weight,
-            notes: src.notes || '',
-          },
+          values: initValues,
           fields: [
             { name: 'log_date', type: 'date', label: t('Date'), required: true },
             { name: 'metric_type', type: 'choice', label: t('Type de production'), required: true, choices },
@@ -2668,26 +2721,40 @@
             { name: 'head_count', type: 'number', step: '1', label: t('Têtes vendues (optionnel — p. ex. agneaux au poids vif)') },
             { name: 'quality_notes', label: t('Qualité / Calibre') },
             { name: 'revenue_amount', type: 'number', step: '1', label: t('Recette estimée / reçue (DA)') },
+            { name: 'revenue_pinned', type: 'checkbox', label: t('Recette manuelle'), checkboxLabel: t('Figer le montant saisi (ne pas recalculer)') },
             { name: 'notes', type: 'textarea', label: t('Notes') },
           ],
+          onFieldInput: (name, val, ctx) => {
+            syncLiveRevenue(name, val, ctx);
+          },
           onFieldChange: (name, val, ctx) => {
-            if (isEdit || name !== 'metric_type') return;
-            const vStr = String(val || '').trim();
-            const pt = catalog.find(x => x.key !== 'other' && (
-              x.name_fr === vStr || x.name_ar === vStr || x.key === vStr
-              || (typePrefs[x.key] && (typePrefs[x.key].label_fr === vStr || typePrefs[x.key].label_ar === vStr))
-            )) || null;
-            const ct = !pt ? (customList.find(x => x.label_fr === vStr || x.label_ar === vStr || x.key === vStr) || null) : null;
-            const pf = pt ? (typePrefs[pt.key] || {}) : {};
-            ctx.setValue('unit', pf.unit || (ct && ct.unit) || (pt && (pt.default_unit || pt.unit)) || 'kg');
-            ctx.setValue('unit_weight', pf.unit_weight != null ? pf.unit_weight : (ct && ct.unit_weight != null ? ct.unit_weight : ''));
-            ctx.setValue('unit_price', pf.default_price != null ? pf.default_price : (ct && ct.default_price != null ? ct.default_price : ''));
-            ctx.setValue('calculation_method', pf.calculation_method || (ct && ct.calculation_method) || (pt && pt.default_method) || 'manual');
-            ctx.setValue('quality_notes', pf.quality_standard || (ct && ct.quality_standard) || '');
+            if (!isEdit && name === 'metric_type') {
+              const spec = resolveMetricSpec(val);
+              const pt = spec.pt;
+              const ct = spec.ct;
+              const pf = pt ? (typePrefs[pt.key] || {}) : {};
+              ctx.setValue('unit', pf.unit || (ct && ct.unit) || (pt && (pt.default_unit || pt.unit)) || 'kg');
+              ctx.setValue('unit_weight', pf.unit_weight != null ? pf.unit_weight : (ct && ct.unit_weight != null ? ct.unit_weight : ''));
+              ctx.setValue('unit_price', pf.default_price != null ? pf.default_price : (ct && ct.default_price != null ? ct.default_price : ''));
+              ctx.setValue('calculation_method', pf.calculation_method || (ct && ct.calculation_method) || (pt && pt.default_method) || 'manual');
+              ctx.setValue('quality_notes', pf.quality_standard || (ct && ct.quality_standard) || '');
+              syncLiveRevenue('unit_price', '', ctx);
+              return;
+            }
+            syncLiveRevenue(name, val, ctx);
           },
           preview: v => (BL.computeProductionPreviewHtml ? BL.computeProductionPreviewHtml(v, calcMethods) : ''),
-          onSubmit: v => call('save_species_production',
-            isEdit ? { ...v, id: src.id, animal_type_code: sp.code } : { ...v, animal_type_code: sp.code }),
+          onSubmit: v => {
+            const spec = resolveMetricSpec(v.metric_type);
+            const payload = {
+              ...v,
+              metric_key: spec.key || src.metric_key || undefined,
+              revenue_pinned: isCheckedVal(v.revenue_pinned),
+              animal_type_code: sp.code,
+            };
+            if (isEdit) payload.id = src.id;
+            return call('save_species_production', payload);
+          },
           done: t('Production enregistrée.'),
         });
       };
@@ -3482,7 +3549,7 @@
         }
         if (e.target.closest('[data-sp-add-stage]')) {
           P.species._stagesDraft = (P.species._stagesDraft || []).concat({
-            stage: '', age_range_days: '', vaccine_or_protocol: '', isolation_days: 7, withdrawal_days: 0, notes: '',
+            stage_key: '', stage: '', age_range_days: '', vaccine_or_protocol: '', isolation_days: 7, withdrawal_days: 0, repeat_days: 0, notes: '',
           });
           GT.rerender();
           return;
@@ -3781,7 +3848,11 @@
         if (e.target.closest('[data-sp-sync-stage-tasks]')) {
           try {
             const res = await call('sync_stage_health_tasks', sp.code);
-            GT.toast(t('{n} tâche(s) générée(s).', { n: (res && res.created) || 0 }));
+            if (res && (res.updated || res.cleaned)) {
+              GT.toast(t('{c} créée(s), {u} mise(s) à jour, {n} nettoyée(s).', { c: res.created || 0, u: res.updated || 0, n: res.cleaned || 0 }));
+            } else {
+              GT.toast(t('{n} tâche(s) générée(s).', { n: (res && res.created) || 0 }));
+            }
             GT.refresh();
           } catch (err) { GT.toast(err.message, { error: true }); }
           return;
@@ -3823,7 +3894,24 @@
           return;
         }
         if (e.target.closest('[data-add-weight]')) {
-          if (BL.openWeightModal) BL.openWeightModal(d);
+          if (BL.openWeightModal) BL.openWeightModal(d, null);
+          return;
+        }
+        const editW = e.target.closest('[data-edit-weight]');
+        if (editW) {
+          const weightsList = (d.growthSummary && d.growthSummary.weights) || [];
+          const wRow = weightsList.find(x => String(x.id) === editW.dataset.editWeight);
+          if (wRow && BL.openWeightModal) BL.openWeightModal(d, wRow);
+          return;
+        }
+        const delW = e.target.closest('[data-del-weight]');
+        if (delW) {
+          if (!await GT.confirm(t('Supprimer cette pesée ?'), { danger: true })) return;
+          try {
+            await call('delete_species_weight', sp.code, +delW.dataset.delWeight);
+            GT.toast(t('Pesée supprimée.'));
+            GT.refresh();
+          } catch (err) { GT.toast(err.message, { error: true }); }
         }
       });
 
@@ -3843,6 +3931,14 @@
         genSel.addEventListener('change', () => {
           const val = genSel.value;
           location.hash = val ? `#/species/${sp.code}/genealogy/${val}` : `#/species/${sp.code}/genealogy`;
+        });
+      }
+
+      const growthSel = $('[data-growth-animal-select]', root);
+      if (growthSel) {
+        growthSel.addEventListener('change', () => {
+          P.species._growthAnimalId = growthSel.value || '';
+          GT.rerender();
         });
       }
 

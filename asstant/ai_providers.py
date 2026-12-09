@@ -833,6 +833,12 @@ def build_farm_context(db, api: Any | None, max_bytes: int = 12 * 1024) -> dict[
             "truncated": bool(res.get("truncated")),
             "records": records[:3],  # 3 lignes d'exemple suffisent au raisonnement
         }
+    technician_notes: list[dict[str, Any]] = []
+    try:
+        from asstant import ai_harness
+        technician_notes = ai_harness.list_technician_notes_for_ai(limit=5)
+    except Exception:
+        technician_notes = []
     return {
         "farm_id": snap.get("farm_id"),
         "snapshot_at": snap.get("snapshot_at"),
@@ -840,6 +846,7 @@ def build_farm_context(db, api: Any | None, max_bytes: int = 12 * 1024) -> dict[
         "skipped_datasets": [s.get("dataset_id") for s in snap.get("skipped_datasets") or []],
         "truncated_by_budget": snap.get("truncated_by_budget"),
         "datasets": datasets_out,
+        "technician_notes": technician_notes,
     }
 
 
@@ -867,7 +874,8 @@ get_farm_catalog و get_farm_snapshot و query_farm_datasets. اذكر مجمو�
 
 _HARNESS_ADDON_FR = """
 ESPACE DE TRAVAIL AGENT (AI OFFICE & ADDONS LEGO) :
-- Tu peux rédiger des notes, bilans comptables et guides pilotes en Markdown (.md) dans l'AI Office via office_list, office_read, office_write.
+- Tu peux rédiger des notes, bilans comptables et guides pilotes en Markdown (.md) dans l'AI Office via office_list, office_read, office_write (catégories : daily_briefings, accounting_notes, hardware_guides, analysis, technician_notes).
+- Consulte régulièrement les notes laissées par le technicien de la ferme (`technician_notes` dans le contexte ou via `office_list(category='technician_notes')`) et agis sur ses demandes ; rédige toujours des rapports clairs avec un titre `# ...` sans jargon technique ni chemins de fichiers internes.
 - Pour les analyses du sol et capteurs (N, P, K, pH, EC, VWC %, tension hydrique, température), utilise soil_lab_overview, soil_compare_periods (comparaison Avant/Après) et soil_generate_lab_report pour exporter un rapport .md dans AI Office.
 - Pour détecter le matériel sol (Wi-Fi, LoRa, Câble/USB/Modbus), télécharger/installer des pilotes avec reprise dans downloads/ -> Addons/, piloter les capteurs ou personnaliser la page Analyses du sol (cartes KPI, courbes, tableaux, calculateurs) : utilise soil_detect_material, download_driver_package, install_driver_package, soil_control_sensor et soil_manage_page_element.
 - Tu peux inspecter les ports série/USB/HID et paquets Python matériels en lecture seule via hardware_probe.
@@ -895,7 +903,8 @@ ESPACE DE TRAVAIL AGENT (AI OFFICE & ADDONS LEGO) :
 
 _HARNESS_ADDON_AR = """
 مساحة عمل الوكيل (AI Office والإضافات المعيارية Addons) :
-- يمكنك كتابة الملاحظات والتقارير المحاسبية وأدلة العتاد بصيغة Markdown (.md) في AI Office عبر office_list و office_read و office_write.
+- يمكنك كتابة الملاحظات والتقارير المحاسبية وأدلة العتاد بصيغة Markdown (.md) في AI Office عبر office_list و office_read و office_write (الفئات: daily_briefings و accounting_notes و hardware_guides و analysis و technician_notes).
+- راجع باستمرار ملاحظات التقني الميداني (`technician_notes` في السياق أو عبر `office_list(category='technician_notes')`) ونفّذ طلباته، واكتب تقاريرك بلغة واضحة وبعنوان `# ...` دون أي مسارات برمجية أو مصطلحات تقنية.
 - لتحاليل التربة وقراءات الحساسات (N و P و K و pH و EC و VWC % وشد الرطوبة والحرارة)، استخدم soil_lab_overview و soil_compare_periods (مقارنة قبل/بعد) و soil_generate_lab_report لحفظ تقرير مخبر التربة بصيغة .md في AI Office.
 - لاكتشاف عتاد التربة (Wi-Fi و LoRa والكابل/Modbus) وتنزيل/تثبيت التعريفات مع استئناف التحميل في downloads/ و Addons/، أو التحكم في الحساسات وإضافة/تعديل عناصر صفحة التربة (بطاقات، منحنيات، جداول، حاسبات): استخدم soil_detect_material و download_driver_package و install_driver_package و soil_control_sensor و soil_manage_page_element.
 - يمكنك فحص المنافذ التسلسلية وUSB ومكتبات العتاد للقراءة فقط عبر hardware_probe.

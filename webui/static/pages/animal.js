@@ -218,10 +218,11 @@
           ? `<div class="switch-list" style="margin-top:10px"><label class="switch-line"><input type="checkbox" id="ia-fertile" name="is_fertile"${fFertile ? ' checked' : ''}><span><b>${esc(t('Insémination fécondante (gestation)'))}</b></span></label></div>`
           : '';
 
+        const iaThr = Number((data && data.threshold) || 4);
         const alertCfg = (data && data.alert_repeat)
           ? {
             severity: 'danger',
-            title: t('ALERTE 4+ INSÉMINATIONS'),
+            title: iaThr === 4 ? t('ALERTE 4+ INSÉMINATIONS') : t('ALERTE {n}+ INSÉMINATIONS', { n: iaThr }),
             message: t('Cette femelle n’est pas gestante après {n} inséminations. Elle doit être examinée par le vétérinaire ou la paillette (semence) doit être changée.', { n: data.n_ia }),
           }
           : null;

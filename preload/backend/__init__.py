@@ -22,7 +22,10 @@ from .groups import (
     entity_matches_criteria, evaluate_entity_groups, partition_entities_by_groups,
 )
 from .growth import mean_or_none, period_gain_rate, summarize_growth, rank_entities_by_index, summarize_progeny_groups
-from .genealogy import collect_ancestors, collect_ancestor_refs, detect_shared_ancestor_refs, build_pedigree_tree
+from .genealogy import (
+    validate_parent_links, collect_ancestors, collect_ancestor_refs,
+    detect_shared_ancestor_refs, build_pedigree_tree,
+)
 from .cycles import generate_staggered_cycles, compute_cycle_kpis, generate_milestone_tasks
 from .warehouse import (
     compute_stock_adjustment, is_low_stock, compute_plot_net_yield,
@@ -46,7 +49,8 @@ __all__ = [
     "normalize_group_criteria", "normalize_groups_config", "normalize_custom_dimensions",
     "entity_matches_criteria", "evaluate_entity_groups", "partition_entities_by_groups",
     "mean_or_none", "period_gain_rate", "summarize_growth", "rank_entities_by_index", "summarize_progeny_groups",
-    "collect_ancestors", "collect_ancestor_refs", "detect_shared_ancestor_refs", "build_pedigree_tree",
+    "validate_parent_links", "collect_ancestors", "collect_ancestor_refs",
+    "detect_shared_ancestor_refs", "build_pedigree_tree",
     "generate_staggered_cycles", "compute_cycle_kpis", "generate_milestone_tasks",
     "compute_stock_adjustment", "is_low_stock", "compute_plot_net_yield",
     "evaluate_supply_due", "compute_habitat_volume",

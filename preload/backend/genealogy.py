@@ -1,7 +1,142 @@
 """Generic pedigree & shared-ancestor detection functions."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable, Iterable
+
+
+def validate_parent_links(
+    entities: Iterable[dict] | None,
+    candidate: dict,
+    *,
+    species_key: str = "animal_type_code",
+    female_check: Callable[[Any], bool] | None = None,
+    male_check: Callable[[Any], bool] | None = None,
+) -> dict:
+    """Validate candidate parent links against self-parenting, cycles, cross-species, and sex rules."""
+    cand = dict(candidate or {})
+    raw_cid = cand.get("id")
+    cand_id = int(raw_cid) if raw_cid not in (None, "", 0, "0") else None
+    cand_species = str(cand.get(species_key) or "").strip()
+    cand_tag = str(cand.get("tag_or_batch") or "").strip()
+    cand_tag_low = cand_tag.lower()
+
+    def _opt_int(val: Any) -> int | None:
+        if val in (None, "", 0, "0"):
+            return None
+        try:
+            return int(val)
+        except (TypeError, ValueError):
+            return None
+
+    dam_id = _opt_int(cand.get("dam_id"))
+    sire_id = _opt_int(cand.get("sire_id"))
+    dam_ref = str(cand.get("dam_ref") or "").strip()
+    sire_ref = str(cand.get("sire_ref") or "").strip()
+    dam_ref_low = dam_ref.lower()
+    sire_ref_low = sire_ref.lower()
+
+    all_rows = [dict(e) for e in (entities or ()) if isinstance(e, dict)]
+    all_by_id = {int(e["id"]): e for e in all_rows if e.get("id") is not None}
+    same_sp_by_id: dict[int, dict] = {}
+    same_sp_by_tag: dict[str, dict] = {}
+    other_sp_by_tag: dict[str, dict] = {}
+
+    for e in all_rows:
+        sp_val = str(e.get(species_key) or "").strip()
+        tag_low = str(e.get("tag_or_batch") or "").strip().lower()
+        is_same = (not cand_species) or (sp_val == cand_species)
+        if is_same:
+            if e.get("id") is not None:
+                same_sp_by_id[int(e["id"])] = e
+            if tag_low:
+                same_sp_by_tag[tag_low] = e
+        elif tag_low:
+            other_sp_by_tag[tag_low] = e
+
+    # Self-parenting check by ID or tag reference
+    if cand_id is not None and (dam_id == cand_id or sire_id == cand_id):
+        raise ValueError("Un sujet ne peut pas être son propre parent.")
+    if cand_tag_low and ((dam_ref_low and dam_ref_low == cand_tag_low) or (sire_ref_low and sire_ref_low == cand_tag_low)):
+        raise ValueError("Un sujet ne peut pas être son propre parent.")
+
+    # Cross-species / missing check for explicit IDs
+    for pid, role_lbl in ((dam_id, "mère"), (sire_id, "père")):
+        if pid is None:
+            continue
+        p_row = all_by_id.get(pid)
+        if not p_row:
+            raise ValueError(f"Parent ({role_lbl}) introuvable.")
+        if cand_species and str(p_row.get(species_key) or "").strip() != cand_species:
+            raise ValueError("Impossible de lier un parent d'une autre espèce.")
+
+    dam_row = same_sp_by_id.get(dam_id) if dam_id is not None else (same_sp_by_tag.get(dam_ref_low) if dam_ref_low else None)
+    sire_row = same_sp_by_id.get(sire_id) if sire_id is not None else (same_sp_by_tag.get(sire_ref_low) if sire_ref_low else None)
+
+    if dam_id is None and dam_ref_low and not dam_row and dam_ref_low in other_sp_by_tag:
+        raise ValueError("Impossible de lier un parent d'une autre espèce.")
+    if sire_id is None and sire_ref_low and not sire_row and sire_ref_low in other_sp_by_tag:
+        raise ValueError("Impossible de lier un parent d'une autre espèce.")
+
+    if cand_id is not None:
+        if (dam_row and dam_row.get("id") == cand_id) or (sire_row and sire_row.get("id") == cand_id):
+            raise ValueError("Un sujet ne peut pas être son propre parent.")
+
+    # Same entity selected as both dam and sire
+    if (
+        (dam_id is not None and sire_id is not None and dam_id == sire_id)
+        or (dam_row and sire_row and dam_row.get("id") is not None and dam_row.get("id") == sire_row.get("id"))
+        or (dam_ref_low and sire_ref_low and dam_ref_low == sire_ref_low)
+    ):
+        raise ValueError("La mère et le père ne peuvent pas être le même sujet.")
+
+    # Explicit sex mismatch on resolved parents
+    if dam_row and male_check and male_check(dam_row.get("sex")):
+        raise ValueError("Le sujet sélectionné comme mère est de sexe mâle.")
+    if sire_row and female_check and female_check(sire_row.get("sex")):
+        raise ValueError("Le sujet sélectionné comme père est de sexe femelle.")
+
+    # Prevent flipping sex of an existing parent whose offspring already link them in that role
+    if cand_id is not None:
+        cand_sex = cand.get("sex")
+        if male_check and male_check(cand_sex):
+            for other in same_sp_by_id.values():
+                if other.get("id") == cand_id:
+                    continue
+                if other.get("dam_id") == cand_id or (cand_tag_low and str(other.get("dam_ref") or "").strip().lower() == cand_tag_low):
+                    raise ValueError("Ce sujet est déjà enregistré comme mère d'au moins un descendant.")
+        if female_check and female_check(cand_sex):
+            for other in same_sp_by_id.values():
+                if other.get("id") == cand_id:
+                    continue
+                if other.get("sire_id") == cand_id or (cand_tag_low and str(other.get("sire_ref") or "").strip().lower() == cand_tag_low):
+                    raise ValueError("Ce sujet est déjà enregistré comme père d'au moins un descendant.")
+
+    # Ancestry cycle check (traverse upward from dam_row / sire_row)
+    if cand_id is not None or cand_tag_low:
+        visited: set[str] = set()
+        queue: list[dict] = [p for p in (dam_row, sire_row) if p is not None]
+        while queue:
+            cur = queue.pop(0)
+            cur_id = cur.get("id")
+            cur_tag = str(cur.get("tag_or_batch") or "").strip().lower()
+            if cand_id is not None and cur_id == cand_id:
+                raise ValueError("Cycle généalogique détecté : un descendant ne peut pas être ancêtre.")
+            if cand_tag_low and cur_tag and cur_tag == cand_tag_low:
+                raise ValueError("Cycle généalogique détecté : un descendant ne peut pas être ancêtre.")
+            v_key = f"id:{cur_id}" if cur_id is not None else f"tag:{cur_tag}"
+            if v_key in visited:
+                continue
+            visited.add(v_key)
+            for pid_k, pref_k in (("dam_id", "dam_ref"), ("sire_id", "sire_ref")):
+                np_id = _opt_int(cur.get(pid_k))
+                np_ref = str(cur.get(pref_k) or "").strip().lower()
+                nxt = same_sp_by_id.get(np_id) if np_id is not None else (same_sp_by_tag.get(np_ref) if np_ref else None)
+                if nxt is not None:
+                    queue.append(nxt)
+                elif cand_tag_low and np_ref and np_ref == cand_tag_low:
+                    raise ValueError("Cycle généalogique détecté : un descendant ne peut pas être ancêtre.")
+
+    return {"ok": True}
 
 
 def collect_ancestors(tree_node: dict | None) -> dict[str, dict]:

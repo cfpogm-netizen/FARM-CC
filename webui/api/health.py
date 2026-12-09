@@ -8,7 +8,19 @@ from __future__ import annotations
 import webui.api as _api_pkg  # référence au moment de l'appel :
 # tests/test_health_api.py fait le monkeypatch webui.api._health_engine
 
-from ._core import DB_ANIMAL_TYPES, HEALTH_LABELS, _engine_unavailable, _num, date, expose
+from ._core import DB_ANIMAL_TYPES, HEALTH_LABELS, _engine_unavailable, _num, date, expose, fe
+
+_KB_SPECIES_ALIASES: dict[str, str] = {
+    "cow": "cow",
+    "cows": "cow",
+    "heifer": "cow",
+    "calf": "cow",
+    "sheep": "sheep",
+    "chicken": "chicken",
+    "turkey": "chicken",
+    "pigeons": "chicken",
+    "camels": "cow",
+}
 
 
 class HealthMixin:
@@ -114,8 +126,8 @@ class HealthMixin:
         Raccorde les trois stockages prévus au plan :
         * ``case_history`` du moteur (``learn_from_case`` — apprentissage
           incrémental, le contenu de la KB n'est jamais modifié) ;
-        * une ligne ``events`` ferme via :meth:`db.DB.add_health_event`
-          quand un animal est identifié ;
+        * une ligne ``events`` ferme (bovins) ou ``species_health_logs``
+          (autres espèces) quand un animal ou parc est identifié ;
         * une ligne ``alerts`` (``notifiable_disease`` / ``critical``) quand
           la maladie confirmée est une zoonose à déclaration obligatoire —
           la déduplication par clé ouverte est gérée par ``DB.add_alert``."""
@@ -123,48 +135,97 @@ class HealthMixin:
         if eng is None:
             _engine_unavailable()
         p = p or {}
-        species = p.get("species") or "cow"
+        raw_species = str(p.get("species") or "").strip().lower()
         disease_id = str(p.get("disease_id") or "").strip()
         if not disease_id:
             raise ValueError("disease_id est obligatoire (id de la base de connaissances).")
         record = eng.get_disease(disease_id)
         if record is None:
             raise ValueError(f"Maladie inconnue dans la base de connaissances : {disease_id}.")
-        if species and record.species != species:
-            species = record.species  # la KB fait foi de l'espèce de la maladie
+        kb_species = record.species
+        if raw_species and _KB_SPECIES_ALIASES.get(raw_species) == kb_species:
+            species = "cow" if raw_species in ("cow", "cows", "heifer", "calf") else raw_species
+        else:
+            species = kb_species
         symptoms = p.get("symptoms")
         if symptoms is not None and not isinstance(symptoms, (list, tuple)):
             raise ValueError("symptoms doit être une liste de textes.")
 
         # 1) moteur : audit du cas + apprentissage incrémental
         case_id = eng.learn_from_case(
-            species,
+            kb_species,
             [str(s) for s in symptoms] if symptoms else None,
             disease_id,
             notes=str(p.get("notes") or "").strip() or None,
             animal_id=str(p["animal_id"]) if p.get("animal_id") is not None else None,
         )
 
-        # 2) ferme : événement sanitaire (les pipelines délais/SCC/heartbeat le voient)
+        # 2) ferme : événement sanitaire bovin ou species_health_logs pour les autres espèces
         event_id: int | None = None
+        species_health_log_id: int | None = None
+        raw_atype = str(p.get("animal_type") or "").strip().lower()
+        if not raw_atype:
+            raw_atype = "cow" if species == "cow" else species
+        is_cattle = raw_atype in DB_ANIMAL_TYPES.values() and species == "cow"
         if p.get("animal_id") is not None:
-            animal_type = str(p.get("animal_type") or "cow")
-            if animal_type not in DB_ANIMAL_TYPES.values():
-                raise ValueError(f"Type d'animal inconnu : {animal_type}.")
             event_type = str(p.get("event_type") or "disease")
-            event_id = self.db.add_health_event(
-                animal_type, int(p["animal_id"]), event_type,
-                p.get("date") or self.today.isoformat(),
-                details=f"{record.name} — confirmé via l'API santé",
-                user="api",
-                withdrawal_until=p.get("withdrawal_until") or None,
-            )
+            event_date = p.get("date") or self.today.isoformat()
+            if is_cattle:
+                event_id = self.db.add_health_event(
+                    raw_atype, int(p["animal_id"]), event_type,
+                    event_date,
+                    details=f"{record.name} — confirmé via l'API santé",
+                    user="api",
+                    withdrawal_until=p.get("withdrawal_until") or None,
+                )
+            else:
+                sp_code = raw_atype if raw_atype not in DB_ANIMAL_TYPES.values() else species
+                aid = int(p["animal_id"])
+                sa_row = self.db.con.execute(
+                    "SELECT id, animal_type_code, pen_id FROM species_animals "
+                    "WHERE id=? AND LOWER(animal_type_code)=LOWER(?)",
+                    (aid, sp_code),
+                ).fetchone()
+                if sa_row is None:
+                    sa_row = self.db.con.execute(
+                        "SELECT id, animal_type_code, pen_id FROM species_animals WHERE id=?",
+                        (aid,),
+                    ).fetchone()
+                if sa_row is not None:
+                    sp_code = str(sa_row["animal_type_code"] or sp_code)
+                    pen_id = p.get("pen_id") if p.get("pen_id") not in (None, "", 0, "0") else sa_row["pen_id"]
+                else:
+                    pen_id = p.get("pen_id") if p.get("pen_id") not in (None, "", 0, "0") else None
+                created_sp_log = fe.save_species_health(self.db, {
+                    "animal_type_code": sp_code,
+                    "animal_ref_id": aid,
+                    "pen_id": pen_id,
+                    "event_type": event_type,
+                    "event_date": event_date,
+                    "title": record.name,
+                    "treatment": (record.treatment_methods or "")[:240],
+                    "withdrawal_until": p.get("withdrawal_until") or None,
+                    "notes": f"{record.name} — confirmé via l'API santé",
+                })
+                species_health_log_id = int(created_sp_log["id"])
+        elif not is_cattle and p.get("pen_id") not in (None, "", 0, "0"):
+            created_sp_log = fe.save_species_health(self.db, {
+                "animal_type_code": species,
+                "pen_id": int(p["pen_id"]),
+                "event_type": str(p.get("event_type") or "disease"),
+                "event_date": p.get("date") or self.today.isoformat(),
+                "title": record.name,
+                "treatment": (record.treatment_methods or "")[:240],
+                "withdrawal_until": p.get("withdrawal_until") or None,
+                "notes": f"{record.name} — confirmé via l'API santé",
+            })
+            species_health_log_id = int(created_sp_log["id"])
 
         # 3) ferme : alerte critique si maladie à déclaration obligatoire
         notifiable = record.urgency_level == "critical_notifiable"
         alert_created = False
         if notifiable:
-            animal_id = int(p["animal_id"]) if p.get("animal_id") is not None else None
+            animal_id = int(p["animal_id"]) if (is_cattle and p.get("animal_id") is not None) else None
             alert_created = self.db.add_alert(
                 "notifiable_disease",
                 f"مرض قابل للتبليغ مؤكد: {record.name}",
@@ -178,6 +239,7 @@ class HealthMixin:
             "urgency_level": record.urgency_level,
             "notifiable": notifiable,
             "event_id": event_id,
+            "species_health_log_id": species_health_log_id,
             "alert_created": alert_created,
             "disclaimer": eng.DISCLAIMER,
         }

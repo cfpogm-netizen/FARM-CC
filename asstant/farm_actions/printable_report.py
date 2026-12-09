@@ -10,6 +10,7 @@ from ._common import (
     _esc,
     _html_table,
     _lbl,
+    _multi_species_report_metrics,
     _render,
     _resolve_today,
 )
@@ -55,6 +56,7 @@ def generate_printable_report(
             "period": period, "period_label": period_label,
             "start_date": start_iso, "end_date": end_iso,
             "total_milk": 0, "cows": 0, "events_count": 0,
+            "species_animals_count": 0, "crops_active_count": 0, "warehouse_total_value": 0.0,
             "print_doc": {"title": title, "subtitle": f"{start_iso} → {end_iso}", "body_html": "<p>—</p>", "landscape": False},
             "auto_print": True,
         }
@@ -65,6 +67,7 @@ def generate_printable_report(
     raw_heifers = db.rows("heifers")
     raw_calves = db.rows("calves")
     stats = L.herd_stats(raw_cows, raw_calves, raw_heifers, today, cfg)
+    ms = _multi_species_report_metrics(db, today, start_iso=start_iso, end_iso=end_iso)
 
     milk_rows = db.con.execute(
         "SELECT day, lactating, delivered, calves_milk, self_milk FROM milk WHERE day BETWEEN ? AND ? ORDER BY day ASC",
@@ -93,7 +96,7 @@ def generate_printable_report(
     total_expenses = round(sum(float(r["amount"] or 0) for r in tx_rows), 2)
     total_revenue = round(sum(float(p["amount_paid"] or 0) for p in payments), 2)
     open_tasks = [dict(t) for t in db.rows("care_tasks") if not t.get("completed")]
-    withdrawals = db.active_withdrawals(today)
+    withdrawals = list(db.active_withdrawals(today)) + ms["species_withdrawals"]
 
     pregnant_cows = sum(1 for c in raw_cows if c.get("iaf"))
     dry_cows = sum(1 for c in raw_cows if c.get("dry_date") and (L._d(c, "dry_date") or today) <= today and not c.get("iaf"))
@@ -111,8 +114,27 @@ def generate_printable_report(
         [_lbl("Reproduction", "Reproduction", "التكاثر", lang), f"{pregnant_cows} {_lbl('pregnant', 'gestantes', 'حامل', lang)} · {dry_cows} {_lbl('dry', 'taries', 'جافة', lang)}"],
         [_lbl("Milk Total (L)", "Lait total (L)", "إجمالي الحليب (ل)", lang), f"{total_milk} L ({_lbl('Delivered', 'Livré', 'مسلّم', lang)}: {total_deliv} L | {_lbl('Calves', 'Veaux', 'عجول', lang)}: {total_calves_m} L)"],
         [_lbl("Finances (period)", "Finances (période)", "المالية (الفترة)", lang), f"{_lbl('Revenue', 'Recettes', 'المداخيل', lang)}: {total_revenue} DA | {_lbl('Expenses', 'Dépenses', 'المصاريف', lang)}: {total_expenses} DA"],
-        [_lbl("Alerts & Tasks", "Alertes & Tâches", "التنبيهات والمهام", lang), f"{len(withdrawals)} {_lbl('milk withdrawals', 'attentes lait', 'حليب قيد الانتظار', lang)} · {len(open_tasks)} {_lbl('open tasks', 'tâches ouvertes', 'مهام مفتوحة', lang)}"],
+        [_lbl("Alerts & Tasks", "Alertes & Tâches", "التنبيهات والمهام", lang), f"{len(withdrawals)} {_lbl('withdrawals', 'attentes actives', 'فترات انتظار', lang)} · {len(open_tasks)} {_lbl('open tasks', 'tâches ouvertes', 'مهام مفتوحة', lang)}"],
     ]
+    if ms["species_animals_count"] > 0:
+        sp_parts = [
+            f"{(s['name_ar'] if lang == 'ar' else s['name_fr'] if lang == 'fr' else s['name_en'])}: {s['heads']}"
+            for s in ms["species_breakdown"]
+        ]
+        summary_rows.append([
+            _lbl("Other Species", "Autres espèces", "الأنواع الأخرى", lang),
+            f"{ms['species_animals_count']} ({', '.join(sp_parts)})" if sp_parts else str(ms["species_animals_count"]),
+        ])
+    if ms["crops_active_count"] > 0 or ms["crops_harvested_kg"] > 0:
+        summary_rows.append([
+            _lbl("Crops", "Cultures", "المحاصيل", lang),
+            f"{ms['crops_active_count']} {_lbl('active', 'actives', 'نشطة', lang)} · {ms['crops_area_ha']} ha · {ms['crops_harvested_kg']} kg",
+        ])
+    if ms["warehouse_items_count"] > 0:
+        summary_rows.append([
+            _lbl("Warehouse", "Entrepôt", "المستودع", lang),
+            f"{ms['warehouse_items_count']} {_lbl('items', 'articles', 'صنف', lang)} · {ms['warehouse_low_stock_count']} {_lbl('low', 'bas', 'منخفض', lang)} · {ms['warehouse_total_value']} DA",
+        ])
     sec1 = "<h3>" + _esc(_lbl("Executive Summary", "Synthèse générale", "الملخص العام", lang)) + "</h3>" + _html_table(
         [_lbl("Indicator", "Indicateur", "المؤشر", lang), _lbl("Value", "Valeur", "القيمة", lang)],
         summary_rows,
@@ -192,6 +214,18 @@ def generate_printable_report(
         "cows": len(raw_cows),
         "heifers": len(raw_heifers),
         "calves": len(raw_calves),
+        "species_animals_count": ms["species_animals_count"],
+        "species_sick_count": ms["species_sick_count"],
+        "species_breakdown": ms["species_breakdown"],
+        "species_withdrawals": ms["species_withdrawals"],
+        "species_production_qty": ms["species_production_qty"],
+        "species_production_revenue": ms["species_production_revenue"],
+        "crops_active_count": ms["crops_active_count"],
+        "crops_area_ha": ms["crops_area_ha"],
+        "crops_harvested_kg": ms["crops_harvested_kg"],
+        "warehouse_items_count": ms["warehouse_items_count"],
+        "warehouse_low_stock_count": ms["warehouse_low_stock_count"],
+        "warehouse_total_value": ms["warehouse_total_value"],
         "events_count": len(resolved_events),
         "events": resolved_events,
         "withdrawals": withdrawals,
@@ -200,6 +234,9 @@ def generate_printable_report(
             "cows": len(raw_cows),
             "heifers": len(raw_heifers),
             "calves": len(raw_calves),
+            "species_animals": ms["species_animals_count"],
+            "crops_active": ms["crops_active_count"],
+            "warehouse_items": ms["warehouse_items_count"],
             "pregnant": pregnant_cows,
             "dry": dry_cows,
             "events": len(resolved_events),

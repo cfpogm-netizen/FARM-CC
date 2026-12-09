@@ -703,8 +703,12 @@
       if (h && Array.isArray(h.office_files) && h.office_files.length) {
         parts.push(html`
           <span class="gt-ai-prov">
-            <span class="gt-ai-prov-label">${t('AI Office (.md)')}</span>
-            ${h.office_files.map(fp => html`<button type="button" class="gt-ai-chip2 is-link" data-chat-office="${fp}">${fp}</button>`)}
+            <span class="gt-ai-prov-label">${t('Bureau IA')}</span>
+            ${h.office_files.map(fp => {
+              const rawName = String(fp || '').split('/').pop() || String(fp || '');
+              const cleanName = rawName.replace(/\.md$/i, '').replace(/[_-]+/g, ' ').trim();
+              return html`<button type="button" class="gt-ai-chip2 is-link" data-chat-office="${fp}">${cleanName || t('Rapport')}</button>`;
+            })}
           </span>`);
       }
       if (h && Array.isArray(h.addons_touched) && h.addons_touched.length) {

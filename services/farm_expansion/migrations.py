@@ -78,6 +78,11 @@ def apply_expansion_migration(db) -> None:
     db._ensure_column("species_production_logs", "lot_or_batch", "TEXT")
     db._ensure_column("species_production_logs", "warehouse_item_id", "INTEGER")
     db._ensure_column("species_production_logs", "transaction_id", "INTEGER")
+    db._ensure_column("species_production_logs", "metric_key", "TEXT")
+    db._ensure_column("species_production_logs", "revenue_pinned", "INTEGER NOT NULL DEFAULT 0")
+    db._ensure_column("animal_groups", "priority", "INTEGER NOT NULL DEFAULT 100")
+    db._ensure_column("care_tasks", "source", "TEXT")
+    db._ensure_column("care_tasks", "stage_key", "TEXT")
     db._ensure_column("species_nutrition_logs", "transaction_id", "INTEGER")
     db._ensure_column("species_health_logs", "transaction_id", "INTEGER")
     con.execute(

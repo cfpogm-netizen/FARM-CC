@@ -116,7 +116,14 @@
       fillAnimals(name);
       form.elements[name + '_type'].addEventListener('change', () => { vals[name + '_id'] = null; fillAnimals(name); });
     });
-    form.addEventListener('input', sync);
+    form.addEventListener('input', ev => {
+      if (typeof spec.onFieldInput === 'function' && ev.target && ev.target.name) {
+        const tgt = ev.target;
+        const val = tgt.type === 'checkbox' ? (tgt.checked ? '1' : '0') : tgt.value;
+        spec.onFieldInput(tgt.name, val, { form, collect, setValue, values: collect() });
+      }
+      sync();
+    });
     form.addEventListener('change', ev => {
       if (typeof spec.onFieldChange === 'function' && ev.target && ev.target.name) {
         const tgt = ev.target;

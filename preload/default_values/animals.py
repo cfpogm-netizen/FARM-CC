@@ -906,6 +906,7 @@ def get_animal_default_profile(code: str, animal_type: dict | None = None) -> di
         "low_feed_alert_days": 10,
         "withdrawal_alert_days": 7,
         "stocking_density_alert_pct": 90.0,
+        "insemination_max_attempts": INSEMINATION_MAX_ATTEMPTS,
         "water_ph_min": 6.5 if is_pond else None,
         "water_ph_max": 8.5 if is_pond else None,
         "min_dissolved_oxygen": 5.0 if is_pond else None,

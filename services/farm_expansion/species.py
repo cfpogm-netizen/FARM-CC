@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from preload.default_values import (
     AGGREGATE_HEADCOUNT_ROW,
@@ -60,6 +60,7 @@ from preload.backend import (
     summarize_insemination_attempts,
     unique_key,
     validate_insemination_entry,
+    validate_parent_links,
 )
 
 from ._base import (
@@ -383,13 +384,15 @@ def species_overview(db, code: str) -> dict:
     ).fetchall():
         insem_by_animal.setdefault(int(ir["animal_id"]), []).append(dict(ir))
 
+    sp_settings = get_species_settings(db, code)
+    ia_threshold = _insemination_max_attempts(db, code, sp_settings)
     ia_repeat_alerts_count = 0
     for a in animals:
         a["habitat_label"] = hab_map.get(a.get("pen_id"), "—")
         _hydrate_species_animal(a)
         a["is_female"] = is_female_sex(a.get("sex"))
         recs = insem_by_animal.get(int(a["id"]), [])
-        ia_sum = summarize_insemination_attempts(recs, threshold=INSEMINATION_MAX_ATTEMPTS)
+        ia_sum = summarize_insemination_attempts(recs, threshold=ia_threshold)
         a["ia_count"] = ia_sum["attempt_count"]
         a["ia_pregnant"] = ia_sum["pregnant"]
         a["ia_alert_repeat"] = bool(ia_sum["alert_triggered"] and (a.get("status") or "active") == "active")
@@ -461,7 +464,6 @@ def species_overview(db, code: str) -> dict:
         ).fetchall()
     ]
     feed_links = list_species_feeds(db, code)
-    sp_settings = get_species_settings(db, code)
     char_summary = species_characteristics_summary(sp_settings)
     try:
         groups_summary = evaluate_animal_groups(db, code, apply_assignments=False)
@@ -497,6 +499,7 @@ def species_overview(db, code: str) -> dict:
             "health_cost": round(sum(float(h.get("cost") or 0) for h in health_logs), 2),
             "linked_feeds_count": len(feed_links["linked_feeds"]),
             "ia_repeat_alerts_count": ia_repeat_alerts_count,
+            "ia_threshold": ia_threshold,
         },
     }
 
@@ -1165,6 +1168,13 @@ def save_species_settings(db, code: str, data: dict) -> dict:
         for k in ("low_feed_alert_days", "withdrawal_alert_days"):
             if k in in_at and in_at[k] not in (None, ""):
                 at[k] = int(_pos(in_at[k], k, 0))
+        if "insemination_max_attempts" in in_at:
+            raw_ia = in_at.get("insemination_max_attempts")
+            at["insemination_max_attempts"] = (
+                INSEMINATION_MAX_ATTEMPTS
+                if raw_ia in (None, "")
+                else max(1, int(_pos(raw_ia, "Seuil alerte IA", INSEMINATION_MAX_ATTEMPTS)))
+            )
 
     # Validate & normalize production + 8 production types + custom "other"
     pr = dict(current.get("production") or {})
@@ -1239,18 +1249,23 @@ def save_species_settings(db, code: str, data: dict) -> dict:
     hr = dict(current.get("health_rules") or {})
     if isinstance(data.get("health_rules"), dict) and "stages" in data["health_rules"]:
         stages = []
+        seen_stage_keys: set[str] = set()
         for st in data["health_rules"].get("stages") or []:
             if not isinstance(st, dict):
                 continue
             st_name = str(st.get("stage") or "").strip()
             if not st_name:
                 continue
+            raw_key = str(st.get("stage_key") or "").strip()
+            skey = unique_key(_slugify(raw_key or st_name, "stage"), st_name, seen_stage_keys)
             stages.append({
+                "stage_key": skey,
                 "stage": st_name,
                 "age_range_days": str(st.get("age_range_days") or "").strip(),
                 "vaccine_or_protocol": str(st.get("vaccine_or_protocol") or "").strip(),
                 "isolation_days": int(_pos(st.get("isolation_days"), "Jours d'isolement", 0)),
                 "withdrawal_days": int(_pos(st.get("withdrawal_days"), "Délai d'attente", 0)),
+                "repeat_days": int(_pos(st.get("repeat_days"), "Rappel (jours)", 0)),
                 "notes": str(st.get("notes") or "").strip(),
             })
         hr["stages"] = stages
@@ -1451,6 +1466,29 @@ def save_species_animal(db, data: dict) -> dict:
         "custom_attrs_json": custom_attrs_json,
     }
     row_id = data.get("id")
+    candidate = {
+        "id": int(row_id) if row_id not in (None, "", 0, "0") else None,
+        "animal_type_code": code,
+        "tag_or_batch": tag,
+        "sex": data.get("sex") or "",
+        "dam_id": ext["dam_id"],
+        "sire_id": ext["sire_id"],
+        "dam_ref": ext["dam_ref"],
+        "sire_ref": ext["sire_ref"],
+    }
+    if any(candidate[k] not in (None, "") for k in ("dam_id", "sire_id", "dam_ref", "sire_ref")) or candidate["id"] is not None:
+        existing_rows = [
+            dict(r)
+            for r in db.con.execute(
+                "SELECT id, animal_type_code, tag_or_batch, sex, dam_id, sire_id, dam_ref, sire_ref FROM species_animals"
+            ).fetchall()
+        ]
+        validate_parent_links(
+            existing_rows,
+            candidate,
+            female_check=is_female_sex,
+            male_check=is_male_sex,
+        )
     if row_id not in (None, "", 0, "0"):
         db.con.execute(
             """UPDATE species_animals SET tag_or_batch=?, name=?, breed=?, pen_id=?, sex=?,
@@ -1764,27 +1802,77 @@ def delete_species_health(db, row_id: int) -> bool:
     return True
 
 
-def _allowed_production_labels(db, code: str) -> set[str]:
-    """Valeurs de metric_type acceptées = clés du catalogue activées, leurs libellés FR/AR, et libellés des types personnalisés."""
+def _production_resolution_map(db, code: str) -> tuple[dict[str, str], dict[str, set[str]], list[str]]:
+    """Build lookup maps from allowed labels/keys -> canonical metric_key for enabled & custom production types."""
     prod = get_species_settings(db, code)["production"]
     enabled = set(prod.get("enabled_types") or [])
-    allowed: set[str] = set()
     prefs = prod.get("type_prefs") or {}
+    label_to_key: dict[str, str] = {}
+    aliases_by_key: dict[str, set[str]] = {}
+
     for p in PRODUCTION_TYPES_CATALOG:
-        if p["key"] in enabled:
-            allowed.add(p["key"])
-            allowed.add(p["name_fr"])
-            allowed.add(p["name_ar"])
-            pref = prefs.get(p["key"]) or {}
-            # Libellés personnalisés : « Lait » / « الحليب » restent acceptés.
-            for lbl in (pref.get("label_fr"), pref.get("label_ar")):
-                if str(lbl or "").strip():
-                    allowed.add(str(lbl).strip())
+        pk = p["key"]
+        if pk in enabled:
+            pref = prefs.get(pk) or {}
+            names = [
+                pk,
+                p["name_fr"],
+                p["name_ar"],
+                pref.get("label_fr"),
+                pref.get("label_ar"),
+            ]
+            pset = aliases_by_key.setdefault(pk, set())
+            for lbl in names:
+                s = str(lbl or "").strip()
+                if s:
+                    pset.add(s)
+                    label_to_key.setdefault(s, pk)
+
     for ct in prod.get("custom_types") or []:
-        for lbl in (ct.get("label_fr"), ct.get("label_ar"), ct.get("key")):
-            if str(lbl or "").strip():
-                allowed.add(str(lbl).strip())
-    return allowed
+        ck = str(ct.get("key") or "").strip()
+        if not ck:
+            continue
+        names = [ck, ct.get("label_fr"), ct.get("label_ar")]
+        cset = aliases_by_key.setdefault(ck, set())
+        for lbl in names:
+            s = str(lbl or "").strip()
+            if s:
+                cset.add(s)
+                label_to_key[s] = ck
+
+    return label_to_key, aliases_by_key, sorted(label_to_key.keys())
+
+
+def _allowed_production_labels(db, code: str) -> set[str]:
+    """Valeurs de metric_type acceptées = clés du catalogue activées, leurs libellés FR/AR, et libellés des types personnalisés."""
+    label_to_key, _, _ = _production_resolution_map(db, code)
+    return set(label_to_key.keys())
+
+
+def _resolve_production_metric(
+    db,
+    code: str,
+    raw_type: Any,
+    raw_key: Any = None,
+) -> tuple[str, str]:
+    """Resolve and validate ``(metric_key, metric_type)`` against enabled catalog + custom types."""
+    label_to_key, aliases_by_key, actives_sorted = _production_resolution_map(db, code)
+    mt = str(raw_type or "").strip()
+    mk = str(raw_key or "").strip()
+    actives = " / ".join(actives_sorted) or "aucun"
+
+    if mk:
+        valid_keys = set(aliases_by_key.keys())
+        if mk not in valid_keys:
+            raise ValueError(f"Type de production « {mk} » non activé pour {code}. Types actifs : {actives}.")
+        if mt and mt not in aliases_by_key.get(mk, set()):
+            if mt not in label_to_key or label_to_key[mt] != mk:
+                raise ValueError(f"Type de production « {mt} » non activé pour {code}. Types actifs : {actives}.")
+        return mk, mt or mk
+
+    if mt not in label_to_key:
+        raise ValueError(f"Type de production « {mt or 'production'} » non activé pour {code}. Types actifs : {actives}.")
+    return label_to_key[mt], mt
 
 
 PRODUCTION_DISPOSITIONS = ("sold", "stored", "used")
@@ -1800,17 +1888,24 @@ def _disposition(value) -> str:
     return d
 
 
-def _production_label(db, code: str, metric_type: str) -> str:
+def _production_label(db, code: str, metric_type: str, metric_key: str = "") -> str:
     """Libellé FR d'un type de production (catalogue, préférences, types perso)."""
     prod = get_species_settings(db, code).get("production") or {}
     prefs = prod.get("type_prefs") or {}
+    target_key = str(metric_key or "").strip()
+    target_type = str(metric_type or "").strip()
     for p in PRODUCTION_TYPES_CATALOG:
-        if p["key"] == metric_type:
-            return str((prefs.get(p["key"]) or {}).get("label_fr") or p["name_fr"])
+        pref = prefs.get(p["key"]) or {}
+        if p["key"] == target_key or target_type in (
+            p["key"], p["name_fr"], p["name_ar"], pref.get("label_fr"), pref.get("label_ar")
+        ):
+            return str(pref.get("label_fr") or p["name_fr"])
     for ct in prod.get("custom_types") or []:
-        if metric_type in (ct.get("key"), ct.get("label_fr"), ct.get("label_ar")):
-            return str(ct.get("label_fr") or ct.get("label_ar") or metric_type)
-    return metric_type
+        if target_key and target_key == ct.get("key"):
+            return str(ct.get("label_fr") or ct.get("label_ar") or target_type or target_key)
+        if target_type in (ct.get("key"), ct.get("label_fr"), ct.get("label_ar")):
+            return str(ct.get("label_fr") or ct.get("label_ar") or target_type)
+    return target_type or target_key
 
 
 def _sync_production_transaction(db, log: dict, code: str, qty: float, unit: str, rev: float) -> None:
@@ -1821,7 +1916,7 @@ def _sync_production_transaction(db, log: dict, code: str, qty: float, unit: str
     """
     con = db.con
     old_id = log.get("transaction_id")
-    label = _production_label(db, code, str(log.get("metric_type") or ""))
+    label = _production_label(db, code, str(log.get("metric_type") or ""), str(log.get("metric_key") or ""))
     desc = f"Production {code} ({label} : {qty:g} {unit})"
     if rev > 0:
         if old_id:
@@ -1854,12 +1949,9 @@ def save_species_production(db, data: dict) -> dict:
     if not code:
         raise ValueError("Espèce obligatoire.")
     log_date = str(data.get("log_date") or date.today().isoformat()).strip()
-    metric_type = str(data.get("metric_type") or "production").strip()
-    # S'assurer que le type est un type actif (catalogue activé ou personnalisé) — pas de type arbitraire
-    allowed = _allowed_production_labels(db, code)
-    if metric_type not in allowed:
-        actives = " / ".join(sorted(allowed)) or "aucun"
-        raise ValueError(f"Type de production « {metric_type} » non activé pour {code}. Types actifs : {actives}.")
+    raw_metric_type = str(data.get("metric_type") or "production").strip()
+    raw_metric_key = data.get("metric_key")
+    metric_key, metric_type = _resolve_production_metric(db, code, raw_metric_type, raw_metric_key)
     qty = _pos(data.get("quantity"), "Quantité", 0.0)
     unit = str(data.get("unit") or "kg").strip() or "kg"
     pen_id = int(data["pen_id"]) if data.get("pen_id") not in (None, "", 0, "0") else None
@@ -1868,6 +1960,51 @@ def save_species_production(db, data: dict) -> dict:
     quality = str(data.get("quality_notes") or "").strip() or None
     notes = str(data.get("notes") or "").strip() or None
     wh_id = int(data["warehouse_item_id"]) if data.get("warehouse_item_id") not in (None, "", 0, "0") else None
+
+    row_id = data.get("id")
+    existing = None
+    if row_id not in (None, "", 0, "0"):
+        existing = db.con.execute(
+            "SELECT * FROM species_production_logs WHERE id=?", (int(row_id),)
+        ).fetchone()
+        if not existing:
+            raise ValueError("Relevé de production introuvable.")
+
+    rev_pinned_arg = data.get("revenue_pinned") if "revenue_pinned" in data else None
+    rev_amount_arg = data.get("revenue_amount")
+    if existing is not None and rev_pinned_arg is None:
+        was_pinned = bool(existing["revenue_pinned"]) if "revenue_pinned" in existing.keys() else False
+        old_rev = round(float(existing["revenue_amount"] or 0.0), 2)
+        if not was_pinned:
+            # Si l'édition modifie les paramètres de calcul sans changer manuellement revenue_amount,
+            # ne pas laisser l'ancienne recette figée écraser le nouveau calcul.
+            inputs_changed = (
+                abs(float(data.get("quantity") or 0) - float(existing["quantity"] or 0)) > 1e-6
+                or (
+                    data.get("unit_price") not in (None, "")
+                    and abs(_f(data.get("unit_price"), 0.0) - float(existing["unit_price"] or 0.0)) > 1e-6
+                )
+                or str(data.get("calculation_method") or "") != str(existing["calculation_method"] or "")
+                or disposition != str(existing["disposition"] or "sold")
+                or (
+                    (_f(data.get("unit_weight"), 0.0) if data.get("unit_weight") not in (None, "") else None)
+                    != existing["unit_weight"]
+                )
+                or (
+                    (int(_pos(data.get("head_count"), "Nombre d'unités", 0)) if data.get("head_count") not in (None, "", 0, "0") else None)
+                    != existing["head_count"]
+                )
+            )
+            if rev_amount_arg in (None, ""):
+                rev_pinned_arg = False
+            elif inputs_changed and abs(round(_pos(rev_amount_arg, "Revenu", 0.0), 2) - old_rev) <= 0.01:
+                rev_pinned_arg = False
+        else:
+            if rev_amount_arg in (None, ""):
+                rev_pinned_arg = False
+            elif abs(round(_pos(rev_amount_arg, "Revenu", 0.0), 2) - old_rev) <= 0.01:
+                rev_pinned_arg = True
+
     # Règle de calcul + poids/unité : déléguée à preload.backend.calculate_production_metrics.
     calc = calculate_production_metrics(
         data.get("quantity"),
@@ -1875,7 +2012,8 @@ def save_species_production(db, data: dict) -> dict:
         unit_weight=data.get("unit_weight"),
         head_count=data.get("head_count"),
         unit_price=data.get("unit_price"),
-        revenue_amount=data.get("revenue_amount"),
+        revenue_amount=rev_amount_arg,
+        revenue_pinned=rev_pinned_arg,
         disposition=disposition,
         allowed_methods=PRODUCTION_CALCULATION_KEYS,
     )
@@ -1886,24 +2024,19 @@ def save_species_production(db, data: dict) -> dict:
     unit_weight = calc["unit_weight"]
     computed_value = calc["computed_value"]
     rev = calc["revenue_amount"]
+    rev_pinned_int = 1 if calc["revenue_pinned"] else 0
 
-    row_id = data.get("id")
-    if row_id not in (None, "", 0, "0"):
-        existing = db.con.execute(
-            "SELECT * FROM species_production_logs WHERE id=?", (int(row_id),)
-        ).fetchone()
-        if not existing:
-            raise ValueError("Relevé de production introuvable.")
+    if existing is not None:
         if "warehouse_item_id" not in data:
             wh_id = existing["warehouse_item_id"]
         db.con.execute(
             """UPDATE species_production_logs SET animal_type_code=?, pen_id=?, log_date=?, metric_type=?,
-                   quantity=?, unit=?, quality_notes=?, revenue_amount=?, notes=?, head_count=?,
-                   unit_price=?, disposition=?, lot_or_batch=?, warehouse_item_id=?,
+                   metric_key=?, quantity=?, unit=?, quality_notes=?, revenue_amount=?, revenue_pinned=?,
+                   notes=?, head_count=?, unit_price=?, disposition=?, lot_or_batch=?, warehouse_item_id=?,
                    calculation_method=?, unit_weight=?, computed_value=?
                WHERE id=?""",
-            (code, pen_id, log_date, metric_type, qty, unit, quality, rev, notes, head_count,
-             unit_price, disposition, lot_or_batch, wh_id,
+            (code, pen_id, log_date, metric_type, metric_key, qty, unit, quality, rev, rev_pinned_int,
+             notes, head_count, unit_price, disposition, lot_or_batch, wh_id,
              calc_method, unit_weight, computed_value, int(row_id)),
         )
         log = dict(db.con.execute(
@@ -1912,12 +2045,12 @@ def save_species_production(db, data: dict) -> dict:
     else:
         cur = db.con.execute(
             """INSERT INTO species_production_logs(
-                animal_type_code, pen_id, log_date, metric_type, quantity, unit, quality_notes,
-                revenue_amount, notes, head_count, unit_price, disposition, lot_or_batch, warehouse_item_id,
+                animal_type_code, pen_id, log_date, metric_type, metric_key, quantity, unit, quality_notes,
+                revenue_amount, revenue_pinned, notes, head_count, unit_price, disposition, lot_or_batch, warehouse_item_id,
                 calculation_method, unit_weight, computed_value
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (code, pen_id, log_date, metric_type, qty, unit, quality, rev, notes, head_count,
-             unit_price, disposition, lot_or_batch, wh_id,
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (code, pen_id, log_date, metric_type, metric_key, qty, unit, quality, rev, rev_pinned_int,
+             notes, head_count, unit_price, disposition, lot_or_batch, wh_id,
              calc_method, unit_weight, computed_value),
         )
         new_id = int(cur.lastrowid)
@@ -1974,7 +2107,12 @@ def export_species_production_to_warehouse(db, log_id: int, location: str = "",
     if qty <= 0:
         raise ValueError("Quantité nulle : rien à envoyer à l'entrepôt.")
     code = str(row["animal_type_code"] or "").strip()
-    label = _production_label(db, code, str(row["metric_type"] or ""))
+    label = _production_label(
+        db,
+        code,
+        str(row["metric_type"] or ""),
+        str(row["metric_key"] or "") if "metric_key" in row.keys() else "",
+    )
     name = f"{label} — {row['log_date']}"
     if row["lot_or_batch"]:
         name = f"{label} — {row['lot_or_batch']}"
@@ -2068,7 +2206,7 @@ def list_animal_groups(db, code: str) -> list[dict]:
     if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
         raise ValueError(f"Espèce introuvable : {code}")
     rows = db.con.execute(
-        "SELECT * FROM animal_groups WHERE animal_type_code=? ORDER BY id ASC",
+        "SELECT * FROM animal_groups WHERE animal_type_code=? ORDER BY COALESCE(priority, 100) ASC, id ASC",
         (code,),
     ).fetchall()
     out: list[dict] = []
@@ -2079,6 +2217,10 @@ def list_animal_groups(db, code: str) -> list[dict]:
         except Exception:  # noqa: BLE001
             item["criteria"] = {}
         item["is_manual"] = bool(int(item.get("is_manual") or 0))
+        try:
+            item["priority"] = int(item.get("priority")) if item.get("priority") not in (None, "") else 100
+        except (TypeError, ValueError):
+            item["priority"] = 100
         out.append(item)
     return out
 
@@ -2093,6 +2235,11 @@ def save_animal_group(db, code: str, data: dict) -> dict:
         raise ValueError("Le nom du groupe est obligatoire.")
     desc = str(d.get("description") or "").strip()
     is_manual = 1 if d.get("is_manual") in (True, 1, "1", "true", "True") else 0
+    raw_prio = d.get("priority")
+    try:
+        priority = int(raw_prio) if raw_prio not in (None, "") else 100
+    except (TypeError, ValueError):
+        raise ValueError("La priorité du groupe doit être un entier.") from None
     criteria = {} if is_manual else _normalize_group_criteria(d.get("criteria"))
     crit_json = json.dumps(criteria, ensure_ascii=False)
 
@@ -2112,8 +2259,8 @@ def save_animal_group(db, code: str, data: dict) -> dict:
             raise ValueError(f"Un groupe nommé « {name} » existe déjà.")
         old_name = str(existing["name"] or "")
         db.con.execute(
-            "UPDATE animal_groups SET name=?, description=?, criteria_json=?, is_manual=? WHERE id=?",
-            (name, desc, crit_json, is_manual, rid),
+            "UPDATE animal_groups SET name=?, description=?, criteria_json=?, is_manual=?, priority=? WHERE id=?",
+            (name, desc, crit_json, is_manual, priority, rid),
         )
         if old_name and old_name != name:
             db.con.execute(
@@ -2128,14 +2275,15 @@ def save_animal_group(db, code: str, data: dict) -> dict:
         if dup:
             raise ValueError(f"Un groupe nommé « {name} » existe déjà.")
         cur = db.con.execute(
-            "INSERT INTO animal_groups(animal_type_code, name, description, criteria_json, is_manual) VALUES(?,?,?,?,?)",
-            (code, name, desc, crit_json, is_manual),
+            "INSERT INTO animal_groups(animal_type_code, name, description, criteria_json, is_manual, priority) VALUES(?,?,?,?,?,?)",
+            (code, name, desc, crit_json, is_manual, priority),
         )
         new_id = int(cur.lastrowid)
     db.con.commit()
     row = dict(db.con.execute("SELECT * FROM animal_groups WHERE id=?", (new_id,)).fetchone())
     row["criteria"] = criteria
     row["is_manual"] = bool(row["is_manual"])
+    row["priority"] = int(row.get("priority") if row.get("priority") is not None else 100)
     return row
 
 
@@ -2188,6 +2336,7 @@ def evaluate_animal_groups(
                 "UPDATE species_animals SET group_name=? WHERE id=?", (matched, aid)
             )
         ) if apply_assignments else None,
+        readonly_key="is_legacy_cattle",
     )
     if apply_assignments:
         db.con.commit()
@@ -2262,26 +2411,93 @@ def save_species_weight(db, code: str, data: dict) -> dict:
     weight = round(_pos(d.get("weight"), "Poids (kg)", 0.0), 3)
     if weight <= 0:
         raise ValueError("Le poids doit être supérieur à 0.")
-    notes = str(d.get("notes") or "").strip() or None
+    raw_notes = d.get("notes") if d.get("notes") is not None else d.get("details")
+    notes = str(raw_notes or "").strip() or None
 
-    cur = db.con.execute(
-        "INSERT INTO weights(animal_type, animal_id, day, weight, details) VALUES(?,?,?,?,?)",
-        (code, animal_id, day_str, weight, notes),
-    )
-    wid = int(cur.lastrowid)
-    latest = db.con.execute(
-        "SELECT weight FROM weights WHERE animal_type=? AND animal_id=? ORDER BY day DESC, id DESC LIMIT 1",
-        (code, animal_id),
-    ).fetchone()
-    if latest:
+    weight_id = d.get("id")
+    prev_animal_id = None
+    if weight_id not in (None, "", 0, "0"):
+        wid = int(weight_id)
+        existing = db.con.execute(
+            "SELECT * FROM weights WHERE id=? AND animal_type=?",
+            (wid, code),
+        ).fetchone()
+        if not existing:
+            raise ValueError("Pesée introuvable.")
+        prev_animal_id = int(existing["animal_id"])
         db.con.execute(
-            "UPDATE species_animals SET avg_weight_kg=? WHERE id=?",
-            (float(latest["weight"]), animal_id),
+            "UPDATE weights SET animal_id=?, day=?, weight=?, details=? WHERE id=? AND animal_type=?",
+            (animal_id, day_str, weight, notes, wid, code),
+        )
+    else:
+        same_day = db.con.execute(
+            "SELECT id FROM weights WHERE animal_type=? AND animal_id=? AND day=? ORDER BY id DESC LIMIT 1",
+            (code, animal_id, day_str),
+        ).fetchone()
+        if same_day:
+            wid = int(same_day["id"])
+            db.con.execute(
+                "UPDATE weights SET weight=?, details=? WHERE id=?",
+                (weight, notes, wid),
+            )
+        else:
+            cur = db.con.execute(
+                "INSERT INTO weights(animal_type, animal_id, day, weight, details) VALUES(?,?,?,?,?)",
+                (code, animal_id, day_str, weight, notes),
+            )
+            wid = int(cur.lastrowid)
+
+    affected_ids = [animal_id]
+    if prev_animal_id is not None and prev_animal_id != animal_id:
+        affected_ids.append(prev_animal_id)
+    for aid_upd in affected_ids:
+        latest = db.con.execute(
+            "SELECT weight FROM weights WHERE animal_type=? AND animal_id=? ORDER BY day DESC, id DESC LIMIT 1",
+            (code, aid_upd),
+        ).fetchone()
+        db.con.execute(
+            "UPDATE species_animals SET avg_weight_kg=? WHERE id=? AND animal_type_code=?",
+            (float(latest["weight"]) if latest else None, aid_upd, code),
         )
     db.con.commit()
     return {
         "weight_id": wid,
         "animal": dict(db.con.execute("SELECT * FROM species_animals WHERE id=?", (animal_id,)).fetchone()),
+    }
+
+
+def delete_species_weight(db, code: str, weight_id: int) -> dict:
+    code = str(code or "").strip()
+    if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+        raise ValueError(f"Espèce introuvable : {code}")
+    wid = int(weight_id)
+    existing = db.con.execute(
+        "SELECT * FROM weights WHERE id=? AND animal_type=?",
+        (wid, code),
+    ).fetchone()
+    if not existing:
+        raise ValueError("Pesée introuvable.")
+    animal_id = int(existing["animal_id"])
+    db.con.execute("DELETE FROM weights WHERE id=? AND animal_type=?", (wid, code))
+    latest = db.con.execute(
+        "SELECT weight FROM weights WHERE animal_type=? AND animal_id=? ORDER BY day DESC, id DESC LIMIT 1",
+        (code, animal_id),
+    ).fetchone()
+    animal_row = db.con.execute(
+        "SELECT id FROM species_animals WHERE id=? AND animal_type_code=?",
+        (animal_id, code),
+    ).fetchone()
+    if animal_row:
+        db.con.execute(
+            "UPDATE species_animals SET avg_weight_kg=? WHERE id=?",
+            (float(latest["weight"]) if latest else None, animal_id),
+        )
+    db.con.commit()
+    updated_animal = db.con.execute("SELECT * FROM species_animals WHERE id=?", (animal_id,)).fetchone()
+    return {
+        "deleted": True,
+        "weight_id": wid,
+        "animal": dict(updated_animal) if updated_animal else None,
     }
 
 
@@ -2351,11 +2567,51 @@ def species_growth_summary(db, code: str) -> dict:
 _parse_age_range_days = parse_age_range_days
 
 
+def _insemination_max_attempts(db, code: str, sp_settings: dict | None = None) -> int:
+    """Return configured repeat-insemination alert threshold for a species (default 4)."""
+    try:
+        settings_doc = sp_settings if isinstance(sp_settings, dict) else get_species_settings(db, code)
+    except Exception:  # noqa: BLE001
+        settings_doc = {}
+    raw = (settings_doc.get("alert_thresholds") or {}).get("insemination_max_attempts")
+    try:
+        val = int(raw) if raw not in (None, "") else INSEMINATION_MAX_ATTEMPTS
+    except (TypeError, ValueError):
+        val = INSEMINATION_MAX_ATTEMPTS
+    return max(1, val)
+
+
+def _format_ia_alert_label(threshold: int) -> str:
+    thr = max(1, int(threshold or INSEMINATION_MAX_ATTEMPTS))
+    return "ALERTE 4 INSÉMINATIONS" if thr == 4 else f"ALERTE {thr} INSÉMINATIONS"
+
+
 def sync_stage_health_tasks(db, code: str, today: date | None = None) -> dict:
-    """Create non-duplicate care_tasks from health_rules.stages for matching active animals."""
+    """Sync care_tasks from health_rules.stages (create, update, repeat boosters, clean stale auto tasks)."""
     code = str(code or "").strip()
     sp_settings = get_species_settings(db, code)
-    stages = (sp_settings.get("health_rules") or {}).get("stages") or []
+    raw_stages = (sp_settings.get("health_rules") or {}).get("stages") or []
+    seen_stage_keys: set[str] = set()
+    stages: list[dict] = []
+    for st in raw_stages:
+        if not isinstance(st, dict):
+            continue
+        st_name = str(st.get("stage") or "").strip()
+        if not st_name:
+            continue
+        raw_key = str(st.get("stage_key") or "").strip()
+        skey = unique_key(_slugify(raw_key or st_name, "stage"), st_name, seen_stage_keys)
+        try:
+            repeat_days = max(0, int(st.get("repeat_days") or 0))
+        except (TypeError, ValueError):
+            repeat_days = 0
+        stages.append({
+            **st,
+            "stage_key": skey,
+            "stage": st_name,
+            "repeat_days": repeat_days,
+        })
+
     ref_today = today or date.today()
     due_iso = ref_today.isoformat()
     animals = [
@@ -2365,15 +2621,39 @@ def sync_stage_health_tasks(db, code: str, today: date | None = None) -> dict:
             (code,),
         ).fetchall()
     ]
+    existing_tasks = [
+        dict(r)
+        for r in db.con.execute(
+            "SELECT * FROM care_tasks WHERE animal_type=? ORDER BY id ASC",
+            (code,),
+        ).fetchall()
+    ]
+    manual_titles: set[tuple[int, str]] = set()
+    auto_tasks_by_animal: dict[int, list[dict]] = {}
+    for row in existing_tasks:
+        aid_row = int(row.get("animal_id") or 0)
+        src = str(row.get("source") or "").strip()
+        if src == "health_stage":
+            auto_tasks_by_animal.setdefault(aid_row, []).append(row)
+        else:
+            manual_titles.add((aid_row, str(row.get("title") or "").strip()))
+
     created = 0
+    updated = 0
+    cleaned = 0
     skipped = 0
+    needs_commit = False
+    keep_task_ids: set[int] = set()
+
     for a in animals:
+        aid = int(a["id"])
         bd = _parse_iso_date(a.get("birth_or_stock_date"))
         if bd is None:
             continue
         age_days = (ref_today - bd).days
         if age_days < 0:
             continue
+        animal_auto = auto_tasks_by_animal.get(aid, [])
         for st in stages:
             rng = _parse_age_range_days(st.get("age_range_days") or "")
             if rng is None:
@@ -2381,21 +2661,93 @@ def sync_stage_health_tasks(db, code: str, today: date | None = None) -> dict:
             min_d, max_d = rng
             if age_days < min_d or (max_d is not None and age_days > max_d):
                 continue
-            st_name = str(st.get("stage") or "").strip()
+            st_name = st["stage"]
+            skey = st["stage_key"]
             proto = str(st.get("vaccine_or_protocol") or "").strip()
-            title = f"{st_name} : {proto}" if proto else st_name
-            if not title:
+            task_title = f"{st_name} : {proto}" if proto else st_name
+            if not task_title:
                 continue
-            exists = db.con.execute(
-                "SELECT 1 FROM care_tasks WHERE animal_type=? AND animal_id=? AND title=?",
-                (code, int(a["id"]), title),
-            ).fetchone()
-            if exists:
+            st_notes = str(st.get("notes") or "").strip() or None
+            repeat_days = int(st.get("repeat_days") or 0)
+
+            matched_auto = [
+                t for t in animal_auto
+                if str(t.get("stage_key") or "").strip() == skey
+                or (not str(t.get("stage_key") or "").strip() and str(t.get("title") or "").strip() == task_title)
+            ]
+            open_auto = [t for t in matched_auto if not int(t.get("completed") or 0)]
+            if open_auto:
+                target = open_auto[-1]
+                tid = int(target["id"])
+                keep_task_ids.add(tid)
+                cur_title = str(target.get("title") or "").strip()
+                cur_notes = str(target.get("details") or "").strip() or None
+                cur_skey = str(target.get("stage_key") or "").strip()
+                text_changed = (cur_title != task_title) or (cur_notes != st_notes)
+                if text_changed or cur_skey != skey:
+                    db.con.execute(
+                        "UPDATE care_tasks SET title=?, details=?, stage_key=?, source='health_stage' WHERE id=?",
+                        (task_title, st_notes, skey, tid),
+                    )
+                    needs_commit = True
+                    if text_changed:
+                        updated += 1
+                    else:
+                        skipped += 1
+                else:
+                    skipped += 1
+                continue
+
+            done_auto = [t for t in matched_auto if int(t.get("completed") or 0)]
+            if done_auto:
+                latest_done = max(
+                    done_auto,
+                    key=lambda t: (str(t.get("due_date") or ""), int(t.get("id") or 0)),
+                )
+                last_d = _parse_iso_date(latest_done.get("due_date"))
+                if repeat_days > 0 and last_d is not None and ref_today >= last_d + timedelta(days=repeat_days):
+                    new_id = db.add_care_task(
+                        code, aid, task_title, due_iso, st_notes,
+                        source="health_stage", stage_key=skey,
+                    )
+                    keep_task_ids.add(int(new_id))
+                    created += 1
+                else:
+                    skipped += 1
+                continue
+
+            if (aid, task_title) in manual_titles:
                 skipped += 1
                 continue
-            db.add_care_task(code, int(a["id"]), title, due_iso, st.get("notes") or None)
+
+            new_id = db.add_care_task(
+                code, aid, task_title, due_iso, st_notes,
+                source="health_stage", stage_key=skey,
+            )
+            keep_task_ids.add(int(new_id))
             created += 1
-    return {"animal_type_code": code, "created": created, "skipped": skipped}
+
+    # Clean up stale uncompleted auto-generated health_stage tasks (removed stage, aged out, inactive animal)
+    for row in existing_tasks:
+        if str(row.get("source") or "").strip() != "health_stage":
+            continue
+        if int(row.get("completed") or 0) != 0:
+            continue
+        rid = int(row["id"])
+        if rid not in keep_task_ids:
+            db.con.execute("DELETE FROM care_tasks WHERE id=?", (rid,))
+            cleaned += 1
+            needs_commit = True
+
+    if needs_commit:
+        db.con.commit()
+    return {
+        "animal_type_code": code,
+        "created": created,
+        "updated": updated,
+        "cleaned": cleaned,
+        "skipped": skipped,
+    }
 
 
 def _get_species_animal_checked(db, code: str, animal_id: int) -> dict:
@@ -2433,7 +2785,8 @@ def list_species_inseminations(db, code: str, animal_id: int) -> dict:
             "is_fertile": bool(r.get("is_fertile")),
             "details": r.get("details") or "",
         })
-    summary = summarize_insemination_attempts(items, threshold=INSEMINATION_MAX_ATTEMPTS)
+    threshold = _insemination_max_attempts(db, str(code))
+    summary = summarize_insemination_attempts(items, threshold=threshold)
     return {
         "kind": str(code),
         "animal_type_code": str(code),
@@ -2443,7 +2796,8 @@ def list_species_inseminations(db, code: str, animal_id: int) -> dict:
         "sex": animal.get("sex") or "",
         "pregnant": bool(summary["pregnant"]),
         "n_ia": int(summary["attempt_count"]),
-        "alerts": ["ALERTE 4 INSÉMINATIONS"] if summary["alert_triggered"] else [],
+        "threshold": threshold,
+        "alerts": [_format_ia_alert_label(threshold)] if summary["alert_triggered"] else [],
         "alert_repeat": bool(summary["alert_triggered"]),
         "items": items,
     }
@@ -2543,25 +2897,31 @@ def species_insemination_alerts(db, code: str | None = None) -> list[dict]:
     for r in db.con.execute(q, (str(code),) if code else ()).fetchall():
         recs_by_key.setdefault((r["animal_type_code"], int(r["animal_id"])), []).append(dict(r))
 
+    threshold_cache: dict[str, int] = {}
     alerts: list[dict] = []
     for a in animals:
         if is_male_sex(a["sex"]):
             continue
-        key = (a["animal_type_code"], int(a["id"]))
+        sp_code = a["animal_type_code"]
+        if sp_code not in threshold_cache:
+            threshold_cache[sp_code] = _insemination_max_attempts(db, sp_code)
+        threshold = threshold_cache[sp_code]
+        key = (sp_code, int(a["id"]))
         recs = recs_by_key.get(key, [])
         if not recs:
             continue
-        summary = summarize_insemination_attempts(recs, threshold=INSEMINATION_MAX_ATTEMPTS)
+        summary = summarize_insemination_attempts(recs, threshold=threshold)
         if summary["alert_triggered"]:
             alerts.append({
                 "id": int(a["id"]),
-                "kind": a["animal_type_code"],
-                "species_code": a["animal_type_code"],
-                "species_name_fr": a["species_fr"] or a["animal_type_code"],
-                "species_name_ar": a["species_ar"] or a["species_fr"] or a["animal_type_code"],
+                "kind": sp_code,
+                "species_code": sp_code,
+                "species_name_fr": a["species_fr"] or sp_code,
+                "species_name_ar": a["species_ar"] or a["species_fr"] or sp_code,
                 "number": a["tag_or_batch"],
                 "name": a["name"] or "",
                 "n_ia": int(summary["attempt_count"]),
+                "threshold": threshold,
                 "last_ia_date": recs[-1]["event_date"],
             })
     return alerts
@@ -2622,7 +2982,9 @@ def get_species_animal_profile(
             "is_fertile": bool(ir.get("is_fertile")),
             "details": ir.get("details") or "",
         })
-    ia_summary = summarize_insemination_attempts(insem_items, threshold=INSEMINATION_MAX_ATTEMPTS)
+    sp_settings = get_species_settings(db, c)
+    ia_threshold = _insemination_max_attempts(db, c, sp_settings)
+    ia_summary = summarize_insemination_attempts(insem_items, threshold=ia_threshold)
     status_clean = str(animal.get("status") or "active").strip().lower()
     ia_alert_repeat = bool(not is_male and ia_summary["alert_triggered"] and status_clean == "active")
 
@@ -2635,7 +2997,7 @@ def get_species_animal_profile(
     else:
         phase = "open"
 
-    alerts = ["ALERTE 4 INSÉMINATIONS"] if ia_alert_repeat else []
+    alerts = [_format_ia_alert_label(ia_threshold)] if ia_alert_repeat else []
 
     weights = [
         {"id": int(wd["id"]), "day": wd["day"], "weight": wd["weight"], "details": wd.get("details")}
@@ -2780,7 +3142,6 @@ def get_species_animal_profile(
             "forecast": False,
         })
 
-    sp_settings = get_species_settings(db, c)
     record = {
         **animal,
         "number": animal.get("tag_or_batch") or f"#{aid}",
@@ -2805,6 +3166,7 @@ def get_species_animal_profile(
             "age_days": age_days,
             "age_months": age_months,
             "n_ia": int(ia_summary["attempt_count"]),
+            "ia_threshold": ia_threshold,
             "pregnant": bool(ia_summary["pregnant"]),
             "ia_alert_repeat": ia_alert_repeat,
             "is_female": is_female,

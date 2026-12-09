@@ -589,7 +589,7 @@
             <button type="button" class="btn" data-soil-detect>${icon('search')}${t('Détecter le matériel')}</button>
             <button type="button" class="btn" data-soil-import>${icon('upload')}${t('Importer capteur')}</button>
             <button type="button" class="btn" data-soil-add-elem>${icon('dashboard')}${t('Ajouter un élément')}</button>
-            <button type="button" class="btn" data-soil-report>${icon('office')}${t('Rapport .md (AI Office)')}</button>
+            <button type="button" class="btn" data-soil-report>${icon('office')}${t('Rapport de laboratoire (Bureau IA)')}</button>
             <button type="button" class="btn ghost" data-soil-ask>${icon('assistant')}${t('Analyser avec l’assistant')}</button>
           `
         )}
@@ -1197,25 +1197,25 @@
           const bId = state.compareMode === 'ids' && state.before_id ? +state.before_id : null;
           const aId = state.compareMode === 'ids' && state.after_id ? +state.after_id : null;
           const res = await call('generate_soil_lab_report', state.zone_code || '', bId, aId);
-          GT.toast(t('Rapport enregistré dans AI Office : {f}', { f: res.filename || 'soil_lab.md' }));
+          const repTitle = res.title || t('Rapport laboratoire du sol');
+          GT.toast(t('Rapport enregistré dans le Bureau IA : {f}', { f: repTitle }));
           const dlg = $('#dlg');
           if (!dlg) return;
           dlg.className = 'wide';
           dlg.innerHTML = html`
             <div class="dlg-head">
-              <h2>${res.title || t('Rapport laboratoire du sol')}</h2>
+              <h2>${repTitle}</h2>
               <button type="button" class="btn small ghost" data-close aria-label="${t('Fermer')}">×</button>
             </div>
             <div class="dlg-body">
               <div class="soil-report-meta">
-                <span class="pill green">${t('AI Office (.md)')}</span>
-                <code>${res.filename || ''}</code>
+                <span>${t('Bureau IA')} · ${t('Rapport laboratoire du sol')}</span>
               </div>
-              <pre class="soil-report-pre">${res.markdown || ''}</pre>
+              <pre class="soil-report-pre">${res.clean_content || res.markdown || ''}</pre>
             </div>
             <div class="dlg-foot">
               <button type="button" class="btn" data-close>${t('Fermer')}</button>
-              <button type="button" class="btn primary" data-go-office>${icon('office')}${t('Ouvrir AI Office')}</button>
+              <button type="button" class="btn primary" data-go-office>${icon('office')}${t('Ouvrir le Bureau IA')}</button>
             </div>
           `.s;
           dlg.onclick = (e) => {

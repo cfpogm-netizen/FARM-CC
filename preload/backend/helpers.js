@@ -46,6 +46,10 @@
     const up = (v.unit_price !== '' && v.unit_price != null) ? parseFloat(v.unit_price) : 0;
     const expRev = (v.revenue_amount !== '' && v.revenue_amount != null) ? parseFloat(v.revenue_amount) : null;
     const disp = String(v.disposition || 'sold');
+    const hasPinnedFlag = v.revenue_pinned !== undefined && v.revenue_pinned !== null && v.revenue_pinned !== '';
+    const explicitPin = hasPinnedFlag
+      ? (v.revenue_pinned === true || v.revenue_pinned === 1 || v.revenue_pinned === '1' || v.revenue_pinned === 'true')
+      : null;
 
     let effective = qty;
     let computedVal = null;
@@ -61,10 +65,8 @@
       computedVal = Math.round(qty * uw * 1000) / 1000;
     }
 
-    let rev = 0;
-    if (expRev != null && !Number.isNaN(expRev)) {
-      rev = Math.round(expRev * 100) / 100;
-    } else if (disp === 'sold' && !Number.isNaN(up) && up > 0) {
+    let formulaRev = 0;
+    if (disp === 'sold' && !Number.isNaN(up) && up > 0) {
       let billable = qty;
       if ((method === 'per_head' || method === 'per_animal') && (hc || (uw != null && uw !== 0))) {
         billable = computedVal != null ? computedVal : effective;
@@ -73,7 +75,18 @@
       } else if (uw != null && !Number.isNaN(uw) && uw !== 0) {
         billable = computedVal;
       }
-      rev = Math.round(billable * up * 100) / 100;
+      formulaRev = Math.round(billable * up * 100) / 100;
+    }
+
+    const hasExp = expRev != null && !Number.isNaN(expRev);
+    let rev = formulaRev;
+    let isPinned = false;
+    if (explicitPin !== null) {
+      isPinned = explicitPin;
+      rev = (explicitPin && hasExp) ? Math.round(expRev * 100) / 100 : formulaRev;
+    } else if (hasExp) {
+      rev = Math.round(expRev * 100) / 100;
+      isPinned = (disp !== 'sold' || Number.isNaN(up) || up <= 0 || Math.abs(rev - formulaRev) > 0.01);
     }
 
     return {
@@ -82,7 +95,9 @@
       method,
       effectiveQuantity: effective,
       computedValue: computedVal,
+      formulaRevenue: formulaRev,
       revenue: rev,
+      revenuePinned: isPinned,
     };
   }
 
@@ -285,6 +300,11 @@
     const savedGroups = Array.isArray(o.groups) ? o.groups : [];
     const buckets = [];
 
+    const condGroupNames = {};
+    savedGroups.filter(function (g) { return g && !g.is_manual; }).forEach(function (g) {
+      if (g.name) condGroupNames[g.name] = true;
+    });
+
     if (cfg.grouping_mode === 'unconditional') {
       const seen = {};
       savedGroups.filter(function (g) { return g && g.is_manual; }).forEach(function (g) {
@@ -303,7 +323,7 @@
       const byName = {};
       active.forEach(function (r) {
         const gn = String((r && r.group_name) || '').trim();
-        if (gn && !seen[gn]) {
+        if (gn && !seen[gn] && !condGroupNames[gn]) {
           (byName[gn] = byName[gn] || []).push(r);
         }
       });
@@ -321,19 +341,29 @@
         });
       });
     } else if (cfg.grouping_mode === 'conditional') {
-      savedGroups.filter(function (g) { return g && !g.is_manual; }).forEach(function (g) {
-        buckets.push({
-          id: 'rule:' + (g.id || g.name),
-          name: g.name,
-          kind: 'conditional',
-          dimension: 'group',
-          value: g.name,
-          headcount: Number(g.headcount || 0),
-          batch_count: Number(g.members_count || 0),
-          criteria: g.criteria || {},
-          members: Array.isArray(g.members) ? g.members : [],
+      savedGroups
+        .filter(function (g) { return g && !g.is_manual; })
+        .slice()
+        .sort(function (a, b) {
+          const pa = (a.priority != null && a.priority !== '') ? Number(a.priority) : 100;
+          const pb = (b.priority != null && b.priority !== '') ? Number(b.priority) : 100;
+          if (pa !== pb) return pa - pb;
+          return Number(a.id || 0) - Number(b.id || 0);
+        })
+        .forEach(function (g) {
+          buckets.push({
+            id: 'rule:' + (g.id || g.name),
+            name: g.name,
+            kind: 'conditional',
+            dimension: 'group',
+            value: g.name,
+            priority: (g.priority != null && g.priority !== '') ? Number(g.priority) : 100,
+            headcount: Number(g.headcount || 0),
+            batch_count: Number(g.members_count || 0),
+            criteria: g.criteria || {},
+            members: Array.isArray(g.members) ? g.members : [],
+          });
         });
-      });
       const pushDimBuckets = function (dimKey, getter, labelFn) {
         if (cfg.enabled_dimensions.indexOf(dimKey) === -1) return;
         const map = {};

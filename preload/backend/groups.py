@@ -265,6 +265,19 @@ def entity_matches_criteria(
     return True
 
 
+def _group_sort_key(g: dict) -> tuple[int, int]:
+    raw_p = g.get("priority")
+    try:
+        p = int(raw_p) if raw_p not in (None, "") else 100
+    except (TypeError, ValueError):
+        p = 100
+    try:
+        gid = int(g.get("id") or 0)
+    except (TypeError, ValueError):
+        gid = 0
+    return (p, gid)
+
+
 def evaluate_entity_groups(
     groups: list[dict] | None = None,
     entities: list[dict] | None = None,
@@ -272,26 +285,48 @@ def evaluate_entity_groups(
     today: date | None = None,
     apply_assignments: bool = False,
     apply_cb: Callable[[int, str | None], None] | None = None,
+    readonly_key: str = "",
 ) -> dict:
     """Partition entities into manual and rule-based groups without entity/species assumptions."""
     ref_today = today or date.today()
-    grp_list = list(groups or ())
+    grp_list = sorted(list(groups or ()), key=_group_sort_key)
     ent_list = list(entities or ())
-    manual_group_names = {g["name"] for g in grp_list if g.get("is_manual")}
+    cond_groups = [g for g in grp_list if not g.get("is_manual")]
+    manual_group_names = {
+        str(g.get("name") or "").strip()
+        for g in grp_list
+        if g.get("is_manual") and str(g.get("name") or "").strip()
+    }
+    cond_group_names = {
+        str(g.get("name") or "").strip()
+        for g in cond_groups
+        if str(g.get("name") or "").strip()
+    }
 
-    if apply_assignments:
-        cond_groups = [g for g in grp_list if not g.get("is_manual")]
-        for e in ent_list:
-            if e.get("is_legacy_cattle"):
-                continue
-            cur_g = str(e.get("group_name") or "").strip()
-            if cur_g and cur_g in manual_group_names:
-                continue
-            matched_name = None
-            for cg in cond_groups:
-                if entity_matches_criteria(e, cg.get("criteria") or {}, ref_today):
-                    matched_name = cg["name"]
-                    break
+    def _is_readonly(entity: dict) -> bool:
+        return bool((readonly_key and entity.get(readonly_key)) or entity.get("is_legacy_cattle"))
+
+    def _is_manual_assigned(entity: dict) -> bool:
+        cur_g = str(entity.get("group_name") or "").strip()
+        if not cur_g:
+            return False
+        if cur_g in manual_group_names:
+            return True
+        if _is_readonly(entity):
+            return False
+        return cur_g not in cond_group_names
+
+    winner_by_idx: dict[int, str | None] = {}
+    for idx, e in enumerate(ent_list):
+        if _is_manual_assigned(e):
+            continue
+        matched_name = None
+        for cg in cond_groups:
+            if entity_matches_criteria(e, cg.get("criteria") or {}, ref_today):
+                matched_name = cg["name"]
+                break
+        winner_by_idx[idx] = matched_name
+        if apply_assignments and not _is_readonly(e):
             if apply_cb is not None:
                 apply_cb(int(e["id"]), matched_name)
             e["group_name"] = matched_name
@@ -299,27 +334,36 @@ def evaluate_entity_groups(
     out_groups: list[dict] = []
     assigned_ids: set[int] = set()
     for g in grp_list:
+        g_name = str(g.get("name") or "").strip()
         if g.get("is_manual"):
-            members = [e for e in ent_list if str(e.get("group_name") or "").strip() == g["name"]]
+            members = [e for e in ent_list if str(e.get("group_name") or "").strip() == g_name]
         else:
             members = [
-                e for e in ent_list
-                if (str(e.get("group_name") or "").strip() == g["name"])
-                or (
-                    str(e.get("group_name") or "").strip() not in manual_group_names
-                    and entity_matches_criteria(e, g.get("criteria") or {}, ref_today)
-                )
+                ent_list[idx]
+                for idx in range(len(ent_list))
+                if winner_by_idx.get(idx) == g_name
             ]
         for m in members:
             assigned_ids.add(int(m["id"]))
+        raw_p = g.get("priority")
+        try:
+            prio = int(raw_p) if raw_p not in (None, "") else 100
+        except (TypeError, ValueError):
+            prio = 100
         out_groups.append({
             **g,
+            "priority": prio,
             "members": members,
             "members_count": len(members),
             "headcount": sum(int(m.get("count") or 1) for m in members),
         })
 
-    ungrouped = [e for e in ent_list if e.get("status") == "active" and int(e["id"]) not in assigned_ids]
+    ungrouped = [
+        e for e in ent_list
+        if e.get("status") == "active"
+        and int(e["id"]) not in assigned_ids
+        and not _is_manual_assigned(e)
+    ]
     return {
         "groups": out_groups,
         "ungrouped_entities": ungrouped,
@@ -357,6 +401,7 @@ def partition_entities_by_groups(
     # 1. Unconditional buckets: manual saved groups + any ad-hoc entity group_name values
     unconditional_buckets: list[dict] = []
     seen_manual_names: set[str] = set()
+    cond_group_names = {str(g["name"]) for g in eval_groups if not g.get("is_manual")}
     for g in eval_groups:
         if g.get("is_manual"):
             seen_manual_names.add(str(g["name"]))
@@ -374,7 +419,7 @@ def partition_entities_by_groups(
     extra_group_members: dict[str, list[dict]] = {}
     for e in active_ents:
         gn = str(e.get("group_name") or "").strip()
-        if gn and gn not in seen_manual_names:
+        if gn and gn not in seen_manual_names and gn not in cond_group_names:
             extra_group_members.setdefault(gn, []).append(e)
     for gn in sorted(extra_group_members.keys()):
         mems = extra_group_members[gn]
@@ -400,6 +445,7 @@ def partition_entities_by_groups(
                 "kind": "conditional",
                 "dimension": "group",
                 "value": g["name"],
+                "priority": int(g.get("priority") or 100),
                 "headcount": int(g.get("headcount") or 0),
                 "batch_count": int(g.get("members_count") or 0),
                 "criteria": g.get("criteria") or {},

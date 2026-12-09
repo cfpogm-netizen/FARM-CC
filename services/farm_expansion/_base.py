@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS animal_groups(
   description TEXT,
   criteria_json TEXT,
   is_manual INTEGER NOT NULL DEFAULT 1,
+  priority INTEGER NOT NULL DEFAULT 100,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(animal_type_code, name)
 );
@@ -137,10 +138,12 @@ CREATE TABLE IF NOT EXISTS species_production_logs(
   pen_id INTEGER,
   log_date TEXT NOT NULL,
   metric_type TEXT NOT NULL DEFAULT 'production',
+  metric_key TEXT,
   quantity REAL NOT NULL DEFAULT 0,
   unit TEXT NOT NULL DEFAULT 'kg',
   quality_notes TEXT,
   revenue_amount REAL NOT NULL DEFAULT 0,
+  revenue_pinned INTEGER NOT NULL DEFAULT 0,
   notes TEXT,
   unit_price REAL,
   disposition TEXT NOT NULL DEFAULT 'sold',

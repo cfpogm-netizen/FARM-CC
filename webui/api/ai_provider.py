@@ -32,7 +32,7 @@ def _utcnow_iso() -> str:
 AI_CHAT_SUGGESTIONS: dict[str, list[str]] = {
     "fr": [
         "Fais un point sur l'état de ma ferme",
-        "Analyse mes relevés de sol et rédige un rapport .md dans AI Office",
+        "Analyse mes relevés de sol et rédige un rapport dans le Bureau IA",
         "Analyse ma production laitière des 30 derniers jours",
         "Vérifie mes stocks d'aliments et leur consommation",
         "Fais-moi un résumé financier du mois",
@@ -40,7 +40,7 @@ AI_CHAT_SUGGESTIONS: dict[str, list[str]] = {
     ],
     "ar": [
         "فعل لي نظرة شاملة على حالة المزرعة",
-        "حلّل تحاليل التربة وأنشئ تقريرًا في AI Office",
+        "حلّل تحاليل التربة وأنشئ تقريرًا في مكتب الذكاء الاصطناعي",
         "حلّل إنتاج الحليب خلال آخر 30 يوماً",
         "تحقق من مخزون الأعلاف ومعدلات الاستهلاك",
         "لخص لي الحسابات المالية لهذا الشهر",
@@ -48,7 +48,7 @@ AI_CHAT_SUGGESTIONS: dict[str, list[str]] = {
     ],
     "en": [
         "Give me a snapshot of my farm",
-        "Analyze soil lab readings and write a .md report to AI Office",
+        "Analyze soil lab readings and write a report to the AI Office",
         "Analyze my milk production over the last 30 days",
         "Check my feed stocks and consumption",
         "Summarize this month's finances for me",
