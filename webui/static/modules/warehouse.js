@@ -231,7 +231,8 @@
         });
       };
 
-      $('[data-add-item]', root).onclick = () => openItemModal(null);
+      const addItemBtn = $('[data-add-item]', root);
+      if (addItemBtn) addItemBtn.onclick = () => openItemModal(null);
       const cleanBtn = $('[data-wh-clean]', root);
       if (cleanBtn) {
         cleanBtn.onclick = async () => {

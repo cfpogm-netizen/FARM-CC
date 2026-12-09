@@ -398,6 +398,12 @@ class TestFarmExpansion(unittest.TestCase):
         }]))
         harv_wh_id = harv_res["warehouse_item"]["id"]
 
+        # Positive-stock item whose name matches _PLACEHOLDER_WH_RE must NOT be removed
+        kept_test = self._ok(self.api.call("save_warehouse_item", [{
+            "name": "Test", "batch_id": "LOT-TEST-KEEP", "category": "feed",
+            "quantity": 25, "unit": "kg",
+        }]))
+
         # Inject invalid/placeholder rows directly
         self.db.con.execute(
             "INSERT INTO warehouse_items(name, category, quantity, unit, notes) VALUES(?,?,?,?,?)",
@@ -405,7 +411,7 @@ class TestFarmExpansion(unittest.TestCase):
         )
         self.db.con.execute(
             "INSERT INTO warehouse_items(name, category, quantity, unit, notes) VALUES(?,?,?,?,?)",
-            ("Demo", "other", 50, "kg", "placeholder"),
+            ("Demo", "other", 0, "kg", "placeholder"),
         )
         self.db.con.execute(
             "INSERT INTO warehouse_items(name, category, quantity, unit, notes) VALUES(?,?,?,?,?)",
@@ -421,6 +427,7 @@ class TestFarmExpansion(unittest.TestCase):
         ids = {it["id"] for it in wh_all["items"]}
         self.assertIn(legit["id"], ids)
         self.assertIn(harv_wh_id, ids)
+        self.assertIn(kept_test["id"], ids)
         self.assertNotIn("Demo", names)
         self.assertNotIn("Article fantôme", names)
 

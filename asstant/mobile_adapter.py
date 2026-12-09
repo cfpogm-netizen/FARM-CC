@@ -74,6 +74,42 @@ def _make_table(
     }
 
 
+def _safe_rows(db: Any, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+    if db is None:
+        return []
+    try:
+        return [dict(r) for r in db.con.execute(sql, params).fetchall()]
+    except Exception:
+        return []
+
+
+def _species_active_withdrawals(db: Any, today: date) -> list[dict[str, Any]]:
+    day_iso = today.isoformat()
+    rows = _safe_rows(
+        db,
+        """SELECT h.*, sa.tag_or_batch, sa.name AS animal_name,
+                  at.name_fr AS species_name_fr, at.name_ar AS species_name_ar, at.name AS species_name_en
+           FROM species_health_logs h
+           LEFT JOIN species_animals sa ON sa.id = h.animal_ref_id
+           LEFT JOIN animal_types at ON at.code = h.animal_type_code
+           WHERE h.withdrawal_until IS NOT NULL AND TRIM(h.withdrawal_until) != ''
+             AND h.event_date <= ? AND ? <= h.withdrawal_until
+           ORDER BY h.withdrawal_until ASC, h.id DESC""",
+        (day_iso, day_iso),
+    )
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        num = str(r.get("tag_or_batch") or r.get("animal_name") or r.get("title") or r.get("animal_type_code") or "")
+        out.append({
+            **r,
+            "animal_type": r.get("animal_type_code") or "species_animal",
+            "animal_id": r.get("animal_ref_id"),
+            "animal_number": num,
+            "details": r.get("treatment") or r.get("title") or r.get("notes") or "",
+        })
+    return out
+
+
 def _parse_nav_target(target: str) -> tuple[str, dict[str, Any]]:
     t = str(target or "").strip()
     if t.startswith("#/animal/cow/"):
@@ -86,6 +122,11 @@ def _parse_nav_target(target: str) -> tuple[str, dict[str, Any]]:
         parts = t.split("/")
         if len(parts) >= 4:
             return "herd", {"kind": parts[2], "id": parts[3]}
+    if t.startswith("#/species/"):
+        sp = t.split("#/species/", 1)[1].strip().split("/")[0]
+        return "herd", {"species": sp}
+    if t in {"#/warehouse", "#/crops"}:
+        return "overview", {}
     if t in _NAV_TO_REPORT:
         return _NAV_TO_REPORT[t], {}
     return "overview", {}
@@ -411,6 +452,12 @@ def adapt_assistant_response(
             (_lbl("Total Alerts", "Total alertes", "إجمالي التنبيهات", lang), data.get("total_alerts", 0)),
             (_lbl("Low-yield cows", "Faible production", "إنتاج منخفض", lang), data.get("low_yield_list", "—")),
         ]
+        if data.get("species_animals_count"):
+            fields.append((_lbl("Other species", "Autres espèces", "أنواع أخرى", lang), data.get("species_animals_count")))
+        if data.get("crops_active_count"):
+            fields.append((_lbl("Active crops", "Cultures actives", "محاصيل نشطة", lang), f"{data.get('crops_active_count')} ({data.get('crops_area_ha', 0)} ha)"))
+        if data.get("warehouse_items_count"):
+            fields.append((_lbl("Warehouse", "Entrepôt", "المستودع", lang), f"{data.get('warehouse_items_count')} ({data.get('warehouse_low_stock_count', 0)} low)"))
         data.setdefault("card", _card_from_kv(
             _lbl("Summary", "Synthèse", "ملخص", lang),
             _lbl("Farm Overview", "Vue d'ensemble de l'élevage", "نظرة شاملة على المزرعة", lang),
@@ -431,9 +478,11 @@ def adapt_assistant_response(
             (_lbl("Calving alerts", "Vêlages proches", "ولادات قريبة", lang), data.get("calving_count", 0)),
             (_lbl("Dry-off due", "À tarir", "للتجفيف", lang), data.get("dry_count", 0)),
             (_lbl("Repro checks", "IA / Diagnostic", "تلقيح / تشخيص", lang), data.get("repro_count", 0)),
-            (_lbl("Milk withdrawals", "Attentes lait", "انتظار الحليب", lang), data.get("withdrawals_count", 0)),
+            (_lbl("Withdrawals", "Délais d'attente", "مدد الانتظار", lang), data.get("withdrawals_count", 0)),
             (_lbl("Open tasks", "Tâches ouvertes", "مهام مفتوحة", lang), data.get("tasks_count", 0)),
         ]
+        if data.get("low_stock_count"):
+            fields.append((_lbl("Low stock", "Stock bas", "مخزون منخفض", lang), data.get("low_stock_count", 0)))
         data.setdefault("card", _card_from_kv(
             _lbl("Alerts", "Alertes", "التنبيهات", lang),
             _lbl("Urgent Herd Alerts", "Alertes urgentes", "التنبيهات العاجلة", lang),
@@ -565,19 +614,29 @@ def build_mobile_full_report(
             ],
             _lbl("No milk records.", "Aucun relevé de lait.", "لا توجد قياسات حليب.", eff_lang),
         )
+        sp_rows = _safe_rows(db, "SELECT count, status FROM species_animals")
+        sp_heads = sum(int(r.get("count") or 1) for r in sp_rows if str(r.get("status") or "active").lower() not in {"sold", "dead", "deceased", "culled", "archived"})
+        crops_rows = _safe_rows(db, "SELECT area_ha FROM crop_cultivations WHERE status='active'")
+        wh_rows = _safe_rows(db, "SELECT quantity, min_stock_threshold FROM warehouse_items")
+        wh_low = sum(1 for w in wh_rows if float(w.get("min_stock_threshold") or 0) > 0 and float(w.get("quantity") or 0) <= float(w.get("min_stock_threshold") or 0))
         pdoc = rdata.get("print_doc") or {}
         chart = pdoc.get("chart")
+        overview_fields = [
+            (_lbl("Cows / Heifers / Calves", "Vaches / Génisses / Veaux", "أبقار / عجلات / عجول", eff_lang), f"{len(raw_cows)} / {len(raw_heifers)} / {len(raw_calves)}"),
+            (_lbl("Total Milk (period)", "Lait total (période)", "إجمالي الحليب", eff_lang), f"{rdata.get('total_milk', 0)} L"),
+            (_lbl("Calving Alerts", "Alertes vêlage", "تنبيهات الولادة", eff_lang), len(stats.get("alert_calving") or [])),
+            (_lbl("Active Events", "Événements", "الأحداث", eff_lang), rdata.get("events_count", 0)),
+        ]
+        if sp_heads:
+            overview_fields.append((_lbl("Other Species", "Autres espèces", "أنواع أخرى", eff_lang), sp_heads))
+        if crops_rows or wh_rows:
+            overview_fields.append((_lbl("Crops / Warehouse", "Cultures / Stock", "المحاصيل / المستودع", eff_lang), f"{len(crops_rows)} {_lbl('crops', 'cultures', 'زراعات', eff_lang)} · {len(wh_rows)} ({wh_low} low)"))
         card = _card_from_kv(
             _lbl("Farm Report", "Synthèse ferme", "ملخص المزرعة", eff_lang),
             pdoc.get("title") or _lbl("Farm Report", "Rapport de ferme", "تقرير المزرعة", eff_lang),
             pdoc.get("subtitle") or eff_today.isoformat(),
             _lbl("Complete herd, milk, alerts, and financial summary.", "Synthèse complète du troupeau, du lait, des alertes et des finances.", "ملخص شامل للقطيع والحليب والتنبيهات والمالية.", eff_lang),
-            [
-                (_lbl("Cows / Heifers / Calves", "Vaches / Génisses / Veaux", "أبقار / عجلات / عجول", eff_lang), f"{len(raw_cows)} / {len(raw_heifers)} / {len(raw_calves)}"),
-                (_lbl("Total Milk (period)", "Lait total (période)", "إجمالي الحليب", eff_lang), f"{rdata.get('total_milk', 0)} L"),
-                (_lbl("Calving Alerts", "Alertes vêlage", "تنبيهات الولادة", eff_lang), len(stats.get("alert_calving") or [])),
-                (_lbl("Active Events", "Événements", "الأحداث", eff_lang), rdata.get("events_count", 0)),
-            ],
+            overview_fields,
         )
         return {
             "report_type": rtype,
@@ -654,8 +713,19 @@ def build_mobile_full_report(
     if rtype == "alerts":
         cfg = db.settings()
         stats = L.herd_stats(db.rows("cows"), db.rows("calves"), db.rows("heifers"), eff_today, cfg)
-        withdrawals = db.active_withdrawals(eff_today)
+        withdrawals = list(db.active_withdrawals(eff_today)) + _species_active_withdrawals(db, eff_today)
         tasks = db.due_tasks(eff_today + timedelta(days=7))
+        sp_ia: list[dict[str, Any]] = []
+        try:
+            from services import farm_expansion as fe
+            sp_ia = fe.species_insemination_alerts(db)
+        except Exception:
+            sp_ia = []
+        low_wh = _safe_rows(
+            db,
+            "SELECT name, quantity, min_stock_threshold, unit FROM warehouse_items "
+            "WHERE min_stock_threshold > 0 AND quantity <= min_stock_threshold ORDER BY quantity ASC LIMIT 20",
+        )
         rows = []
         for label, key in (
             (_lbl("Calving soon", "Vêlage proche", "ولادة قريبة", eff_lang), "alert_calving"),
@@ -668,20 +738,35 @@ def build_mobile_full_report(
             nums = stats.get(key) or []
             if nums:
                 rows.append([label, len(nums), ", ".join(str(x) for x in nums)])
+        if sp_ia:
+            rows.append([_lbl("Species repeat IA", "IA répétées (espèces)", "تكرار التلقيح (الأنواع)", eff_lang), len(sp_ia), ", ".join(f"{a.get('number')} ({a.get('species_code')})" for a in sp_ia)])
         w_rows = [[w.get("animal_number") or w.get("animal_id"), w.get("event_type"), w.get("withdrawal_until"), w.get("details") or "—"] for w in withdrawals]
         t_rows = [[t.get("title"), t.get("due_date"), t.get("details") or "—"] for t in tasks]
         t1 = _make_table(_lbl("Reproduction & Herd Alerts", "Alertes reproduction & troupeau", "تنبيهات التكاثر والقطيع", eff_lang),
                          [_lbl("Type", "Type", "النوع", eff_lang), _lbl("Count", "Nb", "العدد", eff_lang), _lbl("Animals", "Animaux", "الحيوانات", eff_lang)], rows)
-        t2 = _make_table(_lbl("Milk Withdrawals", "Délais d'attente lait", "مدد انتظار الحليب", eff_lang),
+        t2 = _make_table(_lbl("Withdrawals", "Délais d'attente actifs", "مدد الانتظار النشطة", eff_lang),
                          [_lbl("Animal", "Animal", "الحيوان", eff_lang), _lbl("Event", "Événement", "الحدث", eff_lang), _lbl("Until", "Jusqu'au", "حتى", eff_lang), _lbl("Details", "Détails", "التفاصيل", eff_lang)], w_rows)
         t3 = _make_table(_lbl("Due Tasks (7d)", "Tâches à venir (7 j)", "المهام القادمة (7 أيام)", eff_lang),
                          [_lbl("Task", "Tâche", "المهمة", eff_lang), _lbl("Due", "Échéance", "الموعد", eff_lang), _lbl("Details", "Détails", "التفاصيل", eff_lang)], t_rows)
-        title = _lbl("Urgent Alerts & Tasks", "Alertes et tâches urgentes", "التنبيهات والمهام العاجلة", eff_lang)
         tables = [t1, t2, t3]
+        if low_wh:
+            tables.append(_make_table(
+                _lbl("Low Warehouse Stock", "Stocks faibles", "مخزون منخفض", eff_lang),
+                [_lbl("Item", "Article", "الصنف", eff_lang), _lbl("Qty", "Qté", "الكمية", eff_lang), _lbl("Min", "Min", "الحد الأدنى", eff_lang)],
+                [[w.get("name"), f"{w.get('quantity')} {w.get('unit') or ''}".strip(), f"{w.get('min_stock_threshold')} {w.get('unit') or ''}".strip()] for w in low_wh],
+            ))
+        title = _lbl("Urgent Alerts & Tasks", "Alertes et tâches urgentes", "التنبيهات والمهام العاجلة", eff_lang)
+        alert_fields = [
+            (_lbl("Repro categories", "Catégories repro", "فئات التكاثر", eff_lang), len(rows)),
+            (_lbl("Withdrawals", "Délais d'attente", "مدد الانتظار", eff_lang), len(w_rows)),
+            (_lbl("Due tasks", "Tâches dues", "مهام مستحقة", eff_lang), len(t_rows)),
+        ]
+        if low_wh:
+            alert_fields.append((_lbl("Low stock", "Stock bas", "مخزون منخفض", eff_lang), len(low_wh)))
         card = _card_from_kv(
             _lbl("Alerts", "Alertes", "التنبيهات", eff_lang), title, eff_today.isoformat(),
-            _lbl("Active herd reproduction, withdrawal, and care schedule.", "Suivi actif de reproduction, délais d'attente et soins.", "متابعة التكاثر ومدد الانتظار ومهام العناية.", eff_lang),
-            [(_lbl("Repro categories", "Catégories repro", "فئات التكاثر", eff_lang), len(rows)), (_lbl("Withdrawals", "Attentes lait", "انتظار الحليب", eff_lang), len(w_rows)), (_lbl("Due tasks", "Tâches dues", "مهام مستحقة", eff_lang), len(t_rows))],
+            _lbl("Active herd reproduction, withdrawal, stock, and care schedule.", "Suivi actif de reproduction, délais d'attente, stocks et soins.", "متابعة التكاثر ومدد الانتظار والمخزون ومهام العناية.", eff_lang),
+            alert_fields,
         )
         return {
             "report_type": "alerts", "title": title, "subtitle": eff_today.isoformat(), "card": card,
@@ -750,16 +835,40 @@ def build_mobile_full_report(
             [_lbl("Tag", "N°", "الرقم", eff_lang), _lbl("Breed", "Race", "السلالة", eff_lang), _lbl("Lact.", "Lact.", "الموسم", eff_lang), _lbl("Phase", "Phase", "المرحلة", eff_lang), _lbl("Alerts", "Alertes", "التنبيهات", eff_lang)],
             rows,
         )
+        sp_rows = _safe_rows(
+            db,
+            """SELECT sa.*, at.name_fr, at.name_ar, at.name AS name_en, p.name AS pen_name
+               FROM species_animals sa
+               LEFT JOIN animal_types at ON at.code = sa.animal_type_code
+               LEFT JOIN pens p ON p.id = sa.pen_id
+               WHERE LOWER(COALESCE(sa.status, 'active')) NOT IN ('sold','dead','deceased','culled','archived')
+               ORDER BY sa.animal_type_code, sa.id LIMIT 80""",
+        )
+        sp_heads = sum(int(r.get("count") or 1) for r in sp_rows)
+        tables = [tbl]
+        if sp_rows:
+            tables.append(_make_table(
+                _lbl("Other Species & Batches", "Autres espèces et lots", "الأنواع الأخرى والدفعات", eff_lang),
+                [_lbl("Species", "Espèce", "النوع", eff_lang), _lbl("Tag / Lot", "Tag / Lot", "الرقم / الدفعة", eff_lang), _lbl("Count", "Effectif", "العدد", eff_lang), _lbl("Pen", "Enclos", "الحظيرة", eff_lang), _lbl("Status", "Statut", "الحالة", eff_lang)],
+                [[(r.get("name_ar") if eff_lang == "ar" else r.get("name_fr")) or r.get("name_en") or r.get("animal_type_code"), r.get("tag_or_batch") or r.get("name") or r["id"], int(r.get("count") or 1), r.get("pen_name") or "—", r.get("status") or "active"] for r in sp_rows],
+            ))
         title = _lbl("Herd Report", "Rapport complet de l'effectif", "تقرير القطيع الكامل", eff_lang)
+        herd_fields = [
+            (_lbl("Cows", "Vaches", "الأبقار", eff_lang), len(cows)),
+            (_lbl("Heifers", "Génisses", "العجلات", eff_lang), db.count("heifers")),
+            (_lbl("Calves", "Veaux", "العجول", eff_lang), db.count("calves")),
+        ]
+        if sp_heads:
+            herd_fields.append((_lbl("Other Species", "Autres espèces", "أنواع أخرى", eff_lang), sp_heads))
         card = _card_from_kv(
             _lbl("Herd", "Troupeau", "القطيع", eff_lang), title, eff_today.isoformat(),
-            f"{len(cows)} {_lbl('cows', 'vaches', 'بقرة', eff_lang)}",
-            [(_lbl("Cows", "Vaches", "الأبقار", eff_lang), len(cows)), (_lbl("Heifers", "Génisses", "العجلات", eff_lang), db.count("heifers")), (_lbl("Calves", "Veaux", "العجول", eff_lang), db.count("calves"))],
+            f"{len(cows)} {_lbl('cows', 'vaches', 'بقرة', eff_lang)}" + (f" · {sp_heads} {_lbl('other species', 'autres espèces', 'أنواع أخرى', eff_lang)}" if sp_heads else ""),
+            herd_fields,
         )
         return {
             "report_type": "herd", "title": title, "subtitle": eff_today.isoformat(), "card": card,
-            "chart": None, "tables": [tbl],
-            "print_doc": _build_default_print_doc(title, eff_today.isoformat(), [tbl], summary_text=card["summary"]),
+            "chart": None, "tables": tables,
+            "print_doc": _build_default_print_doc(title, eff_today.isoformat(), tables, summary_text=card["summary"]),
             "fetched_at": datetime.now(timezone.utc).isoformat(),
         }
 
@@ -776,6 +885,18 @@ def build_mobile_full_report(
                 [_lbl("Feed", "Aliment", "العلف", eff_lang), _lbl("Stock", "Stock", "المخزون", eff_lang), _lbl("Unit", "Unité", "الوحدة", eff_lang), _lbl("Price/kg", "Prix/kg", "السعر/كغ", eff_lang)],
                 [[(r["name_ar"] if eff_lang == "ar" else r["name_fr"]) or "—", r["stock_units"], r["unit"], r["price_per_kg"]] for r in frows],
             )]
+        if rtype == "fodder":
+            wh_feeds = _safe_rows(
+                db,
+                "SELECT name, category, quantity, unit, unit_cost FROM warehouse_items "
+                "WHERE category IN ('feed','fodder','supplement') ORDER BY quantity DESC LIMIT 30",
+            )
+            if wh_feeds:
+                tables.append(_make_table(
+                    _lbl("Warehouse Feeds & Supplements", "Aliments & compléments (Entrepôt)", "أعلاف ومكملات المستودع", eff_lang),
+                    [_lbl("Item", "Article", "الصنف", eff_lang), _lbl("Category", "Catégorie", "الفئة", eff_lang), _lbl("Stock", "Stock", "المخزون", eff_lang), _lbl("Unit Cost", "Coût unit.", "تكلفة الوحدة", eff_lang)],
+                    [[r.get("name") or "—", r.get("category") or "feed", f"{r.get('quantity')} {r.get('unit') or 'kg'}", r.get("unit_cost") or 0] for r in wh_feeds],
+                ))
         title = (pdoc or {}).get("title") or _report_label(rtype, eff_lang)
         card = _card_from_kv(_lbl("Nutrition", "Nutrition", "التغذية", eff_lang), title, eff_today.isoformat(), reply, [])
         return {
@@ -789,9 +910,30 @@ def build_mobile_full_report(
         days = int(p.get("days") or 90)
         since = (eff_today - timedelta(days=days)).isoformat()
         txs = [r for r in db.rows("transactions", "day") if str(r.get("day") or "") >= since]
+        c_rows = [r for r in db.rows("costs", "date") if str(r.get("date") or "") >= since]
         pays = [r for r in db.rows("milk_center_payments", "day") if str(r.get("day") or "") >= since]
-        rev = round(sum(float(x.get("amount_paid") or 0) for x in pays), 2)
-        exp = round(sum(float(x.get("amount") or 0) for x in txs), 2)
+        tx_income = sum(
+            float(x.get("amount") or 0)
+            for x in txs
+            if str(x.get("tx_type") or "expense").strip().lower() == "income"
+        )
+        tx_exp = sum(
+            float(x.get("amount") or 0)
+            for x in txs
+            if str(x.get("tx_type") or "expense").strip().lower() != "income"
+        )
+        cost_income = sum(
+            float(x.get("amount") or 0)
+            for x in c_rows
+            if str(x.get("tx_type") or "expense").strip().lower() == "income"
+        )
+        cost_exp = sum(
+            float(x.get("amount") or 0)
+            for x in c_rows
+            if str(x.get("tx_type") or "expense").strip().lower() != "income"
+        )
+        rev = round(sum(float(x.get("amount_paid") or 0) for x in pays) + tx_income + cost_income, 2)
+        exp = round(tx_exp + cost_exp, 2)
         tbl = _make_table(
             _lbl("Recent Transactions", "Dernières opérations", "أحدث المعاملات", eff_lang),
             [_lbl("Date", "Date", "التاريخ", eff_lang), _lbl("Category", "Catégorie", "الفئة", eff_lang), _lbl("Amount (DA)", "Montant (DA)", "المبلغ (دج)", eff_lang), _lbl("Notes", "Détails", "التفاصيل", eff_lang)],
@@ -812,8 +954,17 @@ def build_mobile_full_report(
         }
 
     if rtype == "health":
-        withdrawals = db.active_withdrawals(eff_today)
+        withdrawals = list(db.active_withdrawals(eff_today)) + _species_active_withdrawals(db, eff_today)
         campaigns = db.rows("health_campaigns", "campaign_date")
+        sp_logs = _safe_rows(
+            db,
+            """SELECT h.event_date, h.event_type, h.title, h.treatment, h.withdrawal_until,
+                      sa.tag_or_batch, at.name_fr, at.name_ar, h.animal_type_code
+               FROM species_health_logs h
+               LEFT JOIN species_animals sa ON sa.id = h.animal_ref_id
+               LEFT JOIN animal_types at ON at.code = h.animal_type_code
+               ORDER BY h.event_date DESC, h.id DESC LIMIT 30""",
+        )
         t1 = _make_table(
             _lbl("Active Withdrawals", "Délais d'attente actifs", "مدد الانتظار النشطة", eff_lang),
             [_lbl("Animal", "Animal", "الحيوان", eff_lang), _lbl("Type", "Type", "النوع", eff_lang), _lbl("Until", "Jusqu'au", "حتى", eff_lang), _lbl("Details", "Détails", "التفاصيل", eff_lang)],
@@ -824,16 +975,23 @@ def build_mobile_full_report(
             [_lbl("Title", "Titre", "العنوان", eff_lang), _lbl("Type", "Type", "النوع", eff_lang), _lbl("Date", "Date", "التاريخ", eff_lang)],
             [[c.get("title"), c.get("campaign_type"), c.get("campaign_date")] for c in campaigns],
         )
+        tables = [t1, t2]
+        if sp_logs:
+            tables.append(_make_table(
+                _lbl("Multi-Species Health Logs", "Santé — autres espèces", "السجل الصحي للأنواع الأخرى", eff_lang),
+                [_lbl("Date", "Date", "التاريخ", eff_lang), _lbl("Species / Animal", "Espèce / Animal", "النوع / الحيوان", eff_lang), _lbl("Title", "Objet", "العنوان", eff_lang), _lbl("Treatment", "Traitement", "العلاج", eff_lang)],
+                [[r.get("event_date"), f"{(r.get('name_ar') if eff_lang == 'ar' else r.get('name_fr')) or r.get('animal_type_code')} ({r.get('tag_or_batch') or '—'})", r.get("title") or r.get("event_type"), r.get("treatment") or "—"] for r in sp_logs],
+            ))
         title = _lbl("Herd Health Report", "Rapport sanitaire complet", "التقرير الصحي الكامل", eff_lang)
         card = _card_from_kv(
             _lbl("Health", "Santé", "الصحة", eff_lang), title, eff_today.isoformat(),
-            f"{len(withdrawals)} {_lbl('withdrawals', 'attentes lait', 'حالات انتظار', eff_lang)} · {len(campaigns)} {_lbl('campaigns', 'campagnes', 'حملات', eff_lang)}",
-            [(_lbl("Withdrawals", "Attentes lait", "انتظار الحليب", eff_lang), len(withdrawals)), (_lbl("Campaigns", "Campagnes", "الحملات", eff_lang), len(campaigns))],
+            f"{len(withdrawals)} {_lbl('withdrawals', 'attentes', 'حالات انتظار', eff_lang)} · {len(campaigns)} {_lbl('campaigns', 'campagnes', 'حملات', eff_lang)}" + (f" · {len(sp_logs)} {_lbl('species logs', 'soins espèces', 'سجلات الأنواع', eff_lang)}" if sp_logs else ""),
+            [(_lbl("Withdrawals", "Délais d'attente", "مدد الانتظار", eff_lang), len(withdrawals)), (_lbl("Campaigns", "Campagnes", "الحملات", eff_lang), len(campaigns)), (_lbl("Species Health", "Soins espèces", "صحة الأنواع", eff_lang), len(sp_logs))],
         )
         return {
             "report_type": "health", "title": title, "subtitle": eff_today.isoformat(), "card": card,
-            "chart": None, "tables": [t1, t2],
-            "print_doc": _build_default_print_doc(title, eff_today.isoformat(), [t1, t2], summary_text=card["summary"]),
+            "chart": None, "tables": tables,
+            "print_doc": _build_default_print_doc(title, eff_today.isoformat(), tables, summary_text=card["summary"]),
             "fetched_at": datetime.now(timezone.utc).isoformat(),
         }
 

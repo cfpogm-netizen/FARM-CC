@@ -236,7 +236,11 @@
     return list.filter(function (row) {
       const item = row || {};
       if (f.status && f.status !== 'all') {
-        if (String(item.status || defaultStatus) !== String(f.status)) return false;
+        const normSt = function (v) {
+          const s = String(v || defaultStatus).trim().toLowerCase();
+          return s === 'dead' ? 'deceased' : s;
+        };
+        if (normSt(item.status) !== normSt(f.status)) return false;
       }
       for (let i = 0; i < matchFields.length; i += 1) {
         const pair = matchFields[i];

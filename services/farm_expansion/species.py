@@ -183,6 +183,54 @@ def save_habitat(db, data: dict) -> dict:
     return dict(db.con.execute("SELECT * FROM pens WHERE id=?", (new_id,)).fetchone())
 
 
+def delete_habitat(db, pen_id: int) -> bool:
+    """Delete a pen/pond after verifying zero active/sick occupancy and cleaning stale pen references."""
+    pid = int(pen_id)
+    pen = db.con.execute("SELECT id, code FROM pens WHERE id=?", (pid,)).fetchone()
+    if pen is None:
+        raise ValueError("Enclos / bassin introuvable.")
+    if str(pen["code"] or "").strip().upper() == "NURSRIE":
+        raise ValueError("Le parc intégré NURSRIE ne peut pas être supprimé.")
+    cow_occ = int(
+        db.con.execute("SELECT COUNT(*) FROM animals WHERE current_pen_id=?", (pid,)).fetchone()[0] or 0
+    )
+    sp_occ = int(
+        db.con.execute(
+            "SELECT COALESCE(SUM(count), 0) FROM species_animals "
+            "WHERE pen_id=? AND LOWER(COALESCE(status,'active')) IN ('active', 'sick')",
+            (pid,),
+        ).fetchone()[0]
+        or 0
+    )
+    if cow_occ or sp_occ:
+        raise ValueError("Cet habitat contient encore des animaux ; déplacez-les d'abord.")
+
+    db.con.execute("UPDATE species_animals SET pen_id=NULL WHERE pen_id=?", (pid,))
+    db.con.execute("UPDATE species_nutrition_logs SET pen_id=NULL WHERE pen_id=?", (pid,))
+    db.con.execute("UPDATE species_health_logs SET pen_id=NULL WHERE pen_id=?", (pid,))
+    db.con.execute("UPDATE species_production_logs SET pen_id=NULL WHERE pen_id=?", (pid,))
+    for grp in db.con.execute("SELECT id, criteria_json FROM animal_groups WHERE criteria_json IS NOT NULL").fetchall():
+        raw_c = grp["criteria_json"]
+        if not raw_c:
+            continue
+        try:
+            crit = json.loads(raw_c)
+        except Exception:  # noqa: BLE001
+            continue
+        if isinstance(crit, dict) and crit.get("pen_id") not in (None, ""):
+            try:
+                if int(crit["pen_id"]) == pid:
+                    crit.pop("pen_id", None)
+                    db.con.execute(
+                        "UPDATE animal_groups SET criteria_json=? WHERE id=?",
+                        (json.dumps(crit, ensure_ascii=False), int(grp["id"])),
+                    )
+            except (TypeError, ValueError):
+                pass
+    db.delete("pens", pid)
+    return True
+
+
 def _legacy_cattle_projection(db, hab_map: dict | None = None) -> list[dict]:
     """Read-only projection of cows/heifers/calves for unified modular views (overview, groups, resting_place, genealogy, growth)."""
     animals_by_num: dict[str, dict] = {}
@@ -1342,6 +1390,24 @@ def _hydrate_species_animal(row: dict) -> dict:
     return row
 
 
+VALID_SPECIES_ANIMAL_STATUSES = ("active", "closed", "sold", "sick", "dead", "deceased")
+_SPECIES_STATUS_ALIASES = {
+    "décédé": "deceased",
+    "decede": "deceased",
+    "mort": "dead",
+}
+
+
+def normalize_species_status(value, default: str = "active") -> str:
+    st = str(value or default).strip().lower()
+    if not st:
+        st = default
+    st = _SPECIES_STATUS_ALIASES.get(st, st)
+    if st not in VALID_SPECIES_ANIMAL_STATUSES:
+        raise ValueError(f"Statut invalide : {st}")
+    return st
+
+
 def save_species_animal(db, data: dict) -> dict:
     code = str(data.get("animal_type_code") or "").strip()
     if not code or not db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
@@ -1352,7 +1418,7 @@ def save_species_animal(db, data: dict) -> dict:
     count = int(_pos(data.get("count"), "Effectif / quantité", 1))
     avg_w = _pos(data.get("avg_weight_kg"), "Poids moyen", 0.0) if data.get("avg_weight_kg") not in (None, "") else None
     pen_id = int(data["pen_id"]) if data.get("pen_id") not in (None, "", 0, "0") else None
-    status = str(data.get("status") or "active").strip()
+    status = normalize_species_status(data.get("status"), "active")
     purpose = _opt_str(data.get("production_purpose"))
     if purpose is not None:
         p_clean = purpose.strip().lower()
@@ -1494,17 +1560,44 @@ def set_species_headcount(
 
 
 def set_species_animal_status(db, row_id: int, status: str) -> dict:
-    """Update the status (e.g., active / closed / sold) of a species batch or animal."""
+    """Update the status (e.g., active / closed / sold / sick / dead / deceased) of a species batch or animal."""
     rid = int(row_id)
     row = db.con.execute("SELECT * FROM species_animals WHERE id=?", (rid,)).fetchone()
     if not row:
         raise ValueError("Sujet ou lot introuvable.")
-    st = str(status or "active").strip().lower()
-    if st not in ("active", "closed", "sold", "sick", "dead"):
-        raise ValueError(f"Statut invalide : {st}")
+    st = normalize_species_status(status, "active")
     db.con.execute("UPDATE species_animals SET status=? WHERE id=?", (st, rid))
     db.con.commit()
     return dict(db.con.execute("SELECT * FROM species_animals WHERE id=?", (rid,)).fetchone())
+
+
+def delete_species_animal(db, row_id: int) -> bool:
+    """Delete a species animal/batch and clean up genealogy pointers and child logs."""
+    rid = int(row_id)
+    row = db.con.execute("SELECT * FROM species_animals WHERE id=?", (rid,)).fetchone()
+    if not row:
+        raise ValueError("Sujet ou lot introuvable.")
+    code = str(row["animal_type_code"] or "").strip()
+    db.con.execute("UPDATE species_animals SET dam_id=NULL WHERE dam_id=?", (rid,))
+    db.con.execute("UPDATE species_animals SET sire_id=NULL WHERE sire_id=?", (rid,))
+    db.con.execute(
+        "DELETE FROM species_inseminations WHERE animal_id=? AND animal_type_code=?",
+        (rid, code),
+    )
+    db.con.execute(
+        "DELETE FROM weights WHERE animal_type=? AND animal_id=?",
+        (code, rid),
+    )
+    db.con.execute(
+        "DELETE FROM care_tasks WHERE animal_type=? AND animal_id=?",
+        (code, rid),
+    )
+    db.con.execute(
+        "DELETE FROM species_health_logs WHERE animal_type_code=? AND animal_ref_id=?",
+        (code, rid),
+    )
+    db.delete("species_animals", rid)
+    return True
 
 
 def save_species_nutrition(db, data: dict) -> dict:
@@ -1551,13 +1644,40 @@ def save_species_nutrition(db, data: dict) -> dict:
             ref_type="species_nutrition_logs", ref_id=new_id, movement_date=log_date,
         )
     if cost > 0:
-        db.con.execute(
+        tx_cur = db.con.execute(
             """INSERT INTO transactions(day, category, animal_type, animal_id, description, amount, tx_type, scope, animal_type_code)
                VALUES(?,?,?,?,?,?, 'expense', 'species', ?)""",
             (log_date, "Aliment", "herd", 0, f"Nutrition {code} — {feed_name}", cost, code),
         )
+        db.con.execute(
+            "UPDATE species_nutrition_logs SET transaction_id=? WHERE id=?",
+            (int(tx_cur.lastrowid), new_id),
+        )
     db.con.commit()
     return dict(db.con.execute("SELECT * FROM species_nutrition_logs WHERE id=?", (new_id,)).fetchone())
+
+
+def delete_species_nutrition(db, row_id: int) -> bool:
+    """Delete a nutrition log, reversing any warehouse stock deduction and linked transaction."""
+    rid = int(row_id)
+    row = db.con.execute("SELECT * FROM species_nutrition_logs WHERE id=?", (rid,)).fetchone()
+    if not row:
+        raise ValueError("Entrée alimentaire introuvable.")
+    wh_id = row["warehouse_item_id"]
+    qty = float(row["quantity"] or 0.0)
+    if row["deduct_stock"] and wh_id and qty > 0:
+        if db.con.execute("SELECT 1 FROM warehouse_items WHERE id=?", (int(wh_id),)).fetchone():
+            adjust_warehouse_item(
+                db, int(wh_id), qty, "reversal",
+                reason=f"Annulation distribution alimentation #{rid}",
+                ref_type="species_nutrition_logs", ref_id=rid,
+                movement_date=str(row["log_date"] or date.today().isoformat()),
+            )
+    tx_id = row["transaction_id"] if "transaction_id" in row.keys() else None
+    if tx_id:
+        db.con.execute("DELETE FROM transactions WHERE id=?", (int(tx_id),))
+    db.delete("species_nutrition_logs", rid)
+    return True
 
 
 def save_species_health(db, data: dict) -> dict:
@@ -1608,13 +1728,40 @@ def save_species_health(db, data: dict) -> dict:
             ref_type="species_health_logs", ref_id=new_id, movement_date=event_date,
         )
     if cost > 0:
-        db.con.execute(
+        tx_cur = db.con.execute(
             """INSERT INTO transactions(day, category, animal_type, animal_id, description, amount, tx_type, scope, animal_type_code)
                VALUES(?,?,?,?,?,?, 'expense', 'species', ?)""",
             (event_date, "Vétérinaire", "herd", 0, f"Santé {code} — {title}", cost, code),
         )
+        db.con.execute(
+            "UPDATE species_health_logs SET transaction_id=? WHERE id=?",
+            (int(tx_cur.lastrowid), new_id),
+        )
     db.con.commit()
     return dict(db.con.execute("SELECT * FROM species_health_logs WHERE id=?", (new_id,)).fetchone())
+
+
+def delete_species_health(db, row_id: int) -> bool:
+    """Delete a health log, reversing any warehouse stock deduction and linked transaction."""
+    rid = int(row_id)
+    row = db.con.execute("SELECT * FROM species_health_logs WHERE id=?", (rid,)).fetchone()
+    if not row:
+        raise ValueError("Intervention sanitaire introuvable.")
+    wh_id = row["warehouse_item_id"]
+    dosage = float(row["dosage_qty"] or 0.0)
+    if row["deduct_stock"] and wh_id and dosage > 0:
+        if db.con.execute("SELECT 1 FROM warehouse_items WHERE id=?", (int(wh_id),)).fetchone():
+            adjust_warehouse_item(
+                db, int(wh_id), dosage, "reversal",
+                reason=f"Annulation soin sanitaire #{rid}",
+                ref_type="species_health_logs", ref_id=rid,
+                movement_date=str(row["event_date"] or date.today().isoformat()),
+            )
+    tx_id = row["transaction_id"] if "transaction_id" in row.keys() else None
+    if tx_id:
+        db.con.execute("DELETE FROM transactions WHERE id=?", (int(tx_id),))
+    db.delete("species_health_logs", rid)
+    return True
 
 
 def _allowed_production_labels(db, code: str) -> set[str]:
@@ -1747,6 +1894,8 @@ def save_species_production(db, data: dict) -> dict:
         ).fetchone()
         if not existing:
             raise ValueError("Relevé de production introuvable.")
+        if "warehouse_item_id" not in data:
+            wh_id = existing["warehouse_item_id"]
         db.con.execute(
             """UPDATE species_production_logs SET animal_type_code=?, pen_id=?, log_date=?, metric_type=?,
                    quantity=?, unit=?, quality_notes=?, revenue_amount=?, notes=?, head_count=?,
@@ -1782,16 +1931,29 @@ def save_species_production(db, data: dict) -> dict:
 
 
 def delete_species_production(db, row_id: int) -> bool:
-    """Supprime un relevé et sa transaction liée (pas d'orphelin financier)."""
+    """Supprime un relevé, sa transaction liée et inverse l'éventuel stock exporté à l'entrepôt."""
     rid = int(row_id)
     row = db.con.execute("SELECT * FROM species_production_logs WHERE id=?", (rid,)).fetchone()
     if not row:
         raise ValueError("Relevé de production introuvable.")
+    wh_id = row["warehouse_item_id"] if "warehouse_item_id" in row.keys() else None
+    qty = float(row["quantity"] or 0.0)
+    if wh_id and qty > 0:
+        wh_item = db.con.execute("SELECT id, quantity FROM warehouse_items WHERE id=?", (int(wh_id),)).fetchone()
+        if wh_item:
+            avail = float(wh_item["quantity"] or 0.0)
+            rev_qty = min(avail, qty) if avail > 0 else 0.0
+            if rev_qty > 0:
+                adjust_warehouse_item(
+                    db, int(wh_id), -rev_qty, "reversal",
+                    reason=f"Annulation relevé production #{rid}",
+                    ref_type="species_production_logs", ref_id=rid,
+                    movement_date=str(row["log_date"] or date.today().isoformat()),
+                )
     tx_id = row["transaction_id"] if "transaction_id" in row.keys() else None
     if tx_id:
         db.con.execute("DELETE FROM transactions WHERE id=?", (int(tx_id),))
-    db.con.execute("DELETE FROM species_production_logs WHERE id=?", (rid,))
-    db.con.commit()
+    db.delete("species_production_logs", rid)
     return True
 
 

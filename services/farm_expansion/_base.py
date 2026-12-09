@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS species_nutrition_logs(
   unit TEXT NOT NULL DEFAULT 'kg',
   cost REAL NOT NULL DEFAULT 0,
   deduct_stock INTEGER NOT NULL DEFAULT 0,
+  transaction_id INTEGER,
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -124,6 +125,7 @@ CREATE TABLE IF NOT EXISTS species_health_logs(
   deduct_stock INTEGER NOT NULL DEFAULT 0,
   withdrawal_until TEXT,
   vet_name TEXT,
+  transaction_id INTEGER,
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

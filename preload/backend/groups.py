@@ -188,8 +188,9 @@ def entity_matches_criteria(
 
     status_want = str(criteria.get("status") or "").strip().lower()
     cur_status = str(entity.get("status") or "active").strip().lower()
+    norm_status = lambda s: "deceased" if s == "dead" else s
     if status_want:
-        if cur_status != status_want:
+        if norm_status(cur_status) != norm_status(status_want):
             return False
     elif cur_status != "active":
         return False

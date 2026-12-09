@@ -78,6 +78,8 @@ def apply_expansion_migration(db) -> None:
     db._ensure_column("species_production_logs", "lot_or_batch", "TEXT")
     db._ensure_column("species_production_logs", "warehouse_item_id", "INTEGER")
     db._ensure_column("species_production_logs", "transaction_id", "INTEGER")
+    db._ensure_column("species_nutrition_logs", "transaction_id", "INTEGER")
+    db._ensure_column("species_health_logs", "transaction_id", "INTEGER")
     con.execute(
         "UPDATE species_production_logs SET disposition='sold' WHERE disposition IS NULL OR disposition=''"
     )
@@ -187,15 +189,16 @@ def _is_placeholder_warehouse_row(row: sqlite3.Row | dict) -> bool:
     # Migrated legacy animal-feed rows keep their stock here: never clean them
     if _is_migrated_feed_batch(row["batch_id"]):
         return False
-    if _PLACEHOLDER_WH_RE.match(name):
+    qty = float(row["quantity"] or 0)
+    if qty < 0:
         return True
+    if _PLACEHOLDER_WH_RE.match(name):
+        return qty <= 0
     cat = str(row["category"] or "").strip().lower()
     notes = str(row["notes"] or "").strip().lower()
-    if cat not in WAREHOUSE_CATEGORIES and ("placeholder" in notes or "dummy" in notes):
+    if cat not in WAREHOUSE_CATEGORIES and ("placeholder" in notes or "dummy" in notes) and qty <= 0:
         return True
-    if ("placeholder" in name.lower() or "dummy" in name.lower()) and float(row["quantity"] or 0) <= 0:
-        return True
-    if float(row["quantity"] or 0) < 0:
+    if ("placeholder" in name.lower() or "dummy" in name.lower()) and qty <= 0:
         return True
     return False
 

@@ -294,6 +294,7 @@
     const exCustom = (exCrit.custom_criteria && typeof exCrit.custom_criteria === 'object') ? exCrit.custom_criteria : {};
     const cur = existing ? Object.assign({}, existing, exCrit, {
       is_manual: existing.is_manual ? '1' : '0',
+      status: String(exCrit.status || existing.status || 'active').toLowerCase() === 'dead' ? 'deceased' : (exCrit.status || existing.status || ''),
       production_purpose: exCrit.production_purpose || '',
       age_stage: exCrit.age_stage || '',
       batch_cycle: exCrit.batch_cycle || '',
@@ -331,6 +332,7 @@
         { value: 'active', label: t('Actif') },
         { value: 'closed', label: t('Clôturé') },
         { value: 'sold', label: t('Vendu') },
+        { value: 'sick', label: t('Malade') },
         { value: 'deceased', label: t('Décédé') },
       ] },
     ];
@@ -490,7 +492,7 @@
 
   function openWeightModal(d) {
     const sp = d.species || {};
-    const animals = (d.animals || []).filter(a => a.status !== 'sold' && a.status !== 'deceased');
+    const animals = (d.animals || []).filter(a => a.status !== 'sold' && a.status !== 'dead' && a.status !== 'deceased');
     if (!animals.length) {
       GT.alert(t('Aucun sujet'), t('Ajoutez d’abord un sujet ou un lot actif avant d’enregistrer une pesée.'), 'info');
       return;

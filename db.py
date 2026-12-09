@@ -223,11 +223,21 @@ TABLES = {"cows", "heifers", "calves", "milk", "feeds", "cow_groups", "cow_milk"
           "health_campaigns", "transactions", "weights", "care_tasks", "app_users", "audit_log",
           "milk_center_payments", "animals", "categories", "pens", "pen_movements", "repro_events",
           "milk_records", "costs", "rations", "ration_items", "inra_requirements", "reports",
-          "category_history", "alerts", "effectif_monthly", "expected_births",
-          "animal_types", "species_animals", "species_nutrition_logs", "species_health_logs",
+          "category_history", "alerts", "alert_history", "growth_targets",
+          "effectif_monthly", "expected_births",
+          "mobile_clients", "mobile_pairing_sessions",
+          "workers", "worker_sync_queue", "worker_jobs", "worker_special_tasks",
+          "worker_special_items", "worker_job_log", "worker_milk_cows",
+          "assistant_training",
+          "fodder_settings", "fodder_cow_groups", "fodder_calves", "fodder_feeds",
+          "fodder_rations", "fodder_plots", "fodder_suppliers", "fodder_supply_lines",
+          "fodder_dismissed_alerts",
+          "animal_types", "species_animals", "animal_groups", "species_inseminations",
+          "species_nutrition_logs", "species_health_logs",
           "species_production_logs", "species_settings", "species_feed_links", "species_custom_logs",
           "crop_types", "crop_cultivations", "crop_care_logs",
-          "crop_harvests", "warehouse_items", "warehouse_movements", "farm_personnel"}
+          "crop_harvests", "warehouse_items", "warehouse_movements", "farm_personnel",
+          "soil_analyses", "soil_sensors", "soil_page_elements"}
 ANIMAL_TYPES = {"cows": "cow", "heifers": "heifer", "calves": "calf"}
 CATEGORY_FR_NAMES = {
     "C1": "Veaux (0–3 mois)",
@@ -3921,9 +3931,29 @@ class DB:
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value")
             self.con.commit()
 
+    def _resolve_client_dt(self, client_timestamp: str | None = None) -> datetime:
+        """Parse an offline client ISO timestamp/date, falling back to server UTC now."""
+        raw = str(client_timestamp or "").strip()
+        if raw:
+            try:
+                norm = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+                dt = datetime.fromisoformat(norm)
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                return dt
+            except Exception:
+                pass
+            try:
+                d = date.fromisoformat(raw[:10])
+                return datetime(d.year, d.month, d.day, 12, 0, 0, tzinfo=timezone.utc)
+            except Exception:
+                pass
+        return self._utc_now()
+
     # -- applying queued worker actions (P1 + P2) ---------------------------
     def apply_worker_sync(self, device_id: str, kind: str, payload: dict,
-                          client_item_id: str = "") -> dict:
+                          client_item_id: str = "",
+                          client_timestamp: str = "") -> dict:
         """Apply one worker action to the real tables (idempotent).
 
         The action is recorded in ``worker_sync_queue`` with ``synced=1`` as an
@@ -3936,19 +3966,25 @@ class DB:
         cid = str(client_item_id or "").strip()[:64]
         k = str(kind or "note").strip()[:40] or "note"
         p = payload if isinstance(payload, dict) else {}
+        ts = str(client_timestamp or p.get("client_timestamp") or p.get("created_at") or "").strip()
         if cid and self._client_item_applied(did, cid):
             return {"applied": False, "skipped": "duplicate"}
         try:
             if k == "task_complete":
-                self._apply_task_complete(did, p)
+                self._apply_task_complete(did, p, client_timestamp=ts)
             elif k == "job_log":
-                self._apply_job_log(did, p)
+                self._apply_job_log(did, p, client_timestamp=ts)
             elif k == "field_log":
-                self._apply_field_log(did, p)
+                self._apply_field_log(did, p, client_timestamp=ts)
+            elif k == "species_log":
+                self.worker_collect_species_production(
+                    did, p.get("entries") or p.get("species_entries") or [p],
+                    client_timestamp=ts,
+                )
             # other kinds (animal_note, …) are recorded only — no target table
         except Exception:
             return {"applied": False, "skipped": "error"}
-        self._record_applied(did, k, p, cid)
+        self._record_applied(did, k, p, cid, client_timestamp=ts)
         return {"applied": True, "skipped": None}
 
     def _client_item_applied(self, device_id: str, client_item_id: str) -> bool:
@@ -3965,8 +4001,9 @@ class DB:
         return row is not None
 
     def _record_applied(self, device_id: str, kind: str, payload: dict,
-                        client_item_id: str) -> None:
-        now_iso = self._utc_now().isoformat()
+                        client_item_id: str, client_timestamp: str = "") -> None:
+        ts_val = client_timestamp or (payload.get("client_timestamp") if isinstance(payload, dict) else "")
+        now_iso = self._resolve_client_dt(ts_val).isoformat()
         with self._lock:
             self.con.execute(
                 "INSERT INTO worker_sync_queue(worker_device_id, kind, payload_json, "
@@ -3977,13 +4014,16 @@ class DB:
             )
             self.con.commit()
 
-    def _apply_task_complete(self, device_id: str, p: dict) -> None:
+    def _apply_task_complete(self, device_id: str, p: dict,
+                             client_timestamp: str = "") -> None:
         tid = p.get("task_id")
         if tid is None:
             return
         tid = int(tid)
         who = self._worker_name(device_id) or device_id or "Worker"
-        now_iso = self._utc_now().isoformat()
+        now_iso = self._resolve_client_dt(
+            client_timestamp or p.get("client_timestamp") or p.get("completed_at")
+        ).isoformat()
         title = ""
         with self._lock:
             row = self.con.execute(
@@ -4010,19 +4050,32 @@ class DB:
         except Exception:
             pass
 
-    def _apply_job_log(self, device_id: str, p: dict) -> None:
+    def _apply_job_log(self, device_id: str, p: dict,
+                       client_timestamp: str = "") -> None:
         code = str(p.get("job_code") or "").strip()[:40]
         if not code:
             return
-        # Milk collections go through the validating collector; the other
-        # jobs are simple single-value logs.
+        ts = str(client_timestamp or p.get("client_timestamp") or p.get("created_at") or "").strip()
+        # Milk collections go through the validating collector; non-cattle
+        # production goes through worker_collect_species_production.
         if code == "milk" and (p.get("entries") or p.get("groups")):
-            self.worker_collect_milk(device_id, p.get("entries") or [], p.get("groups"))
+            self.worker_collect_milk(device_id, p.get("entries") or [], p.get("groups"), client_timestamp=ts)
+            return
+        if code == "species_production" or isinstance(p.get("species_entries"), list) or (
+            isinstance(p.get("entries"), list)
+            and any(isinstance(e, dict) and str(e.get("animal_type_code") or "").strip() not in ("", "cow", "cows")
+                    for e in p.get("entries"))
+        ):
+            sp_entries = p.get("species_entries") if isinstance(p.get("species_entries"), list) else (
+                p.get("entries") if isinstance(p.get("entries"), list) else [p]
+            )
+            self.worker_collect_species_production(device_id, sp_entries, client_timestamp=ts)
             return
         values = p.get("values") if isinstance(p.get("values"), dict) else p
-        self.worker_job_log(device_id, code, values)
+        self.worker_job_log(device_id, code, values, client_timestamp=ts)
 
-    def _apply_field_log(self, device_id: str, p: dict) -> None:
+    def _apply_field_log(self, device_id: str, p: dict,
+                         client_timestamp: str = "") -> None:
         sub = str(p.get("kind") or "").strip()
         if sub != "special_item":
             return
@@ -4030,7 +4083,88 @@ class DB:
         iid = p.get("item_id")
         if tid is None or iid is None:
             return
-        self.worker_special_item_done(int(tid), int(iid), bool(p.get("done", True)), device_id)
+        ts = str(client_timestamp or p.get("client_timestamp") or "").strip()
+        self.worker_special_item_done(
+            int(tid), int(iid), bool(p.get("done", True)), device_id,
+            client_timestamp=ts,
+        )
+
+    def _species_worker_entries(self, day_iso: str | None = None) -> list[dict]:
+        """Active/sick non-cattle animal batches enriched with withdrawal checks."""
+        today_str = (day_iso or self._utc_now().date().isoformat())[:10]
+        try:
+            with self._lock:
+                rows = self.con.execute(
+                    """SELECT sa.id, sa.animal_type_code, sa.tag_or_batch, sa.name, sa.pen_id,
+                              sa.count, sa.status,
+                              COALESCE(at.name_fr, sa.animal_type_code) AS species_name_fr,
+                              COALESCE(at.name_ar, sa.animal_type_code) AS species_name_ar,
+                              COALESCE(at.unit_label, 'têtes') AS unit_label,
+                              COALESCE(p.name, p.code, '') AS pen_name
+                       FROM species_animals sa
+                       JOIN animal_types at ON LOWER(at.code) = LOWER(sa.animal_type_code)
+                       LEFT JOIN pens p ON p.id = sa.pen_id
+                       WHERE at.enabled=1 AND LOWER(sa.animal_type_code) != 'cows'
+                         AND LOWER(COALESCE(sa.status,'active')) IN ('active', 'sick', 'quarantine')
+                       ORDER BY at.sort_order, sa.animal_type_code, sa.tag_or_batch, sa.id"""
+                ).fetchall()
+                wd_rows = self.con.execute(
+                    """SELECT animal_type_code, animal_ref_id, pen_id, withdrawal_until
+                       FROM species_health_logs
+                       WHERE withdrawal_until IS NOT NULL AND withdrawal_until != ''
+                         AND withdrawal_until >= ?""",
+                    (today_str,),
+                ).fetchall()
+        except Exception:
+            return []
+
+        wd_by_animal: dict[tuple[str, int], str] = {}
+        wd_by_pen: dict[tuple[str, int], str] = {}
+        for w in wd_rows:
+            sp = str(w["animal_type_code"] or "").strip().lower()
+            until = str(w["withdrawal_until"] or "")
+            if w["animal_ref_id"] is not None:
+                key = (sp, int(w["animal_ref_id"]))
+                if until > wd_by_animal.get(key, ""):
+                    wd_by_animal[key] = until
+            elif w["pen_id"] is not None:
+                key_p = (sp, int(w["pen_id"]))
+                if until > wd_by_pen.get(key_p, ""):
+                    wd_by_pen[key_p] = until
+
+        out: list[dict] = []
+        for r in rows:
+            sp = str(r["animal_type_code"] or "").strip().lower()
+            aid = int(r["id"])
+            pid = int(r["pen_id"]) if r["pen_id"] is not None else None
+            st = str(r["status"] or "active").strip().lower()
+            wd_until = wd_by_animal.get((sp, aid)) or (wd_by_pen.get((sp, pid)) if pid is not None else None)
+            allowed, reason, reason_ar = 1, "", ""
+            if wd_until:
+                allowed = 0
+                reason = f"Délai d'attente actif ({wd_until})"
+                reason_ar = f"فترة انتظار سارية ({wd_until})"
+            elif st in ("sick", "quarantine"):
+                allowed = 0
+                reason = "Animal malade / isolé" if st == "sick" else "Quarantaine"
+                reason_ar = "مريض / معزول" if st == "sick" else "حجر صحي"
+            out.append({
+                "id": aid,
+                "animal_type_code": str(r["animal_type_code"]),
+                "species_name_fr": str(r["species_name_fr"]),
+                "species_name_ar": str(r["species_name_ar"]),
+                "unit_label": str(r["unit_label"] or "têtes"),
+                "tag_or_batch": str(r["tag_or_batch"]),
+                "name": str(r["name"] or r["tag_or_batch"]),
+                "pen_id": pid,
+                "pen_name": str(r["pen_name"] or ""),
+                "count": int(r["count"] or 1),
+                "status": st,
+                "allowed": allowed,
+                "reason": reason,
+                "reason_ar": reason_ar,
+            })
+        return out
 
     # -- worker daily jobs & special tasks ---------------------------------
     # Daily jobs are recurring routine operations (milk collection, feeding,
@@ -4040,7 +4174,8 @@ class DB:
         """All daily job definitions (recurring routines) for the tablet.
 
         The milk job carries its per-cow eligibility list (`cows`) so the
-        tablet can block collection from cows not allowed to be milked."""
+        tablet can block collection from cows not allowed to be milked, plus
+        `species_animals` for enabled non-cattle species."""
         self._sync_milk_cows()
         self._drain_legacy_sync_queue()
         with self._lock:
@@ -4054,6 +4189,7 @@ class DB:
             ).fetchall()
         out = [dict(r) for r in rows]
         cows_d = [dict(c) for c in cows]
+        species_d = self._species_worker_entries()
         for j in out:
             if j.get("kind") == "milk" or j.get("code") == "milk":
                 j["cows"] = cows_d
@@ -4065,6 +4201,8 @@ class DB:
                     if pn and pn not in seen:
                         seen.append(pn)
                 j["pens"] = seen
+            if j.get("code") in ("milk", "feed", "count", "water", "pen_check"):
+                j["species_animals"] = species_d
         return out
 
     def worker_special_tasks(self, device_id: str | None = None) -> list[dict]:
@@ -4096,11 +4234,13 @@ class DB:
             out.append(d)
         return out
 
-    def worker_job_log(self, device_id: str, job_code: str, values: dict) -> int:
+    def worker_job_log(self, device_id: str, job_code: str, values: dict,
+                       client_timestamp: str = "") -> int:
         """Record a daily-job completion (offline-first; synced via queue)."""
         did = str(device_id or "").strip()[:128]
         code = str(job_code or "").strip()[:40]
-        now_iso = self._utc_now().isoformat()
+        ts = client_timestamp or (values.get("client_timestamp") if isinstance(values, dict) else "")
+        now_iso = self._resolve_client_dt(ts).isoformat()
         with self._lock:
             cur = self.con.execute(
                 "INSERT INTO worker_job_log(worker_device_id, job_code, values_json, created_at) "
@@ -4138,9 +4278,150 @@ class DB:
         d["total_kg"] = payload.get("total_kg")
         return d
 
+    def worker_collect_species_production(self, device_id: str, entries: list,
+                                          client_timestamp: str = "") -> tuple[int, list[dict]]:
+        """Validate & log multi-species production entries from worker devices."""
+        did = str(device_id or "").strip()[:128]
+        eff_dt = self._resolve_client_dt(client_timestamp)
+        now_iso = eff_dt.isoformat()
+        day_iso = eff_dt.date().isoformat()
+
+        known_codes = {"sheep", "chicken", "turkey", "pigeons", "camels", "fish"}
+        try:
+            with self._lock:
+                at_rows = self.con.execute("SELECT code FROM animal_types").fetchall()
+            known_codes.update(
+                str(r["code"]).strip().lower() for r in at_rows
+                if r["code"] and str(r["code"]).strip().lower() not in ("cows", "cow")
+            )
+        except Exception:
+            pass
+
+        species_entries = self._species_worker_entries(day_iso=day_iso)
+        by_id = {int(s["id"]): s for s in species_entries}
+        by_tag = {
+            (str(s["animal_type_code"]).lower(), str(s["tag_or_batch"]).lower()): s
+            for s in species_entries
+        }
+        any_by_tag = {str(s["tag_or_batch"]).lower(): s for s in species_entries}
+
+        food_metrics = {"milk", "eggs", "meat", "honey", "cheese", "production"}
+        kept: list[dict] = []
+        rejected: list[dict] = []
+
+        for e in entries or []:
+            if not isinstance(e, dict):
+                continue
+            sp_code = str(e.get("animal_type_code") or e.get("species") or "").strip().lower()
+            tag = str(e.get("tag_or_batch") or e.get("lot_or_batch") or e.get("animal_number") or "").strip()
+            ref_id = e.get("animal_ref_id") if e.get("animal_ref_id") is not None else e.get("animal_id")
+            sa = None
+            if ref_id is not None:
+                try:
+                    sa = by_id.get(int(ref_id))
+                except (TypeError, ValueError):
+                    sa = None
+            if sa is None and sp_code and tag:
+                sa = by_tag.get((sp_code, tag.lower()))
+            if sa is None and tag:
+                sa = any_by_tag.get(tag.lower())
+            if sa is not None:
+                if not sp_code:
+                    sp_code = str(sa["animal_type_code"]).lower()
+                if not tag:
+                    tag = str(sa["tag_or_batch"])
+            if not sp_code or sp_code in ("cow", "cows") or sp_code not in known_codes:
+                rejected.append({
+                    "animal_type_code": sp_code,
+                    "tag_or_batch": tag,
+                    "reason": "unknown_species",
+                    "reason_ar": "نوع غير معروف",
+                })
+                continue
+
+            metric = str(e.get("metric_type") or "production").strip()[:40] or "production"
+            raw_qty = e.get("quantity") if e.get("quantity") is not None else e.get("kg")
+            try:
+                qty = float(raw_qty)
+            except (TypeError, ValueError):
+                qty = 0.0
+            if qty <= 0:
+                continue
+
+            if sa is not None and int(sa["allowed"]) == 0 and metric.lower() in food_metrics:
+                rejected.append({
+                    "animal_type_code": sp_code,
+                    "tag_or_batch": tag,
+                    "reason": sa["reason"],
+                    "reason_ar": sa["reason_ar"],
+                })
+                continue
+
+            unit = str(e.get("unit") or ("eggs" if metric == "eggs" else "kg")).strip()[:20] or "kg"
+            pen_id = e.get("pen_id")
+            if pen_id is None and sa is not None:
+                pen_id = sa.get("pen_id")
+            kept.append({
+                "animal_type_code": sp_code,
+                "pen_id": int(pen_id) if pen_id is not None and str(pen_id).strip() != "" else None,
+                "metric_type": metric,
+                "quantity": round(qty, 2),
+                "unit": unit,
+                "lot_or_batch": tag or None,
+                "quality_notes": str(e.get("quality_notes") or "").strip()[:240] or None,
+                "notes": str(e.get("notes") or "").strip()[:240] or None,
+            })
+
+        logged = 0
+        if kept:
+            who = self._worker_name(did) or did or "Worker"
+            payload = {"entries": kept, "client_timestamp": now_iso}
+            with self._lock:
+                cur = self.con.execute(
+                    "INSERT INTO worker_job_log(worker_device_id, job_code, values_json, created_at) "
+                    "VALUES(?,?,?,?)",
+                    (did, "species_production", json.dumps(payload, ensure_ascii=False, default=str), now_iso),
+                )
+                logged = int(cur.lastrowid)
+                for k in kept:
+                    note_txt = k["notes"] or f"Collecte worker ({who})"
+                    self.con.execute(
+                        "INSERT INTO species_production_logs("
+                        "animal_type_code, pen_id, log_date, metric_type, quantity, unit, "
+                        "quality_notes, disposition, lot_or_batch, notes"
+                        ") VALUES(?,?,?,?,?,?,?,?,?,?)",
+                        (
+                            k["animal_type_code"], k["pen_id"], day_iso,
+                            k["metric_type"], k["quantity"], k["unit"],
+                            k["quality_notes"], "harvested", k["lot_or_batch"], note_txt,
+                        ),
+                    )
+                self.con.commit()
+                try:
+                    self._emit_write_hook("species_production_logs")
+                except Exception:
+                    pass
+            summary = ", ".join(
+                f"{k['animal_type_code']}" + (f" ({k['lot_or_batch']})" if k["lot_or_batch"] else "")
+                + f": {k['quantity']} {k['unit']}"
+                for k in kept
+            )
+            try:
+                self.add_notification(
+                    key=f"species_prod_{did}_{logged}",
+                    category="production",
+                    severity="info",
+                    title="Collecte multi-espèces",
+                    message=f"Le worker {who} a enregistré : {summary}.",
+                )
+            except Exception:
+                pass
+        return logged, rejected
+
     def worker_collect_milk(self, device_id: str, entries: list,
-                            groups: list | None = None) -> tuple[int, list[dict]]:
-        """Validate + record a milk collection.
+                            groups: list | None = None,
+                            client_timestamp: str = "") -> tuple[int, list[dict]]:
+        """Validate + record a milk collection (with optional non-cattle entries).
 
         Each entry is {cow_code, kg}. A cow with allowed=0 (dry, withdrawal,
         sick, heifer…) is rejected and never logged. When ``groups`` is given
@@ -4149,6 +4430,7 @@ class DB:
         Returns (logged_id, rejected).
         """
         did = str(device_id or "").strip()[:128]
+        eff_dt = self._resolve_client_dt(client_timestamp)
         # Flatten a grouped report into a flat entry list if provided.
         group_names: list[str] = []
         if isinstance(groups, list) and groups:
@@ -4164,6 +4446,18 @@ class DB:
                         flat.append(e)
             if flat:
                 entries = flat
+
+        cattle_entries: list[dict] = []
+        species_entries: list[dict] = []
+        for e in entries or []:
+            if not isinstance(e, dict):
+                continue
+            sp_c = str(e.get("animal_type_code") or "").strip().lower()
+            if sp_c and sp_c not in ("cow", "cows"):
+                species_entries.append(e)
+            else:
+                cattle_entries.append(e)
+
         with self._lock:
             rows = self.con.execute(
                 "SELECT cow_code, allowed, reason, reason_ar, group_name, pen_name FROM worker_milk_cows "
@@ -4177,9 +4471,7 @@ class DB:
         }
         kept: list[dict] = []
         rejected: list[dict] = []
-        for e in entries or []:
-            if not isinstance(e, dict):
-                continue
+        for e in cattle_entries:
             code = str(e.get("cow_code") or "").strip()[:40]
             try:
                 kg = float(e.get("kg"))
@@ -4200,7 +4492,7 @@ class DB:
                          "group_name": info[3], "pen_name": info[4]})
         logged = 0
         if kept:
-            now_iso = self._utc_now().isoformat()
+            now_iso = eff_dt.isoformat()
             total_kg = round(sum(k["kg"] for k in kept), 2)
             who = self._worker_name(did) or did or "Worker"
             # Barn(s): explicit group names if the tablet sent them, else the
@@ -4221,7 +4513,7 @@ class DB:
                 # Persist into the REAL production table so the collection feeds
                 # milk reports / dashboard. One row per (cow, day); the worker's kg
                 # is added to any existing liters for that day (cumulative milking).
-                day_iso = self._utc_now().date().isoformat()
+                day_iso = eff_dt.date().isoformat()
                 for k in kept:
                     try:
                         self.con.execute(
@@ -4279,16 +4571,25 @@ class DB:
                 )
             except Exception:
                 pass
+        if species_entries:
+            sp_logged, sp_rejected = self.worker_collect_species_production(
+                did, species_entries, client_timestamp=eff_dt.isoformat()
+            )
+            if not logged and sp_logged:
+                logged = sp_logged
+            rejected.extend(sp_rejected)
         return logged, rejected
 
     def worker_special_item_done(self, task_id: int, item_id: int, done: bool,
-                                 device_id: str = "") -> bool:
+                                 device_id: str = "",
+                                 client_timestamp: str = "") -> bool:
         """Toggle one special-task item.
 
         When every item of the task is checked the task is marked done,
         attributed to the worker who finished it (done_by / done_at), and a
         notification is emitted so the server app shows the completion."""
         did = str(device_id or "").strip()[:128]
+        done_iso = self._resolve_client_dt(client_timestamp).isoformat()
         with self._lock:
             cur = self.con.execute(
                 "UPDATE worker_special_items SET done=? WHERE id=? AND task_id=?",
@@ -4305,7 +4606,7 @@ class DB:
                 self.con.execute(
                     "UPDATE worker_special_tasks SET status='done', done_by=?, done_at=? "
                     "WHERE id=?",
-                    (who, self._utc_now().isoformat(), int(task_id)),
+                    (who, done_iso, int(task_id)),
                 )
             elif not done:
                 # unchecking after completion reopens the task

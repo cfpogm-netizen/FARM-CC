@@ -20,11 +20,11 @@ def _query_finance(db: Any, today: date, lang: str, slots: dict[str, Any], win: 
 
     def _fin_agg(s_iso: str, e_iso: str) -> dict[str, Any]:
         txs = db.con.execute(
-            "SELECT day, category, amount, description FROM transactions WHERE day BETWEEN ? AND ? ORDER BY day DESC",
+            "SELECT * FROM transactions WHERE day BETWEEN ? AND ? ORDER BY day DESC",
             (s_iso, e_iso),
         ).fetchall()
         c_rows = db.con.execute(
-            "SELECT date, category, amount, notes FROM costs WHERE date BETWEEN ? AND ? ORDER BY date DESC",
+            "SELECT * FROM costs WHERE date BETWEEN ? AND ? ORDER BY date DESC",
             (s_iso, e_iso),
         ).fetchall()
         pays = db.con.execute(
@@ -33,19 +33,28 @@ def _query_finance(db: Any, today: date, lang: str, slots: dict[str, Any], win: 
         ).fetchall()
         by_cat: dict[str, float] = {}
         expenses = 0.0
+        tx_income = 0.0
         for r in txs:
             amt = float(r["amount"] or 0.0)
             cat = str(r["category"] or "other")
-            expenses += amt
-            by_cat[cat] = by_cat.get(cat, 0.0) + amt
+            kind = str((r["tx_type"] if "tx_type" in r.keys() else "expense") or "expense").strip().lower()
+            if kind == "income":
+                tx_income += amt
+            else:
+                expenses += amt
+                by_cat[cat] = by_cat.get(cat, 0.0) + amt
         for r in c_rows:
             amt = float(r["amount"] or 0.0)
             cat = str(r["category"] or "other")
-            expenses += amt
-            by_cat[cat] = by_cat.get(cat, 0.0) + amt
-        revenue = sum(float(p["amount_paid"] or 0.0) for p in pays)
+            kind = str((r["tx_type"] if "tx_type" in r.keys() else "expense") or "expense").strip().lower()
+            if kind == "income":
+                tx_income += amt
+            else:
+                expenses += amt
+                by_cat[cat] = by_cat.get(cat, 0.0) + amt
+        milk_revenue = sum(float(p["amount_paid"] or 0.0) for p in pays)
         milk_liters = sum(float(p["liters"] or 0.0) for p in pays)
-        if revenue <= 0 and milk_price > 0:
+        if milk_revenue <= 0 and milk_price > 0:
             m_row = db.con.execute(
                 "SELECT COALESCE(SUM(COALESCE(delivered,0)+COALESCE(calves_milk,0)+COALESCE(self_milk,0)), 0) AS l "
                 "FROM milk WHERE day BETWEEN ? AND ?",
@@ -54,7 +63,8 @@ def _query_finance(db: Any, today: date, lang: str, slots: dict[str, Any], win: 
             lit = float(m_row["l"] or 0.0) if m_row else 0.0
             if lit > 0:
                 milk_liters = lit
-                revenue = lit * milk_price
+                milk_revenue = lit * milk_price
+        revenue = milk_revenue + tx_income
         profit = revenue - expenses
         return {
             "revenue": revenue,

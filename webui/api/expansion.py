@@ -72,11 +72,7 @@ class ExpansionMixin:
 
     @expose
     def delete_species_animal(self, row_id: int) -> bool:
-        rid = int(row_id)
-        if not self.db.con.execute("SELECT 1 FROM species_animals WHERE id=?", (rid,)).fetchone():
-            raise ValueError("Sujet ou lot introuvable.")
-        self.db.delete("species_animals", rid)
-        return True
+        return fe.delete_species_animal(self.db, int(row_id))
 
     @expose
     def set_species_headcount(self, code: str, target_count=None, delta=None) -> dict:
@@ -92,21 +88,7 @@ class ExpansionMixin:
 
     @expose
     def delete_habitat(self, pen_id: int) -> bool:
-        pid = int(pen_id)
-        pen = self.db.con.execute("SELECT id, code FROM pens WHERE id=?", (pid,)).fetchone()
-        if pen is None:
-            raise ValueError("Enclos / bassin introuvable.")
-        if str(pen["code"] or "").strip().upper() == "NURSRIE":
-            raise ValueError("Le parc intégré NURSRIE ne peut pas être supprimé.")
-        cow_occ = int(self.db.con.execute(
-            "SELECT COUNT(*) FROM animals WHERE current_pen_id=?", (pid,)).fetchone()[0] or 0)
-        sp_occ = int(self.db.con.execute(
-            "SELECT COALESCE(SUM(count), 0) FROM species_animals WHERE pen_id=? AND status='active'",
-            (pid,)).fetchone()[0] or 0)
-        if cow_occ or sp_occ:
-            raise ValueError("Cet habitat contient encore des animaux ; déplacez-les d'abord.")
-        self.db.delete("pens", pid)
-        return True
+        return fe.delete_habitat(self.db, int(pen_id))
 
     @expose
     def save_species_nutrition(self, data: dict) -> dict:
@@ -114,11 +96,7 @@ class ExpansionMixin:
 
     @expose
     def delete_species_nutrition(self, row_id: int) -> bool:
-        rid = int(row_id)
-        if not self.db.con.execute("SELECT 1 FROM species_nutrition_logs WHERE id=?", (rid,)).fetchone():
-            raise ValueError("Entrée alimentaire introuvable.")
-        self.db.delete("species_nutrition_logs", rid)
-        return True
+        return fe.delete_species_nutrition(self.db, int(row_id))
 
     @expose
     def save_species_health(self, data: dict) -> int:
@@ -126,11 +104,7 @@ class ExpansionMixin:
 
     @expose
     def delete_species_health(self, row_id: int) -> bool:
-        rid = int(row_id)
-        if not self.db.con.execute("SELECT 1 FROM species_health_logs WHERE id=?", (rid,)).fetchone():
-            raise ValueError("Intervention sanitaire introuvable.")
-        self.db.delete("species_health_logs", rid)
-        return True
+        return fe.delete_species_health(self.db, int(row_id))
 
     @expose
     def save_species_production(self, data: dict) -> int:

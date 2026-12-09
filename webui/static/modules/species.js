@@ -1786,7 +1786,8 @@
               <option value="active" ${lf.status === 'active' ? raw('selected') : ''}>${t('Actif')}</option>
               <option value="closed" ${lf.status === 'closed' ? raw('selected') : ''}>${t('Clôturé')}</option>
               <option value="sold" ${lf.status === 'sold' ? raw('selected') : ''}>${t('Vendu')}</option>
-              <option value="deceased" ${lf.status === 'deceased' ? raw('selected') : ''}>${t('Décédé')}</option>
+              <option value="sick" ${lf.status === 'sick' ? raw('selected') : ''}>${t('Malade')}</option>
+              <option value="deceased" ${lf.status === 'deceased' || lf.status === 'dead' ? raw('selected') : ''}>${t('Décédé')}</option>
             </select>
             ${hasStructuredDivisions ? html`
               ${showPurposeCol && purposeOpts.length ? html`<select class="field-in in-sm" data-list-purpose>
@@ -2305,6 +2306,7 @@
           pen_id: existing.pen_id == null ? '' : String(existing.pen_id),
           dam_id: existing.dam_id == null ? '' : String(existing.dam_id),
           sire_id: existing.sire_id == null ? '' : String(existing.sire_id),
+          status: String(existing.status || 'active').toLowerCase() === 'dead' ? 'deceased' : (existing.status || 'active'),
           production_purpose: existing.production_purpose || '',
           age_stage: existing.age_stage || '',
           batch_cycle: existing.batch_cycle || '',
@@ -2348,7 +2350,7 @@
           { name: 'count', type: 'number', step: '1', label: t('Effectif'), required: true },
           { name: 'avg_weight_kg', type: 'number', step: '0.1', label: t('Poids moyen (kg)') },
           { name: 'pen_id', type: 'choice', label: habFieldLabel, choices: [{ value: '', label: '—' }].concat(habitats.map(h => ({ value: String(h.id), label: `${h.code}${h.name ? ' — ' + h.name : ''}` }))) },
-          { name: 'status', type: 'choice', label: t('Statut'), choices: [{ value: 'active', label: t('Actif') }, { value: 'closed', label: t('Clôturé') }, { value: 'sold', label: t('Vendu') }, { value: 'deceased', label: t('Décédé') }] },
+          { name: 'status', type: 'choice', label: t('Statut'), choices: [{ value: 'active', label: t('Actif') }, { value: 'closed', label: t('Clôturé') }, { value: 'sold', label: t('Vendu') }, { value: 'sick', label: t('Malade') }, { value: 'deceased', label: t('Décédé') }] },
           { name: 'color', label: t('Couleur') },
           { name: 'notes', type: 'textarea', label: t('Notes') },
         );
@@ -2747,7 +2749,7 @@
 
       const openTaskModal = (existing) => {
         const cur = existing || { due_date: GT.today(), animal_id: 0, details: '' };
-        const animals = (d.animals || []).filter(a => a.status !== 'sold' && a.status !== 'deceased');
+        const animals = (d.animals || []).filter(a => a.status !== 'sold' && a.status !== 'dead' && a.status !== 'deceased');
         const fields = [
           { name: 'title', label: t('Tâche'), required: true, placeholder: t('Parage, contrôle, traitement…') },
           { name: 'due_date', type: 'date', label: t('Échéance'), required: true },

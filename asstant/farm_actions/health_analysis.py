@@ -6,7 +6,14 @@ from typing import Any
 
 from ._common import _detect_lang, _find_cow_row, _render, _resolve_today
 from ._farm_context import _SPECIES_NAMES, _calc_age_str, _loc, _lookup_farm_context, _safe_one, _safe_rows
-from .diagnosis import _DISCLAIMERS, _engine, _engine_paths, _kb_query
+from .diagnosis import (
+    _DISCLAIMERS,
+    _KB_SPECIES_MAP,
+    _SPECIES_DETECT_RE,
+    _engine,
+    _engine_paths,
+    _kb_query,
+)
 
 # Multilingual symptom -> English vet KB terms covering General, Digestive,
 # Respiratory/Mobility, Mammary/Skin/Aquatic, and Vet Action categories.

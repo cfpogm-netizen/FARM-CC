@@ -252,6 +252,10 @@
            Object.assign({}, titleFr, { hint: t('Facultatif.') })]
         : [Object.assign({}, titleFr, { required: true, placeholder: ph }),
            Object.assign({}, titleAr, { hint: t('Facultatif.') })];
+      const extraSpecies = (GT.meta && Array.isArray(GT.meta.animal_types) ? GT.meta.animal_types : [])
+        .filter(sp => sp && sp.enabled && sp.code && sp.code !== 'cows')
+        .map(sp => sp.code);
+      const taskKinds = ['herd', 'cow', 'heifer', 'calf'].concat(extraSpecies);
       GT.form({
         title: t('Nouvelle tâche worker'), wide: true,
         values: Object.assign({ worker: '', due_date: GT.today(), animal_type: 'herd', kind: 'vet' }, values),
@@ -262,7 +266,7 @@
             options: [{ value: 'vet', label: t('Vétérinaire') }, { value: 'care', label: t('Soin') },
               { value: 'feed', label: t('Alimentation') }, { value: 'water', label: t('Eau') },
               { value: 'control', label: t('Contrôle') }, { value: 'other', label: t('Autres') }] },
-          { name: 'animal', type: 'animal', label: t('Animal concerné'), kinds: ['herd', 'cow', 'heifer', 'calf'] },
+          { name: 'animal', type: 'animal', label: t('Animal concerné'), kinds: taskKinds },
           { name: 'due_date', type: 'date', label: t('Échéance') },
           { name: 'notes', type: 'textarea', label: t('Notes') }]),
         submit: t('Créer la tâche'),

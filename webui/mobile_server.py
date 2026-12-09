@@ -629,6 +629,16 @@ def make_mobile_handler(
                 def _wdata():
                     cfg = db.settings()
                     lang = str(cfg.get("language") or "fr")
+                    try:
+                        sp_types = [
+                            dict(r) for r in db.con.execute(
+                                "SELECT code, name, name_fr, name_ar, unit_label, tracking_mode "
+                                "FROM animal_types WHERE enabled=1 AND LOWER(code)!='cows' "
+                                "ORDER BY sort_order, id"
+                            ).fetchall()
+                        ]
+                    except Exception:
+                        sp_types = []
                     return {
                         "ok": True,
                         "data": {
@@ -639,6 +649,8 @@ def make_mobile_handler(
                             "pens": api.pens(),
                             "dashboard": api.dashboard(),
                             "jobs": db.worker_jobs(),
+                            "species_animals": db._species_worker_entries(),
+                            "species_types": sp_types,
                             # only the tasks aimed at this worker (+ the ones
                             # set for the whole team)
                             "special_tasks": db.worker_special_tasks(
@@ -1161,9 +1173,20 @@ def make_mobile_handler(
                     kind = str(item.get("kind") or "note").strip()[:40] or "note"
                     payload = item.get("payload") if isinstance(item.get("payload"), dict) else {}
                     cid = str(item.get("client_item_id") or "").strip()[:64]
+                    ts = str(
+                        item.get("client_timestamp")
+                        or payload.get("client_timestamp")
+                        or payload.get("created_at")
+                        or body.get("client_timestamp")
+                        or ""
+                    ).strip()
                     # Apply to the real tables right away (idempotent via cid);
                     # the queue row is kept as an audit trail.
-                    res = run_sync(lambda k=kind, p=payload, c=cid: db.apply_worker_sync(did, k, p, c))
+                    res = run_sync(
+                        lambda k=kind, p=payload, c=cid, t=ts: db.apply_worker_sync(
+                            did, k, p, c, client_timestamp=t
+                        )
+                    )
                     if res.get("applied"):
                         applied += 1
                     else:
@@ -1184,13 +1207,29 @@ def make_mobile_handler(
                 code = str(body.get("job_code") or "")
                 values = body.get("values") if isinstance(body.get("values"), dict) else {}
                 cid = str(body.get("client_item_id") or "").strip()[:64]
+                ts = str(body.get("client_timestamp") or values.get("client_timestamp") or "").strip()
                 if cid and run_sync(lambda: db._client_item_applied(did, cid)):
                     return self._send_json(200, {"ok": True, "data": {
                         "logged": 0, "job_code": code, "skipped": "duplicate"}})
-                jid = run_sync(lambda: db.worker_job_log(did, code, values))
+                sp_entries = (
+                    body.get("species_entries") if isinstance(body.get("species_entries"), list)
+                    else values.get("species_entries") if isinstance(values.get("species_entries"), list)
+                    else (values.get("entries") if code == "species_production" and isinstance(values.get("entries"), list) else None)
+                )
+                if code == "species_production" or sp_entries is not None:
+                    entries = sp_entries if sp_entries is not None else [values]
+                    jid, rejected = run_sync(
+                        lambda: db.worker_collect_species_production(did, entries, client_timestamp=ts)
+                    )
+                    if jid and cid:
+                        run_sync(lambda: db._record_applied(
+                            did, "job_log", {"job_code": code, "entries": entries}, cid, client_timestamp=ts))
+                    return self._send_json(200, {"ok": True, "data": {
+                        "logged": jid, "job_code": code or "species_production", "rejected": rejected}})
+                jid = run_sync(lambda: db.worker_job_log(did, code, values, client_timestamp=ts))
                 if cid:
                     run_sync(lambda: db._record_applied(
-                        did, "job_log", {"job_code": code, "values": values}, cid))
+                        did, "job_log", {"job_code": code, "values": values}, cid, client_timestamp=ts))
                 return self._send_json(200, {"ok": True, "data": {"logged": jid, "job_code": code}})
 
             if path == "/api/worker/milk_log":
@@ -1205,15 +1244,39 @@ def make_mobile_handler(
                 entries = body.get("entries") if isinstance(body.get("entries"), list) else []
                 groups = body.get("groups") if isinstance(body.get("groups"), list) else None
                 cid = str(body.get("client_item_id") or "").strip()[:64]
+                ts = str(body.get("client_timestamp") or "").strip()
                 # The tablet sends milk twice on purpose (direct + outbox
                 # replay): the shared client_item_id keeps it counted once.
                 if cid and run_sync(lambda: db._client_item_applied(did, cid)):
                     return self._send_json(200, {"ok": True, "data": {
                         "logged": 0, "rejected": [], "skipped": "duplicate"}})
-                logged, rejected = run_sync(lambda: db.worker_collect_milk(did, entries, groups))
+                logged, rejected = run_sync(lambda: db.worker_collect_milk(did, entries, groups, client_timestamp=ts))
                 if logged and cid:
                     run_sync(lambda: db._record_applied(
-                        did, "milk_log", {"entries": entries, "groups": groups or []}, cid))
+                        did, "milk_log", {"entries": entries, "groups": groups or []}, cid, client_timestamp=ts))
+                return self._send_json(200, {"ok": True, "data": {"logged": logged, "rejected": rejected}})
+
+            if path == "/api/worker/species_log":
+                auth = self._require_worker_auth()
+                if auth is None:
+                    return
+                _kind, _secret, worker = auth
+                body = self._read_json()
+                if body is None:
+                    return
+                did = str(worker.get("device_id") or "")
+                entries = body.get("entries") if isinstance(body.get("entries"), list) else []
+                cid = str(body.get("client_item_id") or "").strip()[:64]
+                ts = str(body.get("client_timestamp") or "").strip()
+                if cid and run_sync(lambda: db._client_item_applied(did, cid)):
+                    return self._send_json(200, {"ok": True, "data": {
+                        "logged": 0, "rejected": [], "skipped": "duplicate"}})
+                logged, rejected = run_sync(
+                    lambda: db.worker_collect_species_production(did, entries, client_timestamp=ts)
+                )
+                if logged and cid:
+                    run_sync(lambda: db._record_applied(
+                        did, "species_log", {"entries": entries}, cid, client_timestamp=ts))
                 return self._send_json(200, {"ok": True, "data": {"logged": logged, "rejected": rejected}})
 
             if path == "/api/worker/special_done":
@@ -1231,7 +1294,8 @@ def make_mobile_handler(
                 except (TypeError, ValueError):
                     return self._send_json(400, {"ok": False, "error": "invalid_task_or_item_id"})
                 done = bool(body.get("done", True))
-                ok = run_sync(lambda: db.worker_special_item_done(task_id, item_id, done, did))
+                ts = str(body.get("client_timestamp") or "").strip()
+                ok = run_sync(lambda: db.worker_special_item_done(task_id, item_id, done, did, client_timestamp=ts))
                 return self._send_json(200, {"ok": True, "data": {"updated": ok}})
 
             if path == "/api/worker/unpair":

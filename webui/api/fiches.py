@@ -9,7 +9,7 @@ from ._core import (
     DB_ANIMAL_TYPES, DB_TABLES, KIND_TABLE,
     L, Path, _num,
     base64, date, datetime,
-    expose, json, schema,
+    expose, fe, json, schema,
     timedelta
 )
 
@@ -178,8 +178,7 @@ class FichesMixin:
             ).fetchone()
             if not row:
                 raise ValueError("Animal introuvable.")
-            self.db.delete("species_animals", aid)
-            return True
+            return fe.delete_species_animal(self.db, aid)
         self.db.delete(KIND_TABLE[kind], aid)
         return True
 

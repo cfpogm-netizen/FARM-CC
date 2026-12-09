@@ -513,16 +513,15 @@ class OperationsMixin:
         schema.spec(table)
         row_id = int(row_id)
         if table == "pens":
-            pen_row = self.db.con.execute("SELECT code FROM pens WHERE id=?", (row_id,)).fetchone()
-            if pen_row and str(pen_row["code"] or "").strip().upper() == "NURSRIE":
-                raise ValueError("Le parc intégré NURSRIE ne peut pas être supprimé.")
-            occupied = self.db.con.execute(
-                "SELECT COUNT(*) FROM animals WHERE current_pen_id=?", (row_id,)).fetchone()[0]
-            occupied_sp = self.db.con.execute(
-                "SELECT COALESCE(SUM(count),0) FROM species_animals WHERE pen_id=? AND status='active'",
-                (row_id,)).fetchone()[0]
-            if occupied or occupied_sp:
-                raise ValueError(f"Ce parc contient {occupied + occupied_sp} animal(aux) ; transférez-les d'abord.")
+            return fe.delete_habitat(self.db, row_id)
+        if table == "species_animals":
+            return fe.delete_species_animal(self.db, row_id)
+        if table == "species_nutrition_logs":
+            return fe.delete_species_nutrition(self.db, row_id)
+        if table == "species_health_logs":
+            return fe.delete_species_health(self.db, row_id)
+        if table == "species_production_logs":
+            return fe.delete_species_production(self.db, row_id)
         if table == "cow_groups":
             assigned = self.db.con.execute(
                 "SELECT COUNT(*) FROM cows WHERE group_id=?", (row_id,)).fetchone()[0]
@@ -533,9 +532,14 @@ class OperationsMixin:
             if pen:
                 occupied = self.db.con.execute(
                     "SELECT COUNT(*) FROM animals WHERE current_pen_id=?", (pen["id"],)).fetchone()[0]
-                if occupied:
-                    raise ValueError(f"Le parc de ce groupe contient {occupied} animal(aux) ; transférez-les d'abord.")
-                self.db.delete("pens", pen["id"])
+                occupied_sp = self.db.con.execute(
+                    "SELECT COALESCE(SUM(count),0) FROM species_animals "
+                    "WHERE pen_id=? AND LOWER(COALESCE(status,'active')) IN ('active', 'sick')",
+                    (pen["id"],),
+                ).fetchone()[0]
+                if occupied or occupied_sp:
+                    raise ValueError(f"Le parc de ce groupe contient {occupied + occupied_sp} animal(aux) ; transférez-les d'abord.")
+                fe.delete_habitat(self.db, int(pen["id"]))
             self.db.delete("cow_groups", row_id)
             self.db.sync_group_pens()
             return True

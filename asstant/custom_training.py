@@ -83,6 +83,17 @@ VARIABLE_CATALOG: list[dict[str, Any]] = [
     {"name": "margin_30d", "label_fr": "Marge nette 30j (DA)", "label_ar": "الهامش الصافي 30 يومًا (دج)", "category": "finance", "sample": 220000.0},
     {"name": "feed_cost_30d", "label_fr": "Coût alimentation 30j (DA)", "label_ar": "تكلفة العلف 30 يومًا (دج)", "category": "finance", "sample": 180000.0},
     {"name": "feed_cost_share_pct", "label_fr": "Part alimentation (%)", "label_ar": "نسبة تكلفة العلف (%)", "category": "finance", "sample": 64.3},
+    {"name": "species_animals_count", "label_fr": "Effectif autres espèces", "label_ar": "عدد الأنواع الأخرى", "category": "herd", "sample": 45},
+    {"name": "species_sick_count", "label_fr": "Malades (autres espèces)", "label_ar": "الحالات المريضة (الأنواع الأخرى)", "category": "health", "sample": 0},
+    {"name": "species_withdrawals_count", "label_fr": "Attentes actives (autres espèces)", "label_ar": "مدد الانتظار (الأنواع الأخرى)", "category": "health", "sample": 0},
+    {"name": "species_production_30d", "label_fr": "Production espèces 30j", "label_ar": "إنتاج الأنواع 30 يومًا", "category": "species", "sample": 120.0},
+    {"name": "species_production_revenue_30d", "label_fr": "Recettes production espèces 30j (DA)", "label_ar": "مداخيل إنتاج الأنواع 30 يومًا (دج)", "category": "finance", "sample": 45000.0},
+    {"name": "crops_active_count", "label_fr": "Cultures actives", "label_ar": "المحاصيل النشطة", "category": "crops", "sample": 2},
+    {"name": "crops_area_ha", "label_fr": "Surface cultivée (ha)", "label_ar": "المساحة المزروعة (هـ)", "category": "crops", "sample": 5.5},
+    {"name": "crops_harvested_30d_kg", "label_fr": "Récolte nette 30j (kg)", "label_ar": "الحصاد الصافي 30 يومًا (كغ)", "category": "crops", "sample": 1500.0},
+    {"name": "warehouse_items_count", "label_fr": "Articles en entrepôt", "label_ar": "أصناف المستودع", "category": "warehouse", "sample": 12},
+    {"name": "warehouse_low_stock_count", "label_fr": "Articles en stock bas", "label_ar": "أصناف بمخزون منخفض", "category": "warehouse", "sample": 1},
+    {"name": "warehouse_total_value", "label_fr": "Valeur totale entrepôt (DA)", "label_ar": "قيمة مخزون المستودع (دج)", "category": "warehouse", "sample": 125000.0},
     {"name": "x", "label_fr": "1er nombre de la question", "label_ar": "أول رقم في السؤال", "category": "input", "sample": 10.0},
     {"name": "y", "label_fr": "2e nombre de la question", "label_ar": "ثاني رقم في السؤال", "category": "input", "sample": 5.0},
     {"name": "z", "label_fr": "3e nombre de la question", "label_ar": "ثالث رقم في السؤال", "category": "input", "sample": 2.0},
@@ -389,15 +400,31 @@ def collect_farm_variables(db, today: date | None = None, user_message: str = ""
     tx = [r for r in db.rows("transactions", "day") if str(r.get("day") or "") >= start_30]
     costs = [r for r in db.rows("costs", "date") if str(r.get("date") or "") >= start_30]
     payments = [p for p in db.rows("milk_center_payments", "day") if str(p.get("day") or "") >= start_30]
-    revenue_30d = sum(float(p.get("amount_paid") or 0.0) for p in payments)
-    tx_exp = sum(float(r.get("amount") or 0.0) for r in tx)
-    cost_exp = sum(float(r.get("amount") or 0.0) for r in costs)
+    tx_income = sum(
+        float(r.get("amount") or 0.0) for r in tx
+        if str(r.get("tx_type") or "expense").strip().lower() == "income"
+    )
+    tx_expense_rows = [
+        r for r in tx
+        if str(r.get("tx_type") or "expense").strip().lower() != "income"
+    ]
+    cost_income = sum(
+        float(r.get("amount") or 0.0) for r in costs
+        if str(r.get("tx_type") or "expense").strip().lower() == "income"
+    )
+    cost_expense_rows = [
+        r for r in costs
+        if str(r.get("tx_type") or "expense").strip().lower() != "income"
+    ]
+    revenue_30d = sum(float(p.get("amount_paid") or 0.0) for p in payments) + tx_income + cost_income
+    tx_exp = sum(float(r.get("amount") or 0.0) for r in tx_expense_rows)
+    cost_exp = sum(float(r.get("amount") or 0.0) for r in cost_expense_rows)
     expenses_30d = tx_exp + cost_exp
     feed_exp = sum(
-        float(r.get("amount") or 0.0) for r in tx
+        float(r.get("amount") or 0.0) for r in tx_expense_rows
         if "alim" in str(r.get("category") or "").lower() or "feed" in str(r.get("category") or "").lower() or "علف" in str(r.get("category") or "")
     ) + sum(
-        float(r.get("amount") or 0.0) for r in costs
+        float(r.get("amount") or 0.0) for r in cost_expense_rows
         if "feed" in str(r.get("category") or "").lower() or "alim" in str(r.get("category") or "").lower() or "علف" in str(r.get("category") or "")
     )
     vars_map["revenue_30d"] = round(revenue_30d, 2)
@@ -405,6 +432,63 @@ def collect_farm_variables(db, today: date | None = None, user_message: str = ""
     vars_map["margin_30d"] = round(revenue_30d - expenses_30d, 2)
     vars_map["feed_cost_30d"] = round(feed_exp, 2)
     vars_map["feed_cost_share_pct"] = round((feed_exp / expenses_30d * 100.0) if expenses_30d > 0 else 0.0, 2)
+
+    # Multi-species, crops, and warehouse metrics
+    try:
+        sp_rows = [dict(r) for r in db.con.execute("SELECT count, status FROM species_animals").fetchall()]
+        active_sp = [r for r in sp_rows if str(r.get("status") or "active").lower() not in {"sold", "dead", "deceased", "culled", "archived"}]
+        vars_map["species_animals_count"] = sum(int(r.get("count") or 1) for r in active_sp)
+        vars_map["species_sick_count"] = sum(int(r.get("count") or 1) for r in active_sp if str(r.get("status") or "").lower() == "sick")
+    except Exception:
+        pass
+    try:
+        today_iso = ref_today.isoformat()
+        wrow = db.con.execute(
+            "SELECT COUNT(*) AS n FROM species_health_logs "
+            "WHERE withdrawal_until IS NOT NULL AND TRIM(withdrawal_until)!='' AND event_date<=? AND ?<=withdrawal_until",
+            (today_iso, today_iso),
+        ).fetchone()
+        vars_map["species_withdrawals_count"] = int(wrow["n"] or 0) if wrow else 0
+    except Exception:
+        pass
+    try:
+        prow = db.con.execute(
+            "SELECT COALESCE(SUM(quantity), 0) AS qty, COALESCE(SUM(revenue_amount), 0) AS rev "
+            "FROM species_production_logs WHERE log_date >= ?",
+            (start_30,),
+        ).fetchone()
+        if prow:
+            vars_map["species_production_30d"] = round(float(prow["qty"] or 0.0), 2)
+            vars_map["species_production_revenue_30d"] = round(float(prow["rev"] or 0.0), 2)
+    except Exception:
+        pass
+    try:
+        crow = db.con.execute(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(area_ha), 0) AS area FROM crop_cultivations WHERE status='active'"
+        ).fetchone()
+        if crow:
+            vars_map["crops_active_count"] = int(crow["n"] or 0)
+            vars_map["crops_area_ha"] = round(float(crow["area"] or 0.0), 2)
+        hrow = db.con.execute(
+            "SELECT COALESCE(SUM(net_yield_kg), 0) AS kg FROM crop_harvests WHERE harvest_date >= ?",
+            (start_30,),
+        ).fetchone()
+        if hrow:
+            vars_map["crops_harvested_30d_kg"] = round(float(hrow["kg"] or 0.0), 2)
+    except Exception:
+        pass
+    try:
+        wh_rows = [dict(r) for r in db.con.execute("SELECT quantity, min_stock_threshold, unit_cost FROM warehouse_items").fetchall()]
+        vars_map["warehouse_items_count"] = len(wh_rows)
+        vars_map["warehouse_low_stock_count"] = sum(
+            1 for w in wh_rows
+            if float(w.get("min_stock_threshold") or 0) > 0 and float(w.get("quantity") or 0) <= float(w.get("min_stock_threshold") or 0)
+        )
+        vars_map["warehouse_total_value"] = round(
+            sum(float(w.get("quantity") or 0.0) * float(w.get("unit_cost") or 0.0) for w in wh_rows), 2
+        )
+    except Exception:
+        pass
 
     return vars_map
 
