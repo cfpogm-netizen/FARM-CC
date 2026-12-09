@@ -178,6 +178,29 @@ a { color: inherit; }
 #app.nav-closed .nav-item > svg + * { margin-inline-start: 0 !important; }
 #app.nav-closed .nav-badge { position: absolute; top: 4px; right: 6px; margin-inline-start: 0; min-width: 18px; height: 18px; font-size: 10px; padding: 0 4px; box-shadow: 0 0 0 2px var(--conifer); }
 [dir="rtl"] #app.nav-closed .nav-badge { right: auto; left: 6px; }
+.nav-subgroup { display: grid; gap: 2px; }
+.nav-subgroup + .nav-subgroup { margin-top: 4px; }
+.nav-subhead { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0;
+  background: rgba(255, 255, 255, .04); color: #dceae1; border-radius: var(--radius-sm);
+  padding: 6px 10px; cursor: pointer; text-align: start; font-weight: 700; font-size: 13px;
+  transition: background-color .14s ease, color .14s ease; }
+.nav-subhead:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+.nav-subhead-main { display: inline-flex; align-items: center; min-width: 0; flex: 1 1 auto; }
+.nav-subhead-ic { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-inline-end: 8px; }
+.nav-subhead-ic svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.nav-subhead-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-subhead-chev { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-inline-start: 6px; }
+.nav-subhead-chev svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .16s var(--ease); }
+.nav-subgroup.is-collapsed .nav-subhead-chev svg { transform: rotate(-90deg); }
+[dir="rtl"] .nav-subgroup.is-collapsed .nav-subhead-chev svg { transform: rotate(90deg); }
+.nav-subitems { display: grid; gap: 2px; padding-inline-start: 8px; }
+.nav-subgroup.is-collapsed .nav-subitems { display: none; }
+#app.nav-closed .nav-subhead { justify-content: center; padding: 6px 0; }
+#app.nav-closed .nav-subhead-main { flex: 0 0 auto; justify-content: center; }
+#app.nav-closed .nav-subhead-ic { margin-inline-end: 0; }
+#app.nav-closed .nav-subhead-txt { display: none; }
+#app.nav-closed .nav-subhead-chev { margin-inline-start: 2px; }
+#app.nav-closed .nav-subitems { padding-inline-start: 0; }
 
 /* ------------------------------------------------------------ page chrome */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap;
@@ -1864,7 +1887,10 @@ dialog.is-saving .dlg-head::after { content: ""; position: absolute; left: 0; bo
 #gt-addons-dashboard-slot:empty { display: none; margin-bottom: 0; }
 #gt-addons-dashboard-slot .gt-addon-dash-card { margin-top: 0; margin-bottom: 0; height: 100%; display: flex; flex-direction: column; min-width: 0; }
 #gt-addons-dashboard-slot .gt-addon-dash-card > .gt-wcard,
-#gt-addons-dashboard-slot .gt-addon-dash-card > .panel { height: 100%; margin-top: 0; margin-bottom: 0; }
+#gt-addons-dashboard-slot .gt-addon-dash-card > .panel,
+#gt-addons-dashboard-slot .gt-addon-dash-card > .gt-addon-sandbox > .gt-wcard,
+#gt-addons-dashboard-slot .gt-addon-dash-card > .gt-addon-sandbox > .panel { height: 100%; margin-top: 0; margin-bottom: 0; }
+.gt-addon-sandbox { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; contain: layout style; isolation: isolate; }
 .gt-addon-page { font-family: var(--body); color: var(--ink); }
 .gt-addon-pre { font-family: var(--mono); }
 
@@ -2034,7 +2060,10 @@ dialog.is-saving .dlg-head::after { content: ""; position: absolute; left: 0; bo
 }
 .gt-addon-slot-card > .gt-fn-panel,
 .gt-addon-slot-card > .panel,
-.gt-addon-slot-card > .gt-wcard {
+.gt-addon-slot-card > .gt-wcard,
+.gt-addon-slot-card > .gt-addon-sandbox > .gt-fn-panel,
+.gt-addon-slot-card > .gt-addon-sandbox > .panel,
+.gt-addon-slot-card > .gt-addon-sandbox > .gt-wcard {
   height: 100%;
   flex: 1 1 auto;
 }
@@ -2148,9 +2177,13 @@ dialog.is-saving .dlg-head::after { content: ""; position: absolute; left: 0; bo
   #gt-addons-dashboard-slot { grid-template-columns: minmax(0, 1fr); }
   .gt-fn-slots { grid-template-columns: minmax(0, 1fr); }
   .gt-addon-slot-card,
+  .gt-addon-slot-card > .gt-addon-sandbox,
   .gt-addon-slot-card > .gt-fn-panel,
   .gt-addon-slot-card > .panel,
-  .gt-addon-slot-card > .gt-wcard { height: auto; }
+  .gt-addon-slot-card > .gt-wcard,
+  .gt-addon-slot-card > .gt-addon-sandbox > .gt-fn-panel,
+  .gt-addon-slot-card > .gt-addon-sandbox > .panel,
+  .gt-addon-slot-card > .gt-addon-sandbox > .gt-wcard { height: auto; }
 }
 
 /* ------------------------------------------- Agent Building Lock & Foggy Overlay */

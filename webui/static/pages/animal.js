@@ -551,6 +551,7 @@
       const cap = r => r.phase === 'pregnant' && r.days_to_calving != null ? html`<div class="cap" style="font-size:12.5px;color:var(--ink-3);text-align:center">${r.days_to_calving < 0 ? fmt.late(r.days_to_calving) : fmt.rel(r.days_to_calving)}</div>` : r.phase === 'inseminated' ? html`<div class="cap" style="font-size:12.5px;color:var(--ink-3);text-align:center">${r.alerts.length ? t('à diagnostiquer') : ''}</div>` : '';
       const PIPE_MAX = 6, DUE_MAX = 5, HEIFER_MAX = 12;
       return html`${head(t('Reproduction'), t('Où en est chaque vache dans son cycle.'), btn('event', t('Enregistrer un événement'), 'primary', 'plus'))}
+        ${globalThis.FarmLegoBlocks && globalThis.FarmLegoBlocks.renderCowsSectionBar ? globalThis.FarmLegoBlocks.renderCowsSectionBar('list') : ''}
         <dl class="kpi-strip">
           <div><dt>${t('Vêlage à première chaleur')}</dt><dd>${sub('', k.avg_ivc1)}<small>${t('jours')}</small></dd></div><div><dt>${t('Vêlage à première IA')}</dt><dd>${sub('', k.avg_vi1)}<small>${t('jours')}</small></dd></div>
           <div><dt>${t('Vêlage à IA fécondante')}</dt><dd>${sub('', k.avg_vif)}<small>${t('jours')}</small></dd></div><div><dt>${t('Entre deux vêlages')}</dt><dd>${sub('', k.avg_ivv)}<small>${t('jours')}</small></dd></div></dl>
@@ -605,6 +606,7 @@
       const scc = d.scc.map(x => ({ x: fmt.parse(x.day).getTime(), y: x.value, tip: `<b>${fmt.int(x.value)}</b> ${esc(t('/ml'))} · ${esc(x.number || '')} · ${esc(fmt.date(x.day))}` }));
       const WD_MAX = 5, EV_MAX = 12, CAMP_MAX = 4;
       return html`${head(t('Santé'), t('Maladies, traitements, vaccinations et délais d\'attente.'), html`${btn('health', t('Enregistrer un événement'), 'primary', 'plus')}<button class="btn" data-campaign-add>${t('Nouvelle campagne')}</button>`)}
+        ${globalThis.FarmLegoBlocks && globalThis.FarmLegoBlocks.renderCowsSectionBar ? globalThis.FarmLegoBlocks.renderCowsSectionBar('health') : ''}
         <div id="health-intervention-slot"></div>
         ${section(t("Lait à écarter"), panel('', d.withdrawals.length ? html`${d.withdrawals.slice(0, WD_MAX).map(w => html`<div class="row-line">${tag({ id: w.animal_id, kind: w.animal_type, number: w.animal_number, phase: 'open' }, { size: 'sm', plain: 1 })}<div class="grow"><b>${evLabel(w.event_type)}</b><div class="sub">${w.details || ''}</div></div><span class="pill red">${t("jusqu'au {d}", { d: fmt.date(w.withdrawal_until, { day: 'numeric', month: 'long' }) })}</span></div>`)}` : html`<p class="muted">${t("Aucun délai d'attente en cours : tout le lait peut être livré.")}</p>`,
           { foot: moreBtn('health-wd', d.withdrawals.length, WD_MAX) }), d.withdrawals.length || '')}

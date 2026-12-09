@@ -36,7 +36,6 @@
     if (!sp || !sp.code) return [];
     const c = sp.code;
     const isCows = c === 'cows';
-    const isFish = c === 'fish' || sp.habitat_type === 'pond';
     const lang = I18N.lang === 'ar' ? 'ar' : 'fr';
     const mods = (ss && ss.modules) || (sp && sp.modules) || {};
     const menuItems = Array.isArray(sp.menu_items) ? sp.menu_items.filter(it => it && it.kind !== 'legacy') : [];
@@ -82,10 +81,20 @@
     </div>`;
   }
 
+  const COWS_LEGACY_KEY_MAP = {
+    herd: 'list',
+    repro: 'list',
+    fodder: 'nutrition',
+    ration: 'nutrition',
+    milk: 'prod:milk',
+    pens: 'groups',
+  };
+
   function renderCowsSectionBar(activeKey) {
     const cows = ((GT.meta && GT.meta.animal_types) || []).find(s => s && s.code === 'cows');
     if (!cows) return '';
-    return renderModuleQuickBar(cows, { modules: cows.modules || {} }, activeKey);
+    const normKey = COWS_LEGACY_KEY_MAP[activeKey] || activeKey;
+    return renderModuleQuickBar(cows, { modules: cows.modules || {} }, normKey);
   }
 
   function _criteriaPills(crit, habitats, spSet) {

@@ -9,21 +9,10 @@
   const { $, $$, GT, html, parseRoute, raw, t } = AC;
 
   /* ------------------------------------------------------------------ navigation */
-  /* Option B : la section Vaches suit la même structure que les autres
-   * espèces (6 entrées). Les anciennes routes (#/effectif, #/genealogy,
-   * #/repro, #/ration, #/growth, #/alerts, #/tasks) restent accessibles :
-   * les pages elles-mêmes sont conservées et la navigation les rattache au
-   * bon onglet (currentNavTarget). Les alertes et les tâches vivent
-   * désormais dans la section « Gestion de la ferme ». */
-  const COW_SUB_ITEMS = [
-    ['herd', 'Vue d’ensemble', 'herd'],
-    ['pens', 'Enclos', 'pens'],
-    ['fodder', 'Stock des aliments', 'ration'],
-    ['health', 'Santé', 'health'],
-    ['herd/tasks', 'Tâches', 'tasks'],
-    ['milk', 'Production', 'milk'],
-    ['species/cows/settings', 'Paramètres de l’animal', 'settings'],
-  ];
+  /* Menu unifié : toutes les espèces (y compris Vaches) utilisent les
+   * entrées résolues par le serveur (resolve_species_menu). Les anciennes
+   * routes (#/herd, #/milk, #/fodder, #/pens, #/repro, #/ration, etc.) restent
+   * accessibles et sont rattachées à l'onglet actif via currentNavTarget(). */
   const NAV_SECTIONS_KEY = 'gt_nav_sections';
   const NAV_CLOSED_KEY = 'gt_nav_closed';
   function getNavCollapsed() {
@@ -102,15 +91,22 @@
         food: 'nutrition',
         incomes_consumption: 'production',
       };
-      const rawTab = args[1] || (code === 'cows' ? 'settings' : 'overview');
+      const rawTab = args[1] || 'overview';
       const tab = tabAlias[rawTab] || rawTab;
       const sub = args[2] ? `/${args[2]}` : '';
       const fullRoute = `species/${code}/${tab}${sub}`;
       const routes = routeSetOf(code);
       if (routes.has(fullRoute)) return fullRoute;
       if (routes.has(`species/${code}/${tab}`)) return `species/${code}/${tab}`;
+      if (tab === 'overview' && code === 'cows') {
+        return routes.has('species/cows/overview') ? 'species/cows/overview' : 'herd';
+      }
       if (tab === 'list' && code === 'cows' && routes.has('herd')) return 'herd';
       if (tab === 'nutrition' && code === 'cows' && routes.has('fodder')) return 'fodder';
+      if (tab === 'rations') {
+        if (code === 'cows') return routes.has('ration') ? 'ration' : (routes.has('fodder') ? 'fodder' : fullRoute);
+        return routes.has(`species/${code}/nutrition`) ? `species/${code}/nutrition` : fullRoute;
+      }
       if (tab === 'health' && code === 'cows' && routes.has('health')) return 'health';
       if (tab === 'production') {
         if (sub === '/milk' && code === 'cows' && routes.has('milk')) return 'milk';
@@ -163,6 +159,16 @@
       if (args[0] === 'genealogy') return cowRoutes.has('herd/genealogy') ? 'herd/genealogy' : 'herd';
       return 'herd';
     }
+    if (cur === 'pens') {
+      const cowRoutes = routeSetOf('cows');
+      if (cowRoutes.has('pens')) return 'pens';
+      if (cowRoutes.has('species/cows/groups')) return 'species/cows/groups';
+      return 'herd';
+    }
+    if (cur === 'ration') {
+      const cowRoutes = routeSetOf('cows');
+      return cowRoutes.has('ration') ? 'ration' : (cowRoutes.has('fodder') ? 'fodder' : 'species/cows/nutrition');
+    }
     if (cur === 'tasks' && args[0]) return ['cow', 'heifer', 'calf', 'herd'].includes(args[0]) ? 'herd/tasks' : 'tasks';
     if (cur === 'sheep_program') {
       return routeSetOf('sheep').has('sheep_program') ? 'sheep_program' : 'species/sheep/overview';
@@ -180,7 +186,6 @@
       animal: 'herd',
       repro: 'herd',
       effectif: 'herd',
-      ration: 'fodder',
     };
     return aliases[cur] || cur;
   }
@@ -265,7 +270,7 @@
       }
     });
     tree.push({ key: 'Extensions', label: t('Extensions & IA'), icon: 'addon', items: extItems });
-    const sysItems = [['settings', t('Paramètres'), 'settings'], ['about', t('À propos'), 'about']];
+    const sysItems = [['settings', t('Paramètres'), 'settings'], ['tools', t('Autres outils'), 'tools'], ['about', t('À propos'), 'about']];
     if (GT.meta && GT.meta.dev_unlocked) sysItems.push(['developer', t('Studio Développeur'), 'developer']);
     tree.push({ key: 'Système', label: t('Système'), icon: 'settings', items: sysItems });
     return tree;
@@ -363,5 +368,5 @@
     return Bridge.host('titlebar_regions', JSON.stringify({ height: height, rects: rects })).catch(() => {});
   };
 
-  Object.assign(AC, { COW_SUB_ITEMS, speciesItems, menuItemLabel, NAV_SECTIONS_KEY, NAV_CLOSED_KEY, getNavCollapsed, saveNavCollapsed, setGroupCollapsed, currentNavTarget, buildNavTree });
+  Object.assign(AC, { speciesItems, menuItemLabel, NAV_SECTIONS_KEY, NAV_CLOSED_KEY, getNavCollapsed, saveNavCollapsed, setGroupCollapsed, currentNavTarget, buildNavTree });
 })();

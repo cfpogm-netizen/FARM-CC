@@ -31,6 +31,7 @@
         <button class="btn primary" data-save-ration>${t('Enregistrer la ration')}</button><button class="btn" data-recalc-mix>${t('Recalculer le mélange')}</button><button class="btn" data-apply>${t('Appliquer les quantités')}</button>
         <button class="btn" data-suggest-adj>${t('Proposer un ajustement')}</button>
         <button class="btn" data-feed-cost>${t('Calculer le coût')}</button><button class="btn" data-go="#/fodder">${t('Stock des fourrages')}</button><button class="btn" data-import-feeds>${t('Importer des analyses')}</button><button class="btn" data-print>${t('Imprimer')}</button>`)}
+        ${globalThis.FarmLegoBlocks && globalThis.FarmLegoBlocks.renderCowsSectionBar ? globalThis.FarmLegoBlocks.renderCowsSectionBar('nutrition') : ''}
         <div class="toolbar">
           <label for="rgroup"><b>${t('Groupe')}</b></label>
           <select class="field-in" id="rgroup">${d.groups.map(x => html`<option value="${x.id}" ${g && String(x.id) === String(g.id) ? raw('selected') : ''}>${x.is_nursrie ? 'NURSRIE — ' + (x.physio_state_label || t('Veaux')) : x.name}${!x.is_nursrie && x.milk_target != null ? ' — ' + x.milk_target + ' ' + t('L/j') : ''}</option>`)}</select>
@@ -309,6 +310,7 @@
       d.animals.forEach(a => { const key = a.pen_id == null ? 'none' : String(a.pen_id); (byPen[key] = byPen[key] || []).push(a); });
       return html`${head(t('Parcs'), t('Un parc par groupe : chaque parc porte le nom de son groupe et contient ses vaches.'), html`
         <button class="btn primary" data-add-pen>${icon('plus')}${t('Nouveau groupe')}</button><button class="btn" data-move>${t('Déplacer une vache')}</button><button class="btn" data-print>${t('Imprimer')}</button>`)}
+        ${globalThis.FarmLegoBlocks && globalThis.FarmLegoBlocks.renderCowsSectionBar ? globalThis.FarmLegoBlocks.renderCowsSectionBar('groups') : ''}
         <dl class="kpi-strip three"><div><dt>${t('Parcs')}</dt><dd>${fmt.int(pens.length)}</dd></div><div><dt>${t('Groupes')}</dt><dd>${fmt.int(groups.length)}</dd></div><div><dt>${t('Animaux placés')}</dt><dd>${fmt.int(occupied)}</dd></div></dl>
         ${section(t('Groupes et parcs'), html`<div class="table-wrap" id="pen-table"><table class="t"><thead><tr><th>${t('Code')}</th><th>${t('Nom')}</th><th>${t('Période')}</th><th>${t('Jours (période)')}</th><th class="n">${t('Effectif')}</th><th></th></tr></thead><tbody>
           ${pens.length ? pens.map(p => html`<tr class="static"><td><b>${p.code}</b></td><td>${p.name || '—'}</td><td>${t(p.physio_state_label || '—')}</td><td>${p.phase_days || '—'}</td><td class="n">${fmt.int(p.occupied)}</td>

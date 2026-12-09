@@ -646,7 +646,7 @@ def _normalize_list_config(raw_cfg, default_cfg: dict | None = None) -> dict:
         mode_aliases=LIST_DISPLAY_MODE_ALIASES,
         default_mode="table",
         org_key=LIST_ORG_FLAG_KEY,
-        org_aliases=("organization_enabled",),
+        org_aliases=("poultry_organization", "organization_enabled"),
         default_org=False,
     )
 
@@ -775,8 +775,9 @@ def get_species_settings(db, code: str) -> dict:
         mods_out["groups"] = True
     merged["modules"] = mods_out
 
+    stored_lc = stored.get("list_config") if isinstance(stored.get("list_config"), dict) else {}
     merged["list_config"] = _normalize_list_config(
-        merged.get("list_config"), defaults.get("list_config")
+        stored_lc, defaults.get("list_config")
     )
     merged["groups_config"] = normalize_groups_config(
         merged.get("groups_config"), defaults.get("groups_config")
@@ -1327,9 +1328,7 @@ def save_species_settings(db, code: str, data: dict) -> dict:
     )
 
     # Validate & normalize optional list display config & customizable group partitioning.
-    raw_lc = dict(current.get("list_config") or {})
-    if isinstance(data.get("list_config"), dict):
-        raw_lc.update(data["list_config"])
+    raw_lc = data.get("list_config") if isinstance(data.get("list_config"), dict) else {}
     lc = _normalize_list_config(raw_lc, current.get("list_config"))
 
     raw_gc = dict(current.get("groups_config") or {})

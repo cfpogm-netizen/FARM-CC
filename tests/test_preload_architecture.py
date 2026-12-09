@@ -429,16 +429,16 @@ def handle(action: str, params: dict, sdk) -> dict:
         # Default list_meta comes neutrally from preload/default_values via preload/backend
         settings = self.api.call("get_species_settings", ["rabbits"])["data"]
         self.assertEqual(settings["list_config"]["display_mode"], "table")
-        self.assertFalse(settings["list_config"]["poultry_organization"])
+        self.assertFalse(settings["list_config"]["organization_enabled"])
         self.assertEqual(settings["list_meta"]["habitat_title"], "Enclos")
 
         # Switch rabbits to Number mode and update headcount via the generic endpoint
         saved = self.api.call("save_species_settings", [
             "rabbits",
-            {"list_config": {"display_mode": "number", "poultry_organization": True}},
+            {"list_config": {"display_mode": "number", "organization_enabled": True}},
         ])["data"]
         self.assertEqual(saved["list_config"]["display_mode"], "number")
-        self.assertTrue(saved["list_config"]["poultry_organization"])
+        self.assertTrue(saved["list_config"]["organization_enabled"])
         self.assertTrue(saved["list_meta"]["show_organization_option"])
 
         hc = self.api.call("set_species_headcount", ["rabbits", 18, None])["data"]
@@ -459,7 +459,7 @@ def handle(action: str, params: dict, sdk) -> dict:
         # Toggling back to number/simple preserves all rows without deletion
         self.api.call("save_species_settings", [
             "rabbits",
-            {"list_config": {"display_mode": "number", "poultry_organization": False}},
+            {"list_config": {"display_mode": "number", "organization_enabled": False}},
         ])
         overview = self.api.call("species_overview", ["rabbits"])["data"]
         self.assertEqual(overview["kpis"]["total_count"], 30)

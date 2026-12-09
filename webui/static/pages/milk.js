@@ -16,7 +16,9 @@
       const monthName = i => new Date(2000, i, 1).toLocaleDateString(I18N.lang === 'ar' ? 'ar-DZ-u-nu-latn' : 'fr-FR', { month: 'long' });
       const m = d.monthly, mx = Math.max(1, ...d.ranking.map(r => r.avg7 || 0));
       const RANK_MAX = 7;
+      const cowBar = globalThis.FarmLegoBlocks && globalThis.FarmLegoBlocks.renderCowsSectionBar ? globalThis.FarmLegoBlocks.renderCowsSectionBar('prod:milk') : '';
       return html`${head(t('Production'), d.recent_avg != null ? t('Moyenne récente : {v} L par vache et par jour.', { v: fmt.num(d.recent_avg) }) : t("Aucune donnée de lait récente."), html`${btn('herdmilk', t('Lait du jour'), 'primary', 'plus')}${btn('cowmilk', t("Lait d'une vache"))}<button class="btn" data-go="#/data/milk">${t('Gérer les saisies')}</button><button class="btn" data-import-milk>${t('Importer des relevés')}</button><button type="button" class="btn" data-export-milk-pdf>${icon('pdf')}${t('Exporter PDF')}</button>`)}
+        ${cowBar}
         <div id="milk-intervention-slot"></div>
         ${section(t('Tendances de production laitière'), html`<div id="milk-trends-root"></div>`)}
         <div class="cols two">

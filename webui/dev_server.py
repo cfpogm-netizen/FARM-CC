@@ -85,6 +85,15 @@ def make_handler(api, api_lock: threading.RLock | None = None):
                 )
                 if not ((is_front_asset or target == preload_js) and target.is_file()):
                     return self._send(404, b"not found", "text/plain")
+            elif rel.startswith("sections/"):
+                sections_root = (ROOT / "sections").resolve()
+                target = (ROOT / rel).resolve()
+                is_section_asset = (
+                    target.is_relative_to(sections_root)
+                    and target.suffix.lower() in {".js", ".css", ".json"}
+                )
+                if not (is_section_asset and target.is_file()):
+                    return self._send(404, b"not found", "text/plain")
             else:
                 target = (STATIC / rel).resolve()
                 if not str(target).startswith(str(static_root)) or not target.is_file():

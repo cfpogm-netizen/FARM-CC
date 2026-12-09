@@ -17,7 +17,7 @@ LIST_DISPLAY_MODE_ALIASES = {
     "grouped": "groups",
     "flock": "groups",
 }
-LIST_ORG_FLAG_KEY = "poultry_organization"
+LIST_ORG_FLAG_KEY = "organization_enabled"
 AGGREGATE_HEADCOUNT_ROW = {
     "tag_or_batch": "EFFECTIF",
     "name": "Effectif global",
@@ -460,7 +460,7 @@ SPECIES_TEMPLATES = [
         "unit_label": "volaille",
         "tracking_mode": "batch",
         "patch": {
-            "list_config": {"display_mode": "number", "poultry_organization": False},
+            "list_config": {"display_mode": "number", "organization_enabled": False},
             "groups_config": {
                 "grouping_mode": "none",
                 "enabled_dimensions": ["purpose", "age_stage", "housing", "batch_cycle"],
@@ -506,7 +506,7 @@ SPECIES_TEMPLATES = [
         "unit_label": "volaille",
         "tracking_mode": "batch",
         "patch": {
-            "list_config": {"display_mode": "number", "poultry_organization": False},
+            "list_config": {"display_mode": "number", "organization_enabled": False},
             "groups_config": {
                 "grouping_mode": "none",
                 "enabled_dimensions": ["purpose", "age_stage", "housing", "batch_cycle"],

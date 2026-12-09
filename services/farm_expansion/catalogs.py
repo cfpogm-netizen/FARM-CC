@@ -47,15 +47,19 @@ def save_animal_type(db, data: dict) -> dict:
     habitat_type = str(data.get("habitat_type") or "pen").strip().lower()
     if habitat_type not in HABITAT_TYPES:
         habitat_type = "pen"
-    default_shape = str(data.get("default_shape") or "rectangle").strip().lower()
-    if default_shape not in HABITAT_SHAPES:
-        default_shape = "rectangle"
     unit_label = str(data.get("unit_label") or "têtes").strip() or "têtes"
     tracking_mode = str(data.get("tracking_mode") or "batch").strip()
     if tracking_mode not in ("individual", "batch", "both"):
         tracking_mode = "batch"
 
     existing = db.con.execute("SELECT * FROM animal_types WHERE code=?", (code,)).fetchone()
+    raw_shape = str(data.get("default_shape") or "").strip().lower()
+    if raw_shape in HABITAT_SHAPES:
+        default_shape = raw_shape
+    elif existing and str(existing["default_shape"] or "").strip().lower() in HABITAT_SHAPES:
+        default_shape = str(existing["default_shape"]).strip().lower()
+    else:
+        default_shape = "circle_oval" if habitat_type == "pond" else "rectangle"
     if existing:
         db.con.execute(
             """UPDATE animal_types SET name=?, name_fr=?, name_ar=?, icon=?, enabled=?,

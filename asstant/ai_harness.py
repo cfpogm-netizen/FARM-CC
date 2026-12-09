@@ -2684,6 +2684,7 @@ def test_addon(
                 core_db=eff_core_db,
                 api=None,
                 office_root=tmp_dir / "office",
+                sandbox_data_root=tmp_dir,
             )
             try:
                 spec = importlib.util.spec_from_file_location(tmp_mod_name, str(be_path))
@@ -2793,6 +2794,7 @@ def test_addon(
                                 core_db=peff_core,
                                 api=None,
                                 office_root=ptmp_dir / "office",
+                                sandbox_data_root=ptmp_dir,
                             )
                             try:
                                 pspec = importlib.util.spec_from_file_location(par_mod_name, str(be_path))
@@ -3619,6 +3621,7 @@ def resolve_approval_request(db, approval_id: str, decision: str,
         allowed_sec = {
             "characteristics", "modules", "general_breeding", "alert_thresholds",
             "production", "feed_rations", "health_rules", "menu_config",
+            "list_config", "groups_config",
         }
         clean_patch = {k: v for k, v in patch.items() if k in allowed_sec}
         old_cfg = fe.get_species_settings(db, sp_code)
@@ -3952,6 +3955,7 @@ def make_harness_executor(
                 allowed_sec = {
                     "characteristics", "modules", "general_breeding", "alert_thresholds",
                     "production", "feed_rations", "health_rules", "menu_config",
+                    "list_config", "groups_config",
                 }
                 if not isinstance(patch, dict) or not any(k in allowed_sec for k in patch):
                     err_s = "settings_patch invalide ou aucune section autorisée fournie."

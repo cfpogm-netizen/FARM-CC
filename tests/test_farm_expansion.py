@@ -925,16 +925,16 @@ class TestFarmExpansion(unittest.TestCase):
 
         ch_set = self._ok(self.api.call("get_species_settings", ["chicken"]))
         self.assertEqual(ch_set["list_config"]["display_mode"], "number")
-        self.assertFalse(ch_set["list_config"]["poultry_organization"])
+        self.assertFalse(ch_set["list_config"]["organization_enabled"])
 
         sh_set = self._ok(self.api.call("get_species_settings", ["sheep"]))
         self.assertEqual(sh_set["list_config"]["display_mode"], "table")
-        self.assertFalse(sh_set["list_config"]["poultry_organization"])
+        self.assertFalse(sh_set["list_config"]["organization_enabled"])
 
         fs_set = self._ok(self.api.call("get_species_settings", ["fish"]))
         self.assertEqual(fs_set["list_config"]["display_mode"], "table")
 
-        # Save production setting first, then toggle list_config using aliases ('list' / 'count')
+        # Save production setting first, then toggle list_config using aliases ('list' / 'count' + legacy poultry_organization alias)
         self._ok(self.api.call("save_species_settings", ["chicken", {
             "production": {"enabled_types": ["eggs", "meat"]},
         }]))
@@ -942,14 +942,14 @@ class TestFarmExpansion(unittest.TestCase):
             "list_config": {"display_mode": "list", "poultry_organization": True},
         }]))
         self.assertEqual(toggled["list_config"]["display_mode"], "table")
-        self.assertTrue(toggled["list_config"]["poultry_organization"])
+        self.assertTrue(toggled["list_config"]["organization_enabled"])
         self.assertEqual(toggled["production"]["enabled_types"], ["eggs", "meat"])
 
         back = self._ok(self.api.call("save_species_settings", ["chicken", {
             "list_config": {"display_mode": "count"},
         }]))
         self.assertEqual(back["list_config"]["display_mode"], "number")
-        self.assertTrue(back["list_config"]["poultry_organization"])
+        self.assertTrue(back["list_config"]["organization_enabled"])
 
     def test_poultry_headcount_updates_preserve_existing_rows(self):
         self._ok(self.api.call("toggle_animal_type", ["chicken", True]))
@@ -1040,7 +1040,7 @@ class TestFarmExpansion(unittest.TestCase):
 
         # Configure conditional grouping with custom option + custom dimension
         saved_cfg = self._ok(self.api.call("save_species_settings", ["chicken", {
-            "list_config": {"display_mode": "groups", "poultry_organization": True},
+            "list_config": {"display_mode": "groups", "organization_enabled": True},
             "groups_config": {
                 "grouping_mode": "conditional",
                 "scale_preset": "large_structured",
@@ -1117,7 +1117,7 @@ class TestFarmExpansion(unittest.TestCase):
             "unit_price": 20,
         }]))
         self._ok(self.api.call("save_species_settings", ["chicken", {
-            "list_config": {"display_mode": "number", "poultry_organization": False},
+            "list_config": {"display_mode": "number", "organization_enabled": False},
             "groups_config": {"grouping_mode": "none", "scale_preset": "small_simple"},
         }]))
         ov = self._ok(self.api.call("species_overview", ["chicken"]))

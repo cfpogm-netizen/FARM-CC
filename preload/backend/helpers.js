@@ -181,7 +181,9 @@
       ? !!raw[orgKey]
       : (Object.prototype.hasOwnProperty.call(raw, 'organization_enabled')
         ? !!raw.organization_enabled
-        : !!(fb[orgKey] != null ? fb[orgKey] : fb.organization_enabled));
+        : (Object.prototype.hasOwnProperty.call(raw, 'poultry_organization')
+          ? !!raw.poultry_organization
+          : !!(fb[orgKey] != null ? fb[orgKey] : (fb.organization_enabled != null ? fb.organization_enabled : fb.poultry_organization))));
     const out = { display_mode: displayMode };
     out[orgKey] = orgVal;
     return out;

@@ -100,3 +100,21 @@ Journal réservé à l'agent (non affiché dans l'interface utilisateur).
 - **Approbation** : `apr-86acdf47a2` (approved_and_enabled)
 - **Résumé** : Enable Good Calc
 - **Vérification / Tests** : OK
+
+## [2026-12-09T18:34:04Z] `addon_request_enable` — `good_calc` (approved_and_enabled)
+
+- **Addon** : `good_calc`
+- **Fichier** : `Addons/good_calc/config.cfg`
+- **Contexte agent** : provider=`—` · session=`sess-apr` · turn=`trn-1`
+- **Approbation** : `apr-d7d86324e4` (approved_and_enabled)
+- **Résumé** : Enable Good Calc
+- **Vérification / Tests** : OK
+
+## [2026-12-09T18:34:44Z] `addon_request_enable` — `good_calc` (approved_and_enabled)
+
+- **Addon** : `good_calc`
+- **Fichier** : `Addons/good_calc/config.cfg`
+- **Contexte agent** : provider=`—` · session=`sess-apr` · turn=`trn-1`
+- **Approbation** : `apr-5cb9c41d57` (approved_and_enabled)
+- **Résumé** : Enable Good Calc
+- **Vérification / Tests** : OK

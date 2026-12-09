@@ -399,7 +399,6 @@
     ['farm', 'Ferme & identité'],
     ['animals', 'Catalogue Animaux'],
     ['crops', 'Catalogue Cultures'],
-    ['shapes', "Formes d'enclos"],
     ['print', 'Impression & rapports'],
     ['notify', 'Notifications & assistant'],
     ['connectivity', 'Connectivité mobile'],
@@ -409,7 +408,7 @@
     ['language', 'Langue & sauvegardes'],
     ['developer', 'Développeur'],
   ];
-  const MOVED_TO_SPECIES_TABS = new Set(['general', 'alerts', 'milk', 'ration', 'phase-rules']);
+  const MOVED_TO_SPECIES_TABS = new Set(['general', 'alerts', 'milk', 'ration', 'phase-rules', 'shapes']);
 
   /* ==================================================================== ration */
   function rationKpisHtml(r, s) {

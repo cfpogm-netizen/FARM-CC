@@ -237,7 +237,8 @@ TABLES = {"cows", "heifers", "calves", "milk", "feeds", "cow_groups", "cow_milk"
           "species_production_logs", "species_settings", "species_feed_links", "species_custom_logs",
           "crop_types", "crop_cultivations", "crop_care_logs",
           "crop_harvests", "warehouse_items", "warehouse_movements", "farm_personnel",
-          "soil_analyses", "soil_sensors", "soil_page_elements"}
+          "soil_analyses", "soil_sensors", "soil_page_elements",
+          "lego_block_types", "lego_templates", "lego_page_blocks"}
 ANIMAL_TYPES = {"cows": "cow", "heifers": "heifer", "calves": "calf"}
 CATEGORY_FR_NAMES = {
     "C1": "Veaux (0–3 mois)",

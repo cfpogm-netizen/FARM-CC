@@ -379,3 +379,87 @@ Journal détaillé des modifications effectuées par l'agent dans le code (usage
 - **Détails** : 5 fichier(s) créé(s)
 - **Contexte** : provider=`—` · turn=`—`
 - **Journal complet** : `history_agent/anim_kpi.md`
+
+## [2026-12-09T18:34:00Z] `action_check` · `addon_scaffold` (applied)
+- **Cible** : `Addons/action_check`
+- **Détails** : 5 fichier(s) créé(s)
+- **Contexte** : provider=`—` · turn=`—`
+- **Journal complet** : `history_agent/action_check.md`
+
+## [2026-12-09T18:34:00Z] `action_check` · `addon_write_file` (applied)
+- **Cible** : `Addons/action_check/frontend/index.js`
+- **Détails** : +1/-56 lignes (2398->206 o)
+- **Contexte** : provider=`—` · turn=`—`
+- **Journal complet** : `history_agent/action_check.md`
+
+## [2026-12-09T18:34:04Z] `good_calc` · `addon_request_enable` (approved_and_enabled)
+- **Cible** : `Addons/good_calc/config.cfg`
+- **Détails** : Enable Good Calc
+- **Contexte** : provider=`—` · turn=`trn-1` · approval=`apr-d7d86324e4`
+- **Journal complet** : `history_agent/good_calc.md`
+
+## [2026-12-09T18:34:04Z] `live_fix` · `addon_write_file` (approval_required)
+- **Cible** : `Addons/live_fix/frontend/index.js`
+- **Détails** : +1/-30 lignes (1497->92 o)
+- **Contexte** : provider=`—` · turn=`trn-fix` · approval=`apr-1493c0a817`
+- **Journal complet** : `history_agent/live_fix.md`
+
+## [2026-12-09T18:34:04Z] `live_fix` · `addon_write_file` (approved_and_applied)
+- **Cible** : `Addons/live_fix/frontend/index.js`
+- **Détails** : +1/-30 lignes (1497->92 o)
+- **Contexte** : provider=`—` · turn=`trn-fix` · approval=`apr-1493c0a817`
+- **Journal complet** : `history_agent/live_fix.md`
+
+## [2026-12-09T18:34:04Z] `anim_kpi` · `addon_scaffold` (applied)
+- **Cible** : `Addons/anim_kpi`
+- **Détails** : 5 fichier(s) créé(s)
+- **Contexte** : provider=`—` · turn=`—`
+- **Journal complet** : `history_agent/anim_kpi.md`
+
+## [2026-12-09T18:34:21Z] `action_check` · `addon_scaffold` (applied)
+- **Cible** : `Addons/action_check`
+- **Détails** : 5 fichier(s) créé(s)
+- **Contexte** : provider=`—` · turn=`—`
+- **Journal complet** : `history_agent/action_check.md`
+
+## [2026-12-09T18:34:21Z] `action_check` · `addon_write_file` (applied)
+- **Cible** : `Addons/action_check/frontend/index.js`
+- **Détails** : +1/-56 lignes (2398->206 o)
+- **Contexte** : provider=`—` · turn=`—`
+- **Journal complet** : `history_agent/action_check.md`
+
+## [2026-12-09T18:34:39Z] `action_check` · `addon_scaffold` (applied)
+- **Cible** : `Addons/action_check`
+- **Détails** : 5 fichier(s) créé(s)
+- **Contexte** : provider=`—` · turn=`—`
+- **Journal complet** : `history_agent/action_check.md`
+
+## [2026-12-09T18:34:39Z] `action_check` · `addon_write_file` (applied)
+- **Cible** : `Addons/action_check/frontend/index.js`
+- **Détails** : +1/-56 lignes (2398->206 o)
+- **Contexte** : provider=`—` · turn=`—`
+- **Journal complet** : `history_agent/action_check.md`
+
+## [2026-12-09T18:34:44Z] `good_calc` · `addon_request_enable` (approved_and_enabled)
+- **Cible** : `Addons/good_calc/config.cfg`
+- **Détails** : Enable Good Calc
+- **Contexte** : provider=`—` · turn=`trn-1` · approval=`apr-5cb9c41d57`
+- **Journal complet** : `history_agent/good_calc.md`
+
+## [2026-12-09T18:34:44Z] `live_fix` · `addon_write_file` (approval_required)
+- **Cible** : `Addons/live_fix/frontend/index.js`
+- **Détails** : +1/-30 lignes (1497->92 o)
+- **Contexte** : provider=`—` · turn=`trn-fix` · approval=`apr-7e69c2ca2a`
+- **Journal complet** : `history_agent/live_fix.md`
+
+## [2026-12-09T18:34:44Z] `live_fix` · `addon_write_file` (approved_and_applied)
+- **Cible** : `Addons/live_fix/frontend/index.js`
+- **Détails** : +1/-30 lignes (1497->92 o)
+- **Contexte** : provider=`—` · turn=`trn-fix` · approval=`apr-7e69c2ca2a`
+- **Journal complet** : `history_agent/live_fix.md`
+
+## [2026-12-09T18:34:44Z] `anim_kpi` · `addon_scaffold` (applied)
+- **Cible** : `Addons/anim_kpi`
+- **Détails** : 5 fichier(s) créé(s)
+- **Contexte** : provider=`—` · turn=`—`
+- **Journal complet** : `history_agent/anim_kpi.md`

@@ -10,12 +10,15 @@ Zero Qt imports.
 from __future__ import annotations
 
 import configparser
+import copy
 import gc
 import importlib
 import importlib.util
 import json
+import re
 import shutil
 import sys
+import threading
 import traceback
 from pathlib import Path
 from typing import Any
@@ -33,6 +36,44 @@ from asstant.ai_harness import (
 ALLOWED_ASSET_EXTS = frozenset({".js", ".css", ".html", ".json", ".svg", ".txt", ".md", ".csv"})
 MAX_ASSET_BYTES = 256 * 1024
 VALID_WIDGET_THEMES = ("glass", "forest", "surface")
+_VALID_ACTION_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$")
+
+_CACHE_LOCK = threading.RLock()
+_MANIFEST_CACHE: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
+_MODULE_CACHE: dict[str, tuple[str, tuple[int, int], Any]] = {}
+
+
+def _file_sig(path: Path) -> tuple[int, int]:
+    st = path.stat()
+    return (int(st.st_mtime_ns), int(st.st_size))
+
+
+def invalidate_addon_cache(addon_id: str | None = None, *, unload_module: bool = False) -> None:
+    """Clear manifest (and optionally backend module) caches for one or all addons."""
+    with _CACHE_LOCK:
+        if addon_id is None:
+            _MANIFEST_CACHE.clear()
+            if unload_module:
+                for entry_key, (aid, _sig, _mod) in list(_MODULE_CACHE.items()):
+                    mod_prefix = f"animals_farm_addon_{aid}"
+                    for k in [m for m in list(sys.modules) if m == mod_prefix or m.startswith(mod_prefix + ".")]:
+                        sys.modules.pop(k, None)
+                    _MODULE_CACHE.pop(entry_key, None)
+            else:
+                _MODULE_CACHE.clear()
+            return
+        aid = validate_addon_id(addon_id)
+        for cfg_key in list(_MANIFEST_CACHE):
+            _sig, cached_manifest = _MANIFEST_CACHE[cfg_key]
+            if cached_manifest.get("id") == aid:
+                _MANIFEST_CACHE.pop(cfg_key, None)
+        if unload_module:
+            for entry_key, (cached_aid, _sig, _mod) in list(_MODULE_CACHE.items()):
+                if cached_aid == aid:
+                    _MODULE_CACHE.pop(entry_key, None)
+            mod_prefix = f"animals_farm_addon_{aid}"
+            for k in [m for m in list(sys.modules) if m == mod_prefix or m.startswith(mod_prefix + ".")]:
+                sys.modules.pop(k, None)
 
 
 def _normalize_theme(raw_theme: Any, *, slot: str = "", category: str = "") -> str:
@@ -141,8 +182,20 @@ def load_addon_manifest(addon_dir: Path) -> dict[str, Any]:
     cfg_path = addon_dir / "config.cfg"
     if not cfg_path.is_file():
         raise FileNotFoundError("Fichier config.cfg manquant.")
-    manifest = parse_addon_config(cfg_path, addon_dir.name)
-    # Validate all relative paths strictly inside addon_dir
+    cfg_key = str(cfg_path.resolve())
+    sig = _file_sig(cfg_path)
+    manifest: dict[str, Any] | None = None
+    with _CACHE_LOCK:
+        cached = _MANIFEST_CACHE.get(cfg_key)
+        if cached and cached[0] == sig:
+            manifest = copy.deepcopy(cached[1])
+    if manifest is None:
+        manifest = parse_addon_config(cfg_path, addon_dir.name)
+        slots = [s.strip().lower() for s in str(manifest.get("slot") or "nav").split(",") if s.strip()]
+        manifest["slots"] = slots or ["nav"]
+        with _CACHE_LOCK:
+            _MANIFEST_CACHE[cfg_key] = (sig, copy.deepcopy(manifest))
+    # Validate all relative paths strictly inside addon_dir and check file presence
     for key in ("backend_entry", "entry_js", "entry_css", "data_db", "assets_dir"):
         rel = manifest.get(key) or ""
         if rel:
@@ -159,22 +212,34 @@ def load_addon_manifest(addon_dir: Path) -> dict[str, Any]:
         css = resolve_safe_path(addon_dir, manifest["entry_css"])
         if not css.is_file():
             raise FileNotFoundError(f"Feuille CSS introuvable : {manifest['entry_css']}")
-    slots = [s.strip().lower() for s in str(manifest.get("slot") or "nav").split(",") if s.strip()]
-    manifest["slots"] = slots or ["nav"]
-    return manifest
+    return copy.deepcopy(manifest)
 
 
 def _load_backend_module(addon_id: str, entry_path: Path):
     mod_name = f"animals_farm_addon_{addon_id}"
-    spec = importlib.util.spec_from_file_location(mod_name, str(entry_path))
-    if spec is None or spec.loader is None:
-        raise ImportError(f"Impossible de charger le module {entry_path.name}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[mod_name] = mod
-    spec.loader.exec_module(mod)
-    if not callable(getattr(mod, "handle", None)) and not isinstance(getattr(mod, "ACTIONS", None), dict):
-        raise AttributeError("Le module backend doit définir handle(action, params, sdk) ou ACTIONS.")
-    return mod
+    resolved_key = str(entry_path.resolve())
+    sig = _file_sig(entry_path)
+    with _CACHE_LOCK:
+        cached = _MODULE_CACHE.get(resolved_key)
+        if cached and cached[0] == addon_id and cached[1] == sig:
+            mod = cached[2]
+            if sys.modules.get(mod_name) is mod:
+                return mod
+        spec = importlib.util.spec_from_file_location(mod_name, str(entry_path))
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Impossible de charger le module {entry_path.name}")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[mod_name] = mod
+        try:
+            spec.loader.exec_module(mod)
+            if not callable(getattr(mod, "handle", None)) and not isinstance(getattr(mod, "ACTIONS", None), dict):
+                raise AttributeError("Le module backend doit définir handle(action, params, sdk) ou ACTIONS.")
+        except Exception:
+            sys.modules.pop(mod_name, None)
+            _MODULE_CACHE.pop(resolved_key, None)
+            raise
+        _MODULE_CACHE[resolved_key] = (addon_id, sig, mod)
+        return mod
 
 
 def discover_addons(addons_root: Path | None = None, *, preload_enabled: bool = False) -> list[dict[str, Any]]:
@@ -309,6 +374,12 @@ def call_addon(
     if not manifest["enabled"]:
         raise ValueError(f"L'addon « {aid} » est désactivé.")
 
+    act = str(action if action is not None else "summary").strip() or "summary"
+    if not _VALID_ACTION_RE.match(act):
+        raise ValueError(f"Action addon invalide : {act}")
+    if params is not None and not isinstance(params, dict):
+        raise ValueError("Paramètres d'action invalides (objet JSON attendu).")
+
     be_path = resolve_safe_path(addon_dir, manifest["backend_entry"])
     data_db_path = resolve_safe_path(addon_dir, manifest["data_db"] or f"data/{aid}.db")
     assets_dir = resolve_safe_path(addon_dir, manifest["assets_dir"] or "assets")
@@ -325,8 +396,7 @@ def call_addon(
     )
     try:
         mod = _load_backend_module(aid, be_path)
-        payload = params if isinstance(params, dict) else {}
-        act = str(action or "summary").strip()
+        payload = dict(params) if isinstance(params, dict) else {}
         if callable(getattr(mod, "handle", None)):
             res = mod.handle(act, payload, sdk)
         else:
@@ -363,6 +433,7 @@ def set_addon_enabled(addon_id: str, enabled: bool, addons_root: Path | None = N
         buf = StringIO()
         cp.write(buf)
         cfg_path.write_text(buf.getvalue(), encoding="utf-8")
+    invalidate_addon_cache(aid, unload_module=False)
     return {"addon_id": aid, "enabled": bool(enabled)}
 
 
@@ -394,6 +465,7 @@ def set_addon_theme(addon_id: str, theme: str, addons_root: Path | None = None) 
         buf = StringIO()
         cp.write(buf)
         cfg_path.write_text(buf.getvalue(), encoding="utf-8")
+    invalidate_addon_cache(aid, unload_module=False)
     return {"addon_id": aid, "theme": th}
 
 
@@ -408,9 +480,7 @@ def remove_addon(addon_id: str, addons_root: Path | None = None) -> dict[str, An
                 break
     if not addon_dir.exists():
         raise FileNotFoundError(f"Addon introuvable : {aid}")
-    mod_prefix = f"animals_farm_addon_{aid}"
-    for mod_key in [k for k in list(sys.modules) if k == mod_prefix or k.startswith(mod_prefix + ".")]:
-        sys.modules.pop(mod_key, None)
+    invalidate_addon_cache(aid, unload_module=True)
     importlib.invalidate_caches()
     gc.collect()
     force_rmtree(addon_dir)

@@ -16,6 +16,9 @@
   let renderToken = 0;
   let activePage = null;
   function unmountActive(main) {
+    if (GT.addons && typeof GT.addons.unmountAll === 'function') {
+      try { GT.addons.unmountAll(main); } catch (e) { /* non bloquant */ }
+    }
     if (activePage && activePage.unmount) {
       try { activePage.unmount(main); } catch (e) { /* non bloquant */ }
     }

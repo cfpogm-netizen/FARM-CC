@@ -725,6 +725,7 @@
           <button type="button" class="btn" data-fodder-act="seed-demo">${t('Données de démonstration')}</button>
           <button type="button" class="btn ghost" data-fodder-act="reset-defaults">${t('Valeurs par défaut')}</button>
         `)}
+        ${globalThis.FarmLegoBlocks && globalThis.FarmLegoBlocks.renderCowsSectionBar ? globalThis.FarmLegoBlocks.renderCowsSectionBar('nutrition') : ''}
         ${ui.tab === 'estimate' ? '' : notifBlock}
         ${ui.tab === 'estimate' ? '' : html`
           <dl class="kpi-strip" dir="${dir}" style="margin-bottom:20px">

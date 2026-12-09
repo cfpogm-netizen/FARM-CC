@@ -35,7 +35,12 @@ _FORBIDDEN_SQL_RE = re.compile(
     r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|ATTACH|DETACH|PRAGMA|VACUUM|REINDEX)\b",
     re.IGNORECASE,
 )
-_SETTINGS_TABLE_RE = re.compile(r"\bsettings\b", re.IGNORECASE)
+_SENSITIVE_TABLE_RE = re.compile(
+    r"\b(settings|sqlite_master|sqlite_schema|sqlite_temp_master|sqlite_temp_schema|"
+    r"ai_providers|mobile_clients|ai_harness_approvals|ai_harness_steps|ai_harness_sessions|ai_code_edits)\b",
+    re.IGNORECASE,
+)
+_ISOLATED_DB_FORBIDDEN_RE = re.compile(r"\b(ATTACH|DETACH)\b", re.IGNORECASE)
 
 
 class AddonPermissionError(PermissionError):
@@ -49,19 +54,27 @@ class IsolatedAddonDB:
         self.path = db_path
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
+    def _guard_sql(self, sql: str) -> str:
+        text = str(sql or "")
+        if _ISOLATED_DB_FORBIDDEN_RE.search(text):
+            raise _harness.HarnessSecurityError("ATTACH/DETACH est interdit dans la base isolée d'un addon.")
+        return text
+
     def connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(str(self.path), timeout=5.0)
         con.row_factory = sqlite3.Row
         return con
 
     def executescript(self, sql: str) -> None:
+        text = self._guard_sql(sql)
         with self.connect() as con:
-            con.executescript(sql)
+            con.executescript(text)
             con.commit()
 
     def execute(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> int:
+        text = self._guard_sql(sql)
         with self.connect() as con:
-            cur = con.execute(sql, tuple(params))
+            cur = con.execute(text, tuple(params))
             con.commit()
             return int(cur.lastrowid or 0)
 
@@ -123,9 +136,9 @@ class ReadOnlyFarmBridge:
             raise ValueError("Les commentaires SQL ne sont pas autorisés dans les requêtes d'addon.")
         if not _SELECT_START_RE.match(text) or _FORBIDDEN_SQL_RE.search(text):
             raise ValueError("Seules les requêtes SELECT en lecture seule sont autorisées.")
-        if _SETTINGS_TABLE_RE.search(text):
+        if _SENSITIVE_TABLE_RE.search(text):
             raise AddonPermissionError(
-                "Utilisez sdk.farm.query([{'dataset_id': 'farm_settings_public'}]) pour les réglages publics."
+                "Table protégée inaccessible via sdk.farm.select ; utilisez sdk.farm.query([{'dataset_id': 'farm_settings_public'}])."
             )
         from webui.agent_catalog import open_readonly_snapshot
         cap = max(1, min(int(limit or 200), 1000))
@@ -224,16 +237,28 @@ class AddonSDK:
         core_db: Any,
         api: Any | None = None,
         office_root: Path = _harness.OFFICE_ROOT,
+        sandbox_data_root: Path | None = None,
     ):
-        self.addon_id = addon_id
-        self.addon_dir = addon_dir
-        self.data_dir = data_db_path.parent
-        self.assets_dir = assets_dir
-        self.permissions = permissions
-        self.db = IsolatedAddonDB(data_db_path)
-        self.farm = ReadOnlyFarmBridge(core_db, api, permissions)
-        self.office = OfficeBridge(permissions, office_root=office_root)
-        self.assets = AssetsBridge(assets_dir)
+        aid = _harness.validate_addon_id(addon_id)
+        root_res = addon_dir.resolve()
+        db_root_res = sandbox_data_root.resolve() if sandbox_data_root is not None else root_res
+        db_res = data_db_path.resolve()
+        assets_res = assets_dir.resolve()
+        try:
+            db_res.relative_to(db_root_res)
+            assets_res.relative_to(root_res)
+        except ValueError as exc:
+            raise _harness.HarnessSecurityError(f"Chemin addon hors sandbox : {aid}") from exc
+        clean_perms = frozenset(str(p) for p in (permissions or ()) if str(p) in VALID_PERMISSIONS)
+        self.addon_id = aid
+        self.addon_dir = root_res
+        self.data_dir = db_res.parent
+        self.assets_dir = assets_res
+        self.permissions = clean_perms
+        self.db = IsolatedAddonDB(db_res)
+        self.farm = ReadOnlyFarmBridge(core_db, api, clean_perms)
+        self.office = OfficeBridge(clean_perms, office_root=office_root)
+        self.assets = AssetsBridge(assets_res)
         self.preload = PreloadBridge()
         self._core_db = core_db
         self._api = api
