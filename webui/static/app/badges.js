@@ -28,6 +28,10 @@
           if (grp && grp.classList.contains('is-collapsed')) {
             GT.toggleNavSection(grp.dataset.section, true);
           }
+          const sub = b.closest('.nav-subgroup');
+          if (sub && sub.classList.contains('is-collapsed') && GT.toggleNavSubgroup) {
+            GT.toggleNavSubgroup(sub.dataset.subgroup, true);
+          }
         }
       } else {
         b.removeAttribute('aria-current');

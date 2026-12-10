@@ -1,7 +1,7 @@
 /* Pages Lait & Croissance — extrait de pages.js (comportement inchangé). */
 (function () {
   'use strict';
-  const { html, t, fmt, $, tag, icon, P, call, chartBars, COLORS, num, head, btn, section, panel, moreBtn } = PageCommon;
+  const { html, t, fmt, $, tag, icon, P, call, chartBars, COLORS, num, head, btn, section, panel, moreBtn, importCsv } = PageCommon;
 
   P.milk = {
     title: (d) => (d && d.kind === 'growth' ? `${t('Production')} — ${t('Croissance')}` : t('Production')),

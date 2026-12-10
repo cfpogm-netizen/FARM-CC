@@ -30,6 +30,12 @@
     const btn = $('[data-nav-section]', groupEl);
     if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
   }
+  function setSubgroupCollapsed(subEl, collapsed) {
+    if (!subEl) return;
+    subEl.classList.toggle('is-collapsed', !!collapsed);
+    const btn = $('[data-nav-subgroup]', subEl);
+    if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
   GT.isSidebarClosed = function () {
     try {
       const saved = localStorage.getItem(NAV_CLOSED_KEY);
@@ -70,6 +76,15 @@
     setGroupCollapsed(groupEl, nextCollapsed);
     const map = getNavCollapsed();
     map[groupName] = nextCollapsed;
+    saveNavCollapsed(map);
+  };
+  GT.toggleNavSubgroup = function (subKey, forceOpen) {
+    const subEl = $(`#nav .nav-subgroup[data-subgroup="${CSS && CSS.escape ? CSS.escape(subKey) : subKey}"]`);
+    if (!subEl) return;
+    const nextCollapsed = typeof forceOpen === 'boolean' ? !forceOpen : !subEl.classList.contains('is-collapsed');
+    setSubgroupCollapsed(subEl, nextCollapsed);
+    const map = getNavCollapsed();
+    map[subKey] = nextCollapsed;
     saveNavCollapsed(map);
   };
   GT.badge = 0;
@@ -223,14 +238,22 @@
     const tree = [
       { key: 'Pilotage', label: t('Pilotage'), icon: 'dashboard', items: [['dashboard', t('Tableau de bord'), 'dashboard']] },
     ];
-    spList.forEach(sp => {
+    const animalSubgroups = spList.map(sp => {
       const spName = lang === 'ar' ? (sp.name_ar || sp.name_fr) : sp.name_fr;
-      tree.push({
+      return {
         key: `species:${sp.code}`,
+        code: sp.code,
         label: spName,
         icon: sp.icon || 'paw',
         items: speciesItems(sp, lang),
-      });
+      };
+    });
+    tree.push({
+      key: 'Animaux',
+      label: t('Animaux'),
+      icon: 'paw',
+      subgroups: animalSubgroups,
+      items: animalSubgroups.length ? [] : [['settings/animals', t('Configurer les animaux'), 'settings']],
     });
     tree.push({
       key: 'Cultures',
@@ -285,12 +308,17 @@
     const collapsed = getNavCollapsed();
     const activePage = currentNavTarget();
     const navTree = buildNavTree();
+    let collapsedDirty = false;
+    const renderItem = ([id, label, icon]) => html`<button class="nav-item" data-nav="${id}" ${id === 'alerts' ? raw('id="nav-alerts"') : ''} title="${label}" aria-label="${label}">${GT.icon(icon)}<span class="nav-label">${label}</span>${id === 'alerts' && GT.badge ? html`<span class="nav-badge">${GT.badge}</span>` : ''}</button>`;
     nav.innerHTML = html`${navTree.map(grp => {
-      const hasActive = grp.items.some(([id]) => id === activePage);
+      const subgroups = Array.isArray(grp.subgroups) ? grp.subgroups : [];
+      const hasActiveItem = grp.items.some(([id]) => id === activePage);
+      const hasActiveSub = subgroups.some(sub => (sub.items || []).some(([id]) => id === activePage));
+      const hasActive = hasActiveItem || hasActiveSub;
       const isCollapsed = !!collapsed[grp.key] && !hasActive;
       if (hasActive && collapsed[grp.key]) {
         collapsed[grp.key] = false;
-        saveNavCollapsed(collapsed);
+        collapsedDirty = true;
       }
       return html`<div class="nav-group ${isCollapsed ? 'is-collapsed' : ''}" data-section="${grp.key}">
         <button type="button" class="nav-title" data-nav-section="${grp.key}" aria-expanded="${!isCollapsed}" aria-label="${grp.label}" title="${grp.label}">
@@ -298,10 +326,29 @@
           <span class="nav-title-chev">${GT.icon('chevron')}</span>
         </button>
         <div class="nav-items">
-          ${grp.items.map(([id, label, icon]) => html`<button class="nav-item" data-nav="${id}" ${id === 'alerts' ? raw('id="nav-alerts"') : ''} title="${label}" aria-label="${label}">${GT.icon(icon)}<span class="nav-label">${label}</span>${id === 'alerts' && GT.badge ? html`<span class="nav-badge">${GT.badge}</span>` : ''}</button>`)}
+          ${subgroups.map(sub => {
+            const subItems = sub.items || [];
+            const subHasActive = subItems.some(([id]) => id === activePage);
+            const subCollapsed = !!collapsed[sub.key] && !subHasActive;
+            if (subHasActive && collapsed[sub.key]) {
+              collapsed[sub.key] = false;
+              collapsedDirty = true;
+            }
+            return html`<div class="nav-subgroup ${subCollapsed ? 'is-collapsed' : ''}" data-subgroup="${sub.key}">
+              <button type="button" class="nav-subhead" data-nav-subgroup="${sub.key}" aria-expanded="${!subCollapsed}" aria-label="${sub.label}" title="${sub.label}">
+                <span class="nav-subhead-main">${sub.icon ? html`<span class="nav-subhead-ic">${GT.icon(sub.icon)}</span>` : ''}<span class="nav-subhead-txt">${sub.label}</span></span>
+                <span class="nav-subhead-chev">${GT.icon('chevron')}</span>
+              </button>
+              <div class="nav-subitems">
+                ${subItems.map(renderItem)}
+              </div>
+            </div>`;
+          })}
+          ${grp.items.map(renderItem)}
         </div>
       </div>`;
     })}`.s;
+    if (collapsedDirty) saveNavCollapsed(collapsed);
     GT.setSidebarClosed(GT.isSidebarClosed(), { skipReport: true, skipSave: true });
     GT.updateNav({ skipAutoExpand: true });
     GT.updateThemeButtons();
@@ -368,5 +415,5 @@
     return Bridge.host('titlebar_regions', JSON.stringify({ height: height, rects: rects })).catch(() => {});
   };
 
-  Object.assign(AC, { speciesItems, menuItemLabel, NAV_SECTIONS_KEY, NAV_CLOSED_KEY, getNavCollapsed, saveNavCollapsed, setGroupCollapsed, currentNavTarget, buildNavTree });
+  Object.assign(AC, { speciesItems, menuItemLabel, NAV_SECTIONS_KEY, NAV_CLOSED_KEY, getNavCollapsed, saveNavCollapsed, setGroupCollapsed, setSubgroupCollapsed, currentNavTarget, buildNavTree });
 })();

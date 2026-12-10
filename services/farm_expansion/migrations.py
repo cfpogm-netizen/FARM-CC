@@ -14,6 +14,7 @@ from ._base import (
     WAREHOUSE_CATEGORIES, PRESET_ANIMAL_TYPES, PRESET_CROP_TYPES,
     EXPANSION_SCHEMA, _is_forbidden_pork
 )
+from .lego_catalog import seed_lego_catalog
 
 
 def _migrate_sheep_live_production(db) -> None:
@@ -174,6 +175,7 @@ def apply_expansion_migration(db) -> None:
 
     # Clean invalid/corrupted placeholder rows in central warehouse without touching real user or harvested stock
     clean_warehouse_placeholders(db, commit=False)
+    seed_lego_catalog(db, commit=False)
     con.commit()
 
 

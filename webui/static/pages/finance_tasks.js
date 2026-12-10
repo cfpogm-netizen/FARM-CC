@@ -1,7 +1,7 @@
 /* Pages Coûts, Tâches, Finances & Journal — extrait de pages.js (comportement inchangé). */
 (function () {
   'use strict';
-  const { html, raw, esc, t, fmt, $, tag, icon, P, call, num, sub, head, btn, section, panel, moreBtn, recordForm, COST_LABEL, fdDir } = PageCommon;
+  const { html, raw, esc, t, fmt, $, tag, icon, P, call, num, sub, head, btn, section, panel, moreBtn, recordForm, exportRecords, importCsv, COST_LABEL, fdDir } = PageCommon;
 
   const costSpecies = () => (((GT.meta && GT.meta.animal_types) || [])
     .filter(s => s && Number(s.enabled) !== 0));

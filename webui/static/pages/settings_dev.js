@@ -1,7 +1,7 @@
 /* Page Réglages — Entraînement assistant / Développeur (extrait de pages/settings.js). */
 (function () {
   'use strict';
-  const { html, raw, t, $, P, call, section } = PageCommon;
+  const { html, raw, t, $, P, call, section, icon } = PageCommon;
 
   Object.assign(P.settings, {
     _defaultDevDraft() {

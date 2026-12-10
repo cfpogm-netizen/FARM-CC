@@ -1,7 +1,7 @@
 /* Pages Ration & Parcs — extrait de pages.js (comportement inchangé). */
 (function () {
   'use strict';
-  const { html, raw, esc, t, fmt, $, $$, tag, icon, P, call, num, head, btn, section, panel, moreBtn, recordForm, rationKpisHtml, rationProposalHtml, rationReportSectionHtml, fdUnit } = PageCommon;
+  const { html, raw, esc, t, fmt, $, $$, tag, icon, P, call, num, head, btn, section, panel, moreBtn, recordForm, importCsv, rationKpisHtml, rationProposalHtml, rationReportSectionHtml, fdUnit } = PageCommon;
 
   P.ration = {
     title: () => t('Rationnement'),

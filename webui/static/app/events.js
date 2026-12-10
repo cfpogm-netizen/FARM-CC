@@ -38,6 +38,8 @@
     if (navToggle) { GT.toggleSidebar(); return; }
     const navSec = e.target.closest('[data-nav-section]');
     if (navSec) { GT.toggleNavSection(navSec.dataset.navSection); return; }
+    const navSub = e.target.closest('[data-nav-subgroup]');
+    if (navSub) { GT.toggleNavSubgroup(navSub.dataset.navSubgroup); return; }
     const nav = e.target.closest('[data-nav]');
     if (nav) { if (AC.assistantState.open && AC.assistantState.fullPage) { AC.assistantState.fullPage = false; AC.renderAssistantDrawer(); } location.hash = '#/' + nav.dataset.nav; return; }
     const lang = e.target.closest('[data-lang]');

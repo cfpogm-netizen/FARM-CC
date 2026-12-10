@@ -213,7 +213,7 @@ assert.strictEqual(emptyAnim.items[0][0], 'settings/animals');
     # ------------------------------------------------------------------
     def _ok(self, res: dict):
         self.assertTrue(res.get("ok"), res)
-        return res.get("result")
+        return res.get("data")
 
     def test_lego_catalog_tables_starters_and_rpc(self):
         for tbl in ("lego_block_types", "lego_templates", "lego_page_blocks"):

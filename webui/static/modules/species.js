@@ -33,24 +33,34 @@
     _cowPhaseKeys: [],
     async load(code, tab, subKey) {
       const c = String(code || 'chicken');
+      const rawTab = tab || 'overview';
       const tabAlias = {
         dashboard: 'overview',
         list: 'list',
         food: 'nutrition',
         incomes_consumption: 'production',
       };
-      const activeTab = tabAlias[tab] || tab || 'overview';
+      let activeTab = tabAlias[rawTab] || rawTab;
       if (c === 'cows' && activeTab !== 'settings') {
-        if (activeTab === 'nutrition') { location.hash = '#/fodder'; return null; }
-        if (activeTab === 'rations') { location.hash = '#/ration'; return null; }
-        if (activeTab === 'health') { location.hash = '#/health'; return null; }
-        if (activeTab === 'list') { location.hash = '#/herd'; return null; }
-        if (activeTab === 'habitats') { location.hash = '#/pens'; return null; }
-        if (activeTab === 'tasks') { location.hash = '#/herd/tasks'; return null; }
-        if (activeTab === 'production' && subKey === 'milk') { location.hash = '#/milk'; return null; }
+        let target = '#/herd';
+        if (activeTab === 'nutrition') target = '#/fodder';
+        else if (activeTab === 'rations') target = '#/ration';
+        else if (activeTab === 'health') target = '#/health';
+        else if (activeTab === 'list') target = '#/herd';
+        else if (activeTab === 'habitats') target = '#/pens';
+        else if (activeTab === 'tasks') target = '#/herd/tasks';
+        else if (activeTab === 'production' && subKey === 'milk') target = '#/milk';
         const cowModularTabs = ['overview', 'production', 'custom', 'groups', 'resting_place', 'genealogy', 'growth'];
-        if (!cowModularTabs.includes(activeTab)) { location.hash = '#/herd'; return null; }
+        if (!cowModularTabs.includes(activeTab)) {
+          location.hash = target;
+          return {
+            _redirect: target,
+            activeTab,
+            species: { code: 'cows', name_fr: 'Vaches', name_ar: 'الأبقار', icon: 'cow' },
+          };
+        }
       }
+      if (activeTab === 'rations') activeTab = 'nutrition';
       if (P.species._lastCode !== c) {
         P.species._lastCode = c;
         P.species._settingsTab = 'general';
@@ -120,6 +130,7 @@
       return typeof Sh.renderSpeciesSettings === 'function' ? Sh.renderSpeciesSettings(d) : '';
     },
     view(d) {
+      if (d && d._redirect) return GT.empty(t('Redirection…'), '');
       if (!d || !d.species) return GT.empty(t('Espèce introuvable'), '');
       const Sh = getShared();
       const H = Sh.helpers || {};
@@ -186,10 +197,43 @@
         tabBody = typeof Sh.renderTab === 'function' ? Sh.renderTab(d, ctx) : '';
       }
 
+      const speciesTabSubtitle = (tb, cowsFlag, fishFlag) => {
+        if (tb === 'settings') {
+          if (cowsFlag) return t('Configuration complète des vaches : reproduction, alertes, production, rations et règles par phase.');
+          if (fishFlag) return t('Paramètres aquacoles : seuils, qualité de l’eau, alimentation, production et règles par phase.');
+          return t('Paramètres de l’animal : seuils, alimentation, production, groupes et règles par phase.');
+        }
+        if (tb === 'overview') {
+          if (cowsFlag) return t('Tableau de bord des vaches : effectifs, production laitière, cycle, croissance et alertes.');
+          if (fishFlag) return t('Tableau de bord aquacole : lots, bassins, qualité de l’eau, alimentation, santé et production.');
+          return t('Tableau de bord de l’espèce : effectifs, alimentation, santé, production, croissance et vigilance.');
+        }
+        if (tb === 'list') return t('Liste des sujets et lots, filtres, statuts et affectation aux habitats.');
+        if (tb === 'health') return t('Suivi sanitaire : traitements, vaccinations, maladies et délais d’attente.');
+        if (tb === 'nutrition') return t('Aliments liés depuis l’Entrepôt central, stocks disponibles et distributions.');
+        if (tb === 'production') {
+          return cowsFlag
+            ? t('Revenus et consommation des vaches : production, recettes, coûts et marges.')
+            : t('Relevés de production, recettes, coûts et bilan net de l’espèce.');
+        }
+        if (tb === 'groups' || tb === 'resting_place' || tb === 'habitats') {
+          return fishFlag
+            ? t('Bassins aquacoles, capacités, répartition et paramètres d’eau.')
+            : t('Groupes, enclos, capacités, dimensions et répartition des sujets/lots.');
+        }
+        if (tb === 'genealogy') return t('Arbre généalogique, lignées parentales et suivi de descendance.');
+        if (tb === 'growth') return t('Suivi des pesées, courbe d’évolution du poids et GMQ moyen.');
+        if (tb === 'tasks') return t('Tâches de suivi, soins planifiés et échéances de l’espèce.');
+        if (tb === 'custom') return t('Section personnalisée de suivi, mesures et bilan coûts/recettes.');
+        return fishFlag
+          ? t('Suivi aquacole complet : lots, bassins, qualité de l’eau, alimentation, santé, production et paramètres.')
+          : t('Suivi multi-espèces : sujets/lots, enclos, stock des aliments, santé, production et paramètres.');
+      };
+
       const addHabLbl = t(listMeta.add_habitat_label || listMeta.habitat_singular || 'Enclos');
       return html`
         ${GT.head(html`<span class="sp-title-ic">${icon(sp.icon || 'paw')}</span> ${name}`,
-          isCows ? t('Configuration complète des vaches : reproduction, alertes, production, rations et règles par phase.') : (isFish ? t('Suivi aquacole complet : lots, bassins, qualité de l’eau, alimentation, santé, production et paramètres.') : t('Suivi multi-espèces : sujets/lots, enclos, stock des aliments, santé, production et paramètres.')),
+          speciesTabSubtitle(tab, isCows, isFish),
           isCows ? '' : html`${(tab === 'list' && displayMode === 'number' && !hasStructuredDivisions) ? '' : html`<button type="button" class="btn primary" data-add-animal>${icon('plus')}${hasStructuredDivisions ? t(listLabels.org_add_item) : t(listLabels.head_add_item)}</button>`}<button type="button" class="btn" data-add-habitat>${icon('plus')}${addHabLbl}</button>`)}
         ${kpisHtml}
         <div id="gt-addons-species-tab-slot"></div>

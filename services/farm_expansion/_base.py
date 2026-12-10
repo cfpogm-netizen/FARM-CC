@@ -394,6 +394,67 @@ CREATE TABLE IF NOT EXISTS soil_page_elements(
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_soil_page_elements_order ON soil_page_elements(visible, sort_order, id);
+
+CREATE TABLE IF NOT EXISTS lego_block_types(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  name_fr TEXT NOT NULL,
+  name_ar TEXT NOT NULL,
+  description_fr TEXT NOT NULL DEFAULT '',
+  description_ar TEXT NOT NULL DEFAULT '',
+  supports_animation INTEGER NOT NULL DEFAULT 1,
+  supports_theme INTEGER NOT NULL DEFAULT 1,
+  supports_responsive_slot INTEGER NOT NULL DEFAULT 1,
+  default_config_json TEXT NOT NULL DEFAULT '{}',
+  sort_order INTEGER NOT NULL DEFAULT 50,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS lego_templates(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  template_key TEXT NOT NULL UNIQUE,
+  block_type TEXT NOT NULL,
+  name_fr TEXT NOT NULL,
+  name_ar TEXT NOT NULL,
+  description_fr TEXT NOT NULL DEFAULT '',
+  description_ar TEXT NOT NULL DEFAULT '',
+  is_empty_starter INTEGER NOT NULL DEFAULT 1,
+  is_system INTEGER NOT NULL DEFAULT 0,
+  theme TEXT NOT NULL DEFAULT 'surface',
+  animation_mode TEXT NOT NULL DEFAULT 'none',
+  slot_mode TEXT NOT NULL DEFAULT 'responsive_flow',
+  source_path TEXT NOT NULL DEFAULT '',
+  schema_json TEXT NOT NULL DEFAULT '{}',
+  default_props_json TEXT NOT NULL DEFAULT '{}',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 50,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_lego_templates_type ON lego_templates(block_type, enabled, sort_order);
+
+CREATE TABLE IF NOT EXISTS lego_page_blocks(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  page_route TEXT NOT NULL,
+  section_key TEXT NOT NULL DEFAULT 'main',
+  block_key TEXT NOT NULL,
+  block_type TEXT NOT NULL,
+  template_key TEXT NOT NULL,
+  title_fr TEXT NOT NULL DEFAULT '',
+  title_ar TEXT NOT NULL DEFAULT '',
+  theme TEXT NOT NULL DEFAULT 'surface',
+  animation_mode TEXT NOT NULL DEFAULT 'none',
+  layout_slot TEXT NOT NULL DEFAULT 'flow',
+  props_json TEXT NOT NULL DEFAULT '{}',
+  config_json TEXT NOT NULL DEFAULT '{}',
+  sort_order INTEGER NOT NULL DEFAULT 100,
+  visible INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'user',
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(page_route, block_key)
+);
+CREATE INDEX IF NOT EXISTS idx_lego_page_blocks_route ON lego_page_blocks(page_route, visible, sort_order, id);
 """
 
 

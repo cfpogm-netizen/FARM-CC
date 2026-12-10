@@ -101,6 +101,12 @@ from .soil_devices import (
     control_soil_sensor, list_soil_page_elements, manage_soil_page_element,
     list_soil_audit_logs,
 )
+from .lego_catalog import (
+    LEGO_BLOCK_TYPES, LEGO_BLOCK_TYPE_KEYS, LEGO_EMPTY_STARTERS,
+    seed_lego_catalog, list_lego_block_types, list_lego_templates,
+    save_lego_template, list_lego_page_blocks, save_lego_page_block,
+    delete_lego_page_block, lego_catalog_state,
+)
 
 __all__ = [
     'FORBIDDEN_PORK_TOKENS', 'HABITAT_TYPES', 'HABITAT_SHAPES', 'ICON_CATALOG',
@@ -151,4 +157,8 @@ __all__ = [
     'detect_soil_materials', 'list_soil_sensors', 'register_soil_sensor',
     'control_soil_sensor', 'list_soil_page_elements', 'manage_soil_page_element',
     'list_soil_audit_logs',
+    'LEGO_BLOCK_TYPES', 'LEGO_BLOCK_TYPE_KEYS', 'LEGO_EMPTY_STARTERS',
+    'seed_lego_catalog', 'list_lego_block_types', 'list_lego_templates',
+    'save_lego_template', 'list_lego_page_blocks', 'save_lego_page_block',
+    'delete_lego_page_block', 'lego_catalog_state',
 ]

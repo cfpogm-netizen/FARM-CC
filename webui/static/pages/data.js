@@ -1,7 +1,7 @@
 /* Page Données — extrait de pages.js (comportement inchangé). */
 (function () {
   'use strict';
-  const { html, t, $, icon, P, call, head, btn, crudTableHTML, recordForm, bindCrud, printRecords } = PageCommon;
+  const { html, t, $, icon, P, call, head, btn, crudTableHTML, recordForm, bindCrud, printRecords, exportRecords, exportRecordsXlsx } = PageCommon;
 
   P.data = {
     title: (d) => d && d.hub ? t('Toutes les données') : (d && P.data.label(d)) || t('Données'),

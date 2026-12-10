@@ -19,7 +19,7 @@
     const sp = ctx.sp || { icon: 'cow' };
     return GT.head(
       html`<span class="sp-title-ic">${icon(sp.icon || 'cow')}</span> ${ctx.title || t('Vaches')}`,
-      subtitle || t('Configuration complète des vaches : reproduction, alertes, production, rations et règles par phase.'),
+      subtitle || t('Tableau de bord des vaches : effectifs, production laitière, cycle, croissance et alertes.'),
       ctx.actions || ''
     );
   };
