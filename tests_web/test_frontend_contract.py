@@ -133,22 +133,25 @@ def test_fodder_estimate_tab_is_wired():
 
 
 def test_costs_page_exposes_animal_results_tabs():
-    """Les résultats/analyse sont déplacés vers Coûts de production → Animaux,
-    dans une barre d'onglets unique ferme / général / espèces / cultures / frais."""
+    """Les résultats/analyse sont unifiés sous Gestion financière (#/finance & #/costs)
+    avec onglets principaux + sous-onglets ferme / général / espèces / cultures / frais."""
     fodder = _read("sections/animals/fodder.js")
-    costs = _read("sections/farm/finance_tasks.js")
+    costs = _read("sections/farm/Financial management/frontend/costs_view.js")
+    finance = _read("sections/farm/Financial management/frontend/finance_view.js")
     assert "'4. Résultats et analyse'" not in fodder
     assert "analysisView(d)" in fodder
     assert "data-cost-tab" in costs
     assert "data-cost-animal" not in costs
     assert "data-cost-scope" not in costs
+    assert "data-fm-tab" in finance
     assert "data-go=\"#/costs/cows\"" in fodder
     assert "_allView(d)" in costs
     assert "_generalView(d)" in costs
     assert "_cowsView(d)" in costs
     assert "_speciesView(d, code)" in costs
     assert "_scopeView(d, kind)" in costs
-    assert "P.fodder.analysisView(d.fodder)" in costs
     i18n = _read("i18n.js")
     assert "'Général': 'عام'" in i18n
     assert "تكاليف الإنتاج ← الحيوانات ← الأبقار" in i18n
+    assert "'Gestion financière': 'الإدارة المالية'" in i18n
+

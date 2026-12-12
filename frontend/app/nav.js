@@ -201,6 +201,10 @@
       animal: 'herd',
       repro: 'herd',
       effectif: 'herd',
+      finance: 'financial-management',
+      costs: 'financial-management',
+      'financial-management': 'financial-management',
+      financial_management: 'financial-management',
     };
     return aliases[cur] || cur;
   }
@@ -275,8 +279,7 @@
         ['warehouse', t('Entrepôt & Stocks'), 'warehouse'],
         ['alerts', t('Alertes'), 'alerts'],
         ['tasks', t('Rapport des tâches'), 'tasks'],
-        ['finance', t('Coûts et finances'), 'finance'],
-        ['costs', t('Coûts de production'), 'costs'],
+        ['financial-management', t('Gestion financière'), 'finance'],
         ['personnel', t('Personnel'), 'personnel'],
         ['soil', t('Analyses du sol'), 'soil'],
         ['agricultural_plan', t('Plan agricole'), 'sprout'],

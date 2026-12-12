@@ -113,6 +113,41 @@ class AgriculturalPlanTests(unittest.TestCase):
         finally:
             reopened.con.close()
 
+    def test_boundary_coords_persistence_and_validation(self) -> None:
+        polygon = [
+            {"lat": 36.7538, "lng": 3.0588},
+            {"lat": 36.7545, "lng": 3.0598},
+            {"lat": 36.7532, "lng": 3.0602},
+        ]
+        plan_id = self._ok("save_agricultural_plan", [{
+            "owner_name": "Karim",
+            "plot_number": "P-20",
+            "coordinates": "36.753833, 3.059600",
+            "boundary_coords": polygon,
+            "area_ha": "2.45",
+            "season": "2026",
+            "current_status": "planned",
+            "target_crop": "Blé",
+            "previous_crop": "Orge",
+        }])
+        saved = self._ok("agricultural_plans")
+        self.assertEqual(saved[0]["id"], plan_id)
+        self.assertIsNotNone(saved[0]["boundary_coords"])
+
+        bad = self.api.call("save_agricultural_plan", [{
+            "owner_name": "Karim",
+            "plot_number": "P-21",
+            "coordinates": "36.75, 3.05",
+            "boundary_coords": [{"lat": 36.75, "lng": 3.05}],
+            "area_ha": "1",
+            "season": "2026",
+            "current_status": "planned",
+            "target_crop": "Blé",
+            "previous_crop": "Orge",
+        }])
+        self.assertFalse(bad["ok"])
+        self.assertEqual(bad["code"], "invalid")
+
 
 if __name__ == "__main__":
     unittest.main()

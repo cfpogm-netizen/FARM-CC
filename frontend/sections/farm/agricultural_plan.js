@@ -16,6 +16,17 @@
     return t(STATUS_LABELS[status] || status || '—');
   }
 
+  function parseBoundaryPoints(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    try {
+      const parsed = JSON.parse(String(raw));
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
   function mapEmbedUrl(coordinates) {
     const parts = String(coordinates || '').split(',').map(v => v.trim());
     if (parts.length !== 2) return '';
@@ -24,6 +35,10 @@
 
   function reportHTML(plan) {
     const mapUrl = plan.map_url || mapEmbedUrl(plan.coordinates);
+    const boundary = parseBoundaryPoints(plan.boundary_coords);
+    const boundarySummary = boundary.length >= 3
+      ? boundary.map((pt, i) => `#${i + 1}: ${Number(pt.lat).toFixed(6)}, ${Number(pt.lng).toFixed(6)}`).join(' · ')
+      : '';
     const rows = [
       [t('Propriétaire de la parcelle'), plan.owner_name],
       [t('N° de parcelle'), plan.plot_number],
@@ -34,6 +49,9 @@
       [t('Culture cible'), plan.target_crop],
       [t('Culture précédente'), plan.previous_crop],
     ];
+    if (boundarySummary) {
+      rows.push([t('Limites de la parcelle ({n} sommets)', { n: boundary.length }), boundarySummary]);
+    }
     return html`
       <div class="ag-plan-report">
         <div class="ag-plan-report-note">${t('Rapport administratif — Plan agricole')}</div>
@@ -56,6 +74,7 @@
       owner_name: '',
       plot_number: '',
       coordinates: '',
+      boundary_coords: '',
       map_url: '',
       area_ha: '',
       season: '',
@@ -63,13 +82,17 @@
       target_crop: '',
       previous_crop: '',
     };
+    const serializedBoundary = Array.isArray(values.boundary_coords)
+      ? JSON.stringify(values.boundary_coords)
+      : (values.boundary_coords || '');
     return html`
       <form class="ag-plan-form" data-plan-form>
         <input type="hidden" name="id" value="${values.id || ''}">
+        <input type="hidden" name="boundary_coords" value="${serializedBoundary}">
         <div class="settings-grid">
           <div class="fld"><label for="ap-owner">${t('Propriétaire de la parcelle')}</label><input id="ap-owner" name="owner_name" required maxlength="160" value="${values.owner_name || ''}"></div>
           <div class="fld"><label for="ap-plot">${t('N° de parcelle')}</label><input id="ap-plot" name="plot_number" required maxlength="160" value="${values.plot_number || ''}"></div>
-          <div class="fld"><label for="ap-coordinates">${t('Coordonnées')}</label><input id="ap-coordinates" name="coordinates" required placeholder="36.7538, 3.0588" value="${values.coordinates || ''}"><small class="hint">${t('Latitude, longitude au format décimal.')}</small></div>
+          <div class="fld"><label for="ap-coordinates">${t('Coordonnées')}</label><input id="ap-coordinates" name="coordinates" required placeholder="${t('Latitude, longitude au format décimal.')}" title="${t('Latitude, longitude au format décimal.')}" value="${values.coordinates || ''}"></div>
           <div class="fld"><label for="ap-area">${t('Superficie (ha)')}</label><input id="ap-area" name="area_ha" type="number" min="0.001" step="0.001" required value="${values.area_ha || ''}"></div>
           <div class="fld"><label for="ap-season">${t('Saison')}</label><input id="ap-season" name="season" required maxlength="160" placeholder="${t('Automne-Hiver 2026')}" value="${values.season || ''}"></div>
           <div class="fld"><label for="ap-status">${t('Statut actuel')}</label><select id="ap-status" name="current_status" required>
@@ -103,15 +126,18 @@
     if (!plans.length) return html`<div class="empty-state">${t('Aucun plan agricole enregistré.')}</div>`;
     return html`<div class="table-wrap"><table class="t">
       <thead><tr><th>${t('N° de parcelle')}</th><th>${t('Propriétaire')}</th><th>${t('Saison')}</th><th>${t('Culture cible')}</th><th>${t('Statut')}</th><th></th></tr></thead>
-      <tbody>${plans.map(plan => html`<tr class="static">
-        <td><b>${plan.plot_number}</b><small class="ag-plan-table-meta">${plan.coordinates}</small></td>
-        <td>${plan.owner_name}</td><td>${plan.season}</td><td>${plan.target_crop}</td>
-        <td><span class="pill ${plan.current_status === 'completed' ? 'green' : plan.current_status === 'suspended' ? 'red' : ''}">${statusLabel(plan.current_status)}</span></td>
-        <td class="n"><div class="row-actions">
-          <button type="button" class="btn small" data-edit-plan="${plan.id}">${t('Modifier')}</button>
-          <button type="button" class="btn small ghost" data-delete-plan="${plan.id}">${t('Supprimer')}</button>
-        </div></td>
-      </tr>`)}</tbody>
+      <tbody>${plans.map(plan => {
+        const boundary = parseBoundaryPoints(plan.boundary_coords);
+        return html`<tr class="static">
+          <td><b>${plan.plot_number}</b><small class="ag-plan-table-meta">${plan.coordinates}${boundary.length >= 3 ? ` · ${boundary.length} pts` : ''}</small></td>
+          <td>${plan.owner_name}</td><td>${plan.season}</td><td>${plan.target_crop}</td>
+          <td><span class="pill ${plan.current_status === 'completed' ? 'green' : plan.current_status === 'suspended' ? 'red' : ''}">${statusLabel(plan.current_status)}</span></td>
+          <td class="n"><div class="row-actions">
+            <button type="button" class="btn small" data-edit-plan="${plan.id}">${t('Modifier')}</button>
+            <button type="button" class="btn small ghost" data-delete-plan="${plan.id}">${t('Supprimer')}</button>
+          </div></td>
+        </tr>`;
+      })}</tbody>
     </table></div>`;
   }
 
@@ -141,7 +167,7 @@
           </section>
           <section class="panel ag-plan-map-panel">
             <div class="panel-head"><h2>${t('Localisation')}</h2></div>
-            <div class="panel-body" data-plan-map>${mapPreview(current)}</div>
+            <div class="panel-body" data-plan-map>${globalThis.FarmMapPicker ? '' : mapPreview(current)}</div>
           </section>
         </div>
         ${GT.section(t('Plans agricoles enregistrés'), html`<div data-plan-history>${historyHTML(plans)}</div>`)}
@@ -150,21 +176,62 @@
     bind(root, plans) {
       let current = plans[0] || null;
       let plansState = plans;
+      let inputSyncTimer = null;
       const mapHost = $('[data-plan-map]', root);
       const historyHost = $('[data-plan-history]', root);
+
+      const getForm = () => $('[data-plan-form]', root);
+
+      const mountMap = (plan) => {
+        if (!mapHost) return;
+        if (globalThis.FarmMapPicker && typeof globalThis.FarmMapPicker.mount === 'function') {
+          const data = plan || {};
+          globalThis.FarmMapPicker.mount(mapHost, {
+            coordinates: data.coordinates || '',
+            boundaryCoords: data.boundary_coords || null,
+            mapUrl: data.map_url || '',
+            onCoordinatesChange: (coords) => {
+              const form = getForm();
+              if (!form) return;
+              const coordInput = form.querySelector('[name="coordinates"]');
+              if (coordInput) coordInput.value = coords;
+            },
+            onBoundaryChange: (points) => {
+              const form = getForm();
+              if (!form) return;
+              const boundaryInput = form.querySelector('[name="boundary_coords"]');
+              if (boundaryInput) {
+                boundaryInput.value = points && points.length >= 3 ? JSON.stringify(points) : '';
+              }
+            },
+            onApplyArea: (areaHa) => {
+              const form = getForm();
+              if (!form) return;
+              const areaInput = form.querySelector('[name="area_ha"]');
+              if (areaInput && areaHa != null) {
+                areaInput.value = areaHa.toFixed(3);
+              }
+            },
+          });
+        } else {
+          mapHost.innerHTML = mapPreview(plan).s;
+        }
+      };
 
       const renderCurrent = plan => {
         current = plan || null;
         const replacement = document.createElement('div');
         replacement.innerHTML = planForm(plan).s;
-        const form = $('[data-plan-form]', root);
+        const form = getForm();
         if (form) form.replaceWith(replacement.firstElementChild);
-        mapHost.innerHTML = mapPreview(plan).s;
+        mountMap(plan);
         const printButton = $('[data-print-plan]', root);
         if (printButton) printButton.disabled = !plan;
         const exportButton = $('[data-export-plan]', root);
         if (exportButton) exportButton.disabled = !plan;
       };
+
+      mountMap(current);
 
       const refresh = () => GT.refresh();
       root.addEventListener('submit', async event => {
@@ -224,9 +291,20 @@
       root.addEventListener('input', event => {
         const editedForm = event.target.closest('[data-plan-form]');
         if (!editedForm) return;
-        const payload = Object.fromEntries(new FormData(editedForm).entries());
-        mapHost.innerHTML = mapPreview(payload).s;
+        const fieldName = event.target.getAttribute('name');
+        if (fieldName !== 'coordinates' && fieldName !== 'map_url') return;
+        clearTimeout(inputSyncTimer);
+        inputSyncTimer = setTimeout(() => {
+          const payload = Object.fromEntries(new FormData(editedForm).entries());
+          mountMap(payload);
+        }, 350);
       });
+    },
+    unmount(root) {
+      const mapHost = $('[data-plan-map]', root);
+      if (mapHost && globalThis.FarmMapPicker && typeof globalThis.FarmMapPicker.unmount === 'function') {
+        globalThis.FarmMapPicker.unmount(mapHost);
+      }
     },
   };
   P['agricultural-plan'] = P.agricultural_plan;

@@ -108,7 +108,7 @@ sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 
 const indexHtml = fs.readFileSync(path.join(root, 'frontend/index.html'), 'utf8');
-const skip = new Set(['qrc:///qtwebchannel/qwebchannel.js', 'assets/vendor/sweetalert2.all.js', 'assets/vendor/milk-trends.js', 'assets/vendor/pdf-export.js', 'assets/vendor/qr-tools.js']);
+const skip = new Set(['qrc:///qtwebchannel/qwebchannel.js', 'assets/vendor/sweetalert2.all.js', 'assets/vendor/milk-trends.js', 'assets/vendor/pdf-export.js', 'assets/vendor/qr-tools.js', 'assets/vendor/farm-map.js']);
 for (const rel of [...indexHtml.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1])) {
   if (!skip.has(rel)) {
     vm.runInNewContext(fs.readFileSync(path.resolve(root, 'frontend', rel), 'utf8'), sandbox, { filename: rel });

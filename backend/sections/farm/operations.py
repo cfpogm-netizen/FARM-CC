@@ -76,6 +76,37 @@ class OperationsMixin:
             clean["map_url"] = map_url[:1000]
         else:
             clean["map_url"] = None
+
+        raw_boundary = data.get("boundary_coords")
+        if raw_boundary in (None, "", []):
+            clean["boundary_coords"] = None
+        else:
+            if isinstance(raw_boundary, str):
+                try:
+                    points = json.loads(raw_boundary)
+                except json.JSONDecodeError:
+                    raise ValueError("Limites de la parcelle : format JSON invalide.") from None
+            else:
+                points = raw_boundary
+            if not isinstance(points, list) or len(points) < 3 or len(points) > 250:
+                raise ValueError("Limites de la parcelle : tracez au moins 3 sommets valides.")
+            normalized_points = []
+            for pt in points:
+                if isinstance(pt, dict):
+                    lat_v, lng_v = pt.get("lat"), pt.get("lng")
+                elif isinstance(pt, (list, tuple)) and len(pt) == 2:
+                    lat_v, lng_v = pt[0], pt[1]
+                else:
+                    raise ValueError("Limites de la parcelle : sommet de polygone invalide.")
+                try:
+                    plat = float(lat_v)
+                    plng = float(lng_v)
+                except (TypeError, ValueError):
+                    raise ValueError("Limites de la parcelle : coordonnées de sommet invalides.") from None
+                if not (math.isfinite(plat) and math.isfinite(plng) and -90 <= plat <= 90 and -180 <= plng <= 180):
+                    raise ValueError("Limites de la parcelle : coordonnées hors limites.")
+                normalized_points.append({"lat": round(plat, 6), "lng": round(plng, 6)})
+            clean["boundary_coords"] = json.dumps(normalized_points)
         return clean
 
     @expose
@@ -366,20 +397,7 @@ class OperationsMixin:
         lang = self._cfg().get("language", "fr")
         return self.heartbeat.evaluate_interventions(str(trigger_point or ""), metrics or {}, lang=lang)
 
-    # -------------------------------------------------------------- costs
-    @expose
-    def costs(self, days: int = 90) -> dict:
-        start = (self.today - timedelta(days=int(days))).isoformat()
-        rows = [r for r in self.db.rows("costs", "date") if r["date"] >= start]
-        tx = [r for r in self.db.rows("transactions", "day") if r["day"] >= start]
-        totals = costs_service.cost_totals(rows) if rows else {}
-        by_category: dict[str, float] = {}
-        for r in tx:
-            by_category[r["category"]] = by_category.get(r["category"], 0.0) + float(r["amount"])
-        payments = [p for p in self.db.rows("milk_center_payments", "day") if p["day"] >= start]
-        return {"days": int(days), "service_totals": totals, "transactions_by_category": by_category,
-                "transactions": list(reversed(tx))[:60], "revenue": sum(float(p["amount_paid"]) for p in payments),
-                "expenses": sum(by_category.values()) + sum(float(v) for v in totals.get("by_category", {}).values())}
+    # Note: ``costs()`` a été déplacé vers ``Financial management/backend/mixin.py`` (``FinanceMixin``).
 
     # ------------------------------------------------------------ records
     @expose

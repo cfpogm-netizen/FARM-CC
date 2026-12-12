@@ -223,6 +223,7 @@ CREATE TABLE IF NOT EXISTS agricultural_plans(
   owner_name TEXT NOT NULL,
   plot_number TEXT NOT NULL,
   coordinates TEXT NOT NULL,
+  boundary_coords TEXT,
   map_url TEXT,
   area_ha REAL NOT NULL,
   season TEXT NOT NULL,
@@ -570,6 +571,7 @@ class DB:
         self._ensure_column("cows", "group_id", "INTEGER")  # groupe de rationnement (cow_groups)
         self._ensure_column("cow_groups", "phase_override", "TEXT")  # règle de phase personnalisée (5+)
         self._ensure_column("rations", "phase_conflicts", "TEXT")   # conflits de phase journalisés à l'enregistrement
+        self._ensure_column("agricultural_plans", "boundary_coords", "TEXT")
         from services.farm_expansion import apply_expansion_migration, migrate_animal_feeds_to_warehouse
         apply_expansion_migration(self)
         self._ensure_cow_group_phase()

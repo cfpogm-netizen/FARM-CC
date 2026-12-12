@@ -46,6 +46,10 @@ function ensureVendorBundles(): void {
       entry: path.join(ROOT_DIR, 'src', 'pdf-export', 'PdfExport.ts'),
       out: path.join(vendorDir, 'pdf-export.js'),
     },
+    {
+      entry: path.join(ROOT_DIR, 'src', 'farm-map', 'FarmMapPicker.tsx'),
+      out: path.join(vendorDir, 'farm-map.js'),
+    },
   ];
   const esbuildBin = path.join(ROOT_DIR, 'node_modules', '.bin', 'esbuild');
   for (const b of bundles) {
@@ -232,6 +236,99 @@ app.get('/backend/code_preload/helpers.js', (_req: Request, res: Response) => {
 });
 
 app.use(express.static(STATIC_DIR, { index: 'index.html' }));
+
+function resolveMapsApiKey(): string {
+  return (process.env.VITE_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY || '').trim();
+}
+
+app.get('/api/maps-config', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, apiKey: resolveMapsApiKey() });
+});
+
+function extractClientIp(req: Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const raw = Array.isArray(fwd) ? fwd[0] : String(fwd || req.socket.remoteAddress || '');
+  const first = raw.split(',')[0].trim().replace(/^::ffff:/, '');
+  if (!first || first === '127.0.0.1' || first === '::1') return '';
+  return /^[0-9a-fA-F:.]+$/.test(first) ? first : '';
+}
+
+app.post('/api/geolocate', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const apiKey = resolveMapsApiKey();
+  if (apiKey) {
+    try {
+      const response = await fetch(
+        `https://www.googleapis.com/geolocation/v1/geolocate?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Maps-Solution-ID': 'gmp_mcp_codeassist_v1_aistudio',
+          },
+          body: JSON.stringify({ considerIp: true }),
+        },
+      );
+      const payload = (await response.json()) as {
+        location?: { lat?: number; lng?: number };
+        accuracy?: number;
+        error?: { code?: number; message?: string; status?: string };
+      };
+      if (response.status === 429 || payload.error?.status === 'RESOURCE_EXHAUSTED') {
+        res.status(429).json({
+          ok: false,
+          status: payload.error?.status || 'RESOURCE_EXHAUSTED',
+          error: payload.error?.message || 'Google Maps Platform quota exceeded.',
+        });
+        return;
+      }
+      if (response.ok && payload.location && typeof payload.location.lat === 'number' && typeof payload.location.lng === 'number') {
+        res.json({
+          ok: true,
+          location: {
+            lat: Number(payload.location.lat),
+            lng: Number(payload.location.lng),
+          },
+          accuracy: typeof payload.accuracy === 'number' ? payload.accuracy : null,
+        });
+        return;
+      }
+    } catch {
+      // Fall through to IP geolocation fallback
+    }
+  }
+
+  try {
+    const clientIp = extractClientIp(req);
+    const ipUrl = clientIp ? `https://ipwho.is/${encodeURIComponent(clientIp)}` : 'https://ipwho.is/';
+    const ipRes = await fetch(ipUrl);
+    const ipData = (await ipRes.json()) as {
+      success?: boolean;
+      latitude?: number;
+      longitude?: number;
+      message?: string;
+    };
+    if (!ipRes.ok || !ipData.success || typeof ipData.latitude !== 'number' || typeof ipData.longitude !== 'number') {
+      res.status(502).json({
+        ok: false,
+        error: ipData.message || 'Geolocation lookup failed.',
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      location: {
+        lat: Number(ipData.latitude),
+        lng: Number(ipData.longitude),
+      },
+      accuracy: 5000,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Network error during geolocation.';
+    res.status(502).json({ ok: false, error: message });
+  }
+});
 
 function readRequestBody(req: Request): Promise<Buffer> {
   return new Promise((resolve, reject) => {

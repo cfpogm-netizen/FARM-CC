@@ -520,11 +520,27 @@ class HeartbeatMonitor:
 
         costs = [c for c in db.rows("costs") if str(c.get("date") or "") >= start]
         txs = [t for t in db.rows("transactions") if str(t.get("day") or "") >= start]
-        feed_cost = sum(float(c.get("amount") or 0.0) for c in costs if str(c.get("category") or "").lower() == "feed")
+        revenue += sum(
+            float(t.get("amount") or 0.0)
+            for t in txs
+            if str(t.get("tx_type") or "expense").strip().lower() == "income"
+        )
+        revenue += sum(
+            float(c.get("amount") or 0.0)
+            for c in costs
+            if str(c.get("tx_type") or "expense").strip().lower() == "income"
+        )
+        feed_cost = sum(
+            float(c.get("amount") or 0.0)
+            for c in costs
+            if str(c.get("tx_type") or "expense").strip().lower() != "income"
+            and str(c.get("category") or "").lower() == "feed"
+        )
         feed_cost += sum(
             float(t.get("amount") or 0.0)
             for t in txs
-            if any(k in str(t.get("category") or "").lower() for k in ("feed", "aliment", "fourrage", "concentr", "علف", "أعلاف"))
+            if str(t.get("tx_type") or "expense").strip().lower() != "income"
+            and any(k in str(t.get("category") or "").lower() for k in ("feed", "aliment", "fourrage", "concentr", "علف", "أعلاف"))
         )
         if revenue <= 0 or feed_cost <= 0:
             return alerts

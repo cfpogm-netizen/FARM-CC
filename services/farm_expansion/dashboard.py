@@ -96,10 +96,11 @@ def financial_summary(
 
     for c in rows_costs:
         amt = float(c.get("amount") or 0)
+        c_type = "income" if str(c.get("tx_type") or "expense").strip().lower() == "income" else "expense"
         scope = c.get("scope") or "species"
         a_code = c.get("animal_type_code") or ("cows" if scope == "species" else None)
         c_code = c.get("crop_type_code")
-        _add(c.get("date") or "", "expense", amt, scope, a_code, c_code)
+        _add(c.get("date") or "", c_type, amt, scope, a_code, c_code)
 
     months = []
     for ym in sorted(k for k in by_month if k != "—"):

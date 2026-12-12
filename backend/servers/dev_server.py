@@ -15,6 +15,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
@@ -74,7 +75,7 @@ def make_handler(api, api_lock: threading.RLock | None = None):
                 except Exception as exc:  # noqa: BLE001
                     payload = json.dumps({"ok": False, "error": str(exc), "code": "internal_error"})
                 return self._send(200, payload.encode("utf-8"))
-            rel = clean_path.lstrip("/") or "index.html"
+            rel = unquote(clean_path).lstrip("/") or "index.html"
             if rel.startswith(("frontend/ui_preload/", "backend/code_preload/")):
                 preload_front = (ROOT / "frontend" / "ui_preload").resolve()
                 preload_js = (ROOT / "backend" / "code_preload" / "helpers.js").resolve()

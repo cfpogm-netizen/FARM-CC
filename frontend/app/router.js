@@ -9,9 +9,14 @@
   const { $, GT, enhanceTables, ensureTableObserver, html, nextPaint, t, tableSortState } = AC;
 
   /* --------------------------------------------------------------------- routeur */
+  const ROUTE_ALIASES = {
+    'financial-management': 'finance',
+    financial_management: 'finance',
+  };
   function parseRoute() {
     const h = (location.hash || '#/dashboard').replace(/^#\/?/, '').split('?')[0].split('/');
-    return { name: h[0] || 'dashboard', args: h.slice(1) };
+    const rawName = h[0] || 'dashboard';
+    return { name: ROUTE_ALIASES[rawName] || rawName, args: h.slice(1) };
   }
   let renderToken = 0;
   let activePage = null;

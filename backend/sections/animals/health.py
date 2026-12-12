@@ -8,7 +8,7 @@ from __future__ import annotations
 import backend.api as _api_pkg  # référence au moment de l'appel :
 # tests/test_health_api.py fait le monkeypatch backend.api._health_engine
 
-from ...api._core import DB_ANIMAL_TYPES, HEALTH_LABELS, _engine_unavailable, _num, date, expose, fe
+from ...api._core import DB_ANIMAL_TYPES, HEALTH_LABELS, L, _engine_unavailable, _num, date, expose, fe
 
 _KB_SPECIES_ALIASES: dict[str, str] = {
     "cow": "cow",
@@ -26,6 +26,34 @@ _KB_SPECIES_ALIASES: dict[str, str] = {
 class HealthMixin:
     """Santé & moteur de diagnostic (M4)."""
     # ------------------------------------------------------------- health
+    def _cows_to_watch(self, health_events: list[dict] | None = None) -> list[dict]:
+        cows = self.db.rows("cows")
+        health = health_events if health_events is not None else self.db.health_events()
+        advanced: dict[str, int] = {}
+        for event in self.db.all_events("insemination"):
+            if event.get("legacy_field") is None and event["animal_type"] == "cow":
+                number = next((c["number"] for c in cows if c["id"] == event["animal_id"]), None)
+                if number:
+                    advanced[number] = advanced.get(number, 0) + 1
+        ranking = []
+        for cow in cows:
+            recent = [r for r in self.db.cow_milk_rows(cow["number"])
+                      if 0 <= (self.today - L.parse_date(r["day"])).days < 30]
+            avg = sum(float(r["liters"]) for r in recent) / len(recent) if recent else None
+            services = sum(bool(cow.get(f"ia{i}")) for i in range(1, 8)) + advanced.get(cow["number"], 0)
+            issues = sum(e["animal_type"] == "cow" and e["animal_id"] == cow["id"]
+                         and e["event_type"] in {"disease", "mastitis", "treatment"} for e in health)
+            score = max(0, services - 1) + 2 * issues + (2 if avg is not None and avg < 10 else 0)
+            ranking.append({"id": cow["id"], "number": cow["number"],
+                            "avg": None if avg is None else round(avg, 2),
+                            "services": services, "issues": issues, "score": score})
+        ranking.sort(key=lambda r: (-r["score"], r["number"]))
+        return ranking
+
+    @expose
+    def cows_to_watch(self) -> list[dict]:
+        return self._cows_to_watch()[:20]
+
     @expose
     def health(self) -> dict:
         today = self.today
@@ -38,6 +66,7 @@ class HealthMixin:
                 "campaigns": list(reversed(campaigns)),
                 "scc": [{"day": e["event_date"], "value": e["somatic_cell_count"], "number": e.get("animal_number")}
                         for e in scc][-30:],
+                "ranking": self._cows_to_watch(events)[:20],
                 "labels": HEALTH_LABELS}
 
     @staticmethod

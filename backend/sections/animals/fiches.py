@@ -347,78 +347,8 @@ class FichesMixin:
                                        if not t["completed"] and t["due_date"]
                                        and t["due_date"] <= horizon)}}
 
-    # ---------------------------------------------------------------- finances
-    @expose
-    def finance(self) -> dict:
-        tx = self.db.rows("transactions", "day DESC")
-        payments = self.db.rows("milk_center_payments", "day DESC")
-        totals: dict[str, list[float]] = {}
-        for payment in payments:
-            bucket = totals.setdefault(payment["day"][:7], [0.0, 0.0])
-            bucket[0] += float(payment["liters"]) * float(payment["price_per_liter"])
-        for row in tx:
-            bucket = totals.setdefault(row["day"][:7], [0.0, 0.0])
-            bucket[1] += float(row["amount"])
-        months = [{"month": month, "revenue": round(values[0], 2), "cost": round(values[1], 2),
-                   "margin": round(values[0] - values[1], 2)}
-                  for month, values in sorted(totals.items(), reverse=True)]
-        cows = self.db.rows("cows")
-        names = {(kind, row["id"]): row["number"]
-                 for kind, table in (("cow", "cows"), ("heifer", "heifers"), ("calf", "calves"))
-                 for row in self.db.rows(table)}
-        paid_months = {p["day"][:7] for p in payments}
-        costs_by_cow: dict[int, float] = {}
-        for row in tx:
-            if row["day"][:7] not in paid_months:
-                continue
-            key = row["animal_id"] if row.get("animal_type") == "cow" else None
-            if key is None and row.get("cow_number"):
-                cow = next((c for c in cows if c["number"] == row["cow_number"]), None)
-                key = cow["id"] if cow else None
-            if key is not None:
-                costs_by_cow[key] = costs_by_cow.get(key, 0.0) + float(row["amount"])
-        litres_total = sum(float(p["liters"]) for p in payments)
-        weighted = (sum(float(p["liters"]) * float(p["price_per_liter"]) for p in payments) / litres_total
-                    if litres_total else 0.0)
-        margins = []
-        for cow in cows:
-            liters = sum(float(r["liters"]) for r in self.db.cow_milk_rows(cow["number"])
-                         if any(r["day"][:7] == p["day"][:7] for p in payments))
-            revenue = liters * weighted
-            cost = costs_by_cow.get(cow["id"], 0.0)
-            margins.append({"id": cow["id"], "number": cow["number"], "liters": round(liters, 2),
-                            "revenue": round(revenue, 2), "cost": round(cost, 2),
-                            "margin": round(revenue - cost, 2)})
-        health = self.db.health_events()
-        advanced = {}
-        for event in self.db.all_events("insemination"):
-            if event.get("legacy_field") is None and event["animal_type"] == "cow":
-                number = next((c["number"] for c in cows if c["id"] == event["animal_id"]), None)
-                if number:
-                    advanced[number] = advanced.get(number, 0) + 1
-        ranking = []
-        for cow in cows:
-            recent = [r for r in self.db.cow_milk_rows(cow["number"])
-                      if 0 <= (self.today - L.parse_date(r["day"])).days < 30]
-            avg = sum(float(r["liters"]) for r in recent) / len(recent) if recent else None
-            services = sum(bool(cow.get(f"ia{i}")) for i in range(1, 8)) + advanced.get(cow["number"], 0)
-            issues = sum(e["animal_type"] == "cow" and e["animal_id"] == cow["id"]
-                         and e["event_type"] in {"disease", "mastitis", "treatment"} for e in health)
-            score = max(0, services - 1) + 2 * issues + (2 if avg is not None and avg < 10 else 0)
-            ranking.append({"id": cow["id"], "number": cow["number"],
-                            "avg": None if avg is None else round(avg, 2),
-                            "services": services, "issues": issues, "score": score})
-        ranking.sort(key=lambda r: (-r["score"], r["number"]))
-        is_ar = self._cfg().get("language", "fr") == "ar"
-        transactions = [{**row, "animal_number": (row.get("cow_number")
-                         or names.get((row.get("animal_type"), row.get("animal_id")),
-                                      ("القطيع" if is_ar else "Troupeau") if row.get("animal_type") == "herd" else ""))}
-                        for row in tx]
-        return {"months": months, "payments": payments, "margins": margins, "ranking": ranking[:20],
-                "transactions": transactions, "weighted_price": round(weighted, 2),
-                "totals": {"revenue": round(sum(m["revenue"] for m in months), 2),
-                           "cost": round(sum(m["cost"] for m in months), 2),
-                           "margin": round(sum(m["margin"] for m in months), 2)}}
+    # Note: ``finance()`` a été déplacé vers ``Financial management/backend/mixin.py``
+    # (``FinanceMixin``), et « Vaches à surveiller » (``ranking``) vers ``HealthMixin``.
 
     # ---------------------------------------------------------------- croissance
     @expose
@@ -466,8 +396,12 @@ class FichesMixin:
             first_ai = next((heifer.get(f"ia{i}") for i in range(1, 6) if heifer.get(f"ia{i}")), None)
             birth = L._d(heifer, "birth")
             age = (L.parse_date(first_ai) - birth).days if first_ai and birth else None
-            costs = sum(float(t["amount"]) for t in self.db.rows("transactions")
-                        if t.get("animal_type") == "heifer" and t.get("animal_id") == heifer["id"])
+            costs = sum(
+                float(t["amount"]) for t in self.db.rows("transactions")
+                if t.get("animal_type") == "heifer"
+                and t.get("animal_id") == heifer["id"]
+                and str(t.get("tx_type") or "expense").strip().lower() != "income"
+            )
             heifers.append({"id": heifer["id"], "number": heifer["number"], "birth": heifer.get("birth"),
                             "first_ai": first_ai, "age_days": age, "costs": round(costs, 2)})
         return {"weights": rows, "series": series, "groups": group_rows, "heifers": heifers,

@@ -253,6 +253,109 @@ class TestP0Fixes(unittest.TestCase):
         for tbl in required:
             self.assertIsInstance(self.db.rows(tbl), list)
 
+    def test_profit_cost_margin_heartbeat_printable_and_heifer_costs_split_tx_type(self) -> None:
+        from asstant.farm_actions.herd_calcs import calc_cost_margin
+        from asstant.farm_actions.printable_report import generate_printable_report
+        from asstant.farm_actions.profits import _profit_breakdown, calculate_profit
+        from asstant.heartbeat import HeartbeatMonitor
+        from services import costs as costs_service
+
+        today = date(2026, 5, 20)
+        self.db.insert("cows", {"number": "C-100", "last_calving": "2026-01-10"})
+        hid = self.db.insert("heifers", {"number": "H-1", "birth": "2025-02-01"})
+        self.db.insert("milk", {"day": "2026-05-15", "lactating": 1, "delivered": 100, "calves_milk": 0, "self_milk": 0})
+        self.db.insert("milk_center_payments", {
+            "day": "2026-05-15", "liters": 100, "price_per_liter": 50, "amount_paid": 5000,
+        })
+        # Income transactions (including a feed refund/sale category to prove category does not invert tx_type!)
+        self.db.insert("transactions", {
+            "day": "2026-05-15", "category": "feed", "animal_type": "heifer", "animal_id": hid,
+            "description": "Revente excédent foin", "amount": 2000, "tx_type": "income", "scope": "species",
+        })
+        self.db.insert("transactions", {
+            "day": "2026-05-20", "category": "Autre", "animal_type": "herd",
+            "description": "Vente veau", "amount": 8000, "tx_type": "income", "scope": "species",
+        })
+        # Expense transactions (explicit expense + unknown defaults to expense)
+        self.db.insert("transactions", {
+            "day": "2026-05-16", "category": "feed", "animal_type": "heifer", "animal_id": hid,
+            "description": "Orge", "amount": 1500, "tx_type": "expense", "scope": "species",
+        })
+        self.db.insert("transactions", {
+            "day": "2026-05-20", "category": "Autre", "animal_type": "herd",
+            "description": "Entretien", "amount": 500, "tx_type": "unknown_kind", "scope": "overhead",
+        })
+        # Costs table with both income and expense rows
+        self.db.insert("costs", {"date": "2026-05-20", "category": "feed", "amount": 1000, "tx_type": "expense"})
+        self.db.insert("costs", {"date": "2026-05-20", "category": "other", "amount": 400, "tx_type": "income"})
+
+        # 1. services.costs.cost_totals ignores income rows
+        c_tot = costs_service.cost_totals(self.db.rows("costs"))
+        self.assertAlmostEqual(c_tot["total"], 1000.0)
+        self.assertAlmostEqual(c_tot["by_category"]["feed"], 1000.0)
+
+        # 2. profits._profit_breakdown & calculate_profit (today = 2026-05-20)
+        bd = _profit_breakdown(self.db, today, today)
+        self.assertAlmostEqual(bd["revenue"], 8400.0)
+        self.assertAlmostEqual(bd["total_cost"], 1500.0)
+        self.assertAlmostEqual(bd["profit"], 6900.0)
+        _, p_data = calculate_profit({"timeframe": "today"}, {"templates": {}}, {"db": self.db, "today": today, "lang": "fr"})
+        self.assertAlmostEqual(p_data["revenue"], 8400.0)
+        self.assertAlmostEqual(p_data["total_cost"], 1500.0)
+
+        # 3. herd_calcs.calc_cost_margin (30d window covering all rows)
+        _, cm_data = calc_cost_margin({"days": 30}, {"templates": {}}, {"db": self.db, "today": today, "lang": "fr"})
+        # Revenue = 5000 (milk) + 2000 + 8000 (tx income) + 400 (cost income) = 15400
+        # Total cost = 1500 + 500 (tx expense) + 1000 (cost expense) = 3000
+        # Feed cost = 1500 (tx feed expense) + 1000 (cost feed expense) = 2500
+        self.assertAlmostEqual(cm_data["kpis"]["revenue"], 15400.0)
+        self.assertAlmostEqual(cm_data["kpis"]["total_cost"], 3000.0)
+        self.assertAlmostEqual(cm_data["kpis"]["feed_cost"], 2500.0)
+        self.assertAlmostEqual(cm_data["kpis"]["margin"], 12400.0)
+
+        # 4. printable_report splits tx_type properly
+        _, pr = generate_printable_report({}, {}, {"db": self.db, "today": today, "lang": "fr"})
+        self.assertIn("15400", pr["print_doc"]["body_html"])
+        self.assertIn("3000", pr["print_doc"]["body_html"])
+
+        # 5. heartbeat._evaluate_finance does not misclassify feed income as feed_cost
+        self.db.insert("transactions", {
+            "day": "2026-05-19", "category": "feed", "description": "Subvention aliment",
+            "amount": 50000, "tx_type": "income",
+        })
+        mon = HeartbeatMonitor(self.db, today_fn=lambda: today)
+        hb_alerts = mon.pulse(force=True)
+        # Feed cost = 2500 vs revenue = 65400 (< 4% feed share -> neither negative IOFC nor >60% feed alert triggers!)
+        hb_ids = {a["rule_id"] for a in hb_alerts}
+        self.assertNotIn("hb_iofc_negative", hb_ids)
+        self.assertNotIn("hb_feed_cost_share_60", hb_ids)
+
+        # 6. FichesMixin.growth heifer costs ignore tx_type == 'income'
+        growth = self._ok(self.api.call("growth"))
+        h1 = next(h for h in growth["heifers"] if h["number"] == "H-1")
+        self.assertAlmostEqual(h1["costs"], 1500.0)
+
+    def test_placeholder_warehouse_cleanup_protects_positive_stock(self) -> None:
+        from services.farm_expansion.migrations import clean_warehouse_placeholders
+
+        keep_pos = self._ok(self.api.call("save_warehouse_item", [{
+            "name": "test 1", "category": "feed", "quantity": 12.5, "unit": "kg",
+        }]))
+        drop_zero = self._ok(self.api.call("save_warehouse_item", [{
+            "name": "dummy 2", "category": "feed", "quantity": 0.0, "unit": "kg",
+        }]))
+        keep_real = self._ok(self.api.call("save_warehouse_item", [{
+            "name": "Maïs grain", "category": "feed", "quantity": 0.0, "unit": "kg",
+        }]))
+
+        res = clean_warehouse_placeholders(self.db)
+        self.assertIn(drop_zero["id"], res["removed_ids"])
+        self.assertNotIn(keep_pos["id"], res["removed_ids"])
+        self.assertNotIn(keep_real["id"], res["removed_ids"])
+        self.assertIsNotNone(self.db.con.execute("SELECT 1 FROM warehouse_items WHERE id=?", (keep_pos["id"],)).fetchone())
+        self.assertIsNotNone(self.db.con.execute("SELECT 1 FROM warehouse_items WHERE id=?", (keep_real["id"],)).fetchone())
+        self.assertIsNone(self.db.con.execute("SELECT 1 FROM warehouse_items WHERE id=?", (drop_zero["id"],)).fetchone())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -604,7 +604,8 @@
         return P.tasks.view(d.tasks, false);
       }
       const scc = d.scc.map(x => ({ x: fmt.parse(x.day).getTime(), y: x.value, tip: `<b>${fmt.int(x.value)}</b> ${esc(t('/ml'))} · ${esc(x.number || '')} · ${esc(fmt.date(x.day))}` }));
-      const WD_MAX = 5, EV_MAX = 12, CAMP_MAX = 4;
+      const WD_MAX = 5, EV_MAX = 12, CAMP_MAX = 4, WATCH_MAX = 6;
+      const ranking = Array.isArray(d.ranking) ? d.ranking : [];
       return html`${head(t('Santé'), t('Maladies, traitements, vaccinations et délais d\'attente.'), html`${btn('health', t('Enregistrer un événement'), 'primary', 'plus')}<button class="btn" data-campaign-add>${t('Nouvelle campagne')}</button>`)}
         ${globalThis.FarmLegoBlocks && globalThis.FarmLegoBlocks.renderCowsSectionBar ? globalThis.FarmLegoBlocks.renderCowsSectionBar('health') : ''}
         <div id="health-intervention-slot"></div>
@@ -619,6 +620,10 @@
             ${panel(t('Campagnes sanitaires'), html`<div id="campaign-list">${d.campaigns.length ? d.campaigns.slice(0, CAMP_MAX).map(c => html`<div class="row-line"><div class="grow"><b>${c.title}</b><div class="sub">${t(c.campaign_type || '')}${c.notes ? ' · ' + c.notes : ''}</div></div><span class="muted">${fmt.date(c.campaign_date)}</span><button class="btn small" data-campaign-edit="${c.id}">${t('Modifier')}</button><button class="btn small ghost" data-campaign-del="${c.id}">${t('Supprimer')}</button></div>`) : html`<p class="muted">${t('Aucune campagne planifiée.')}</p>`}</div>`,
               { cls: 'fixed-sm', aside: d.campaigns.length ? `${d.campaigns.length}` : '', foot: moreBtn('health-camp', d.campaigns.length, CAMP_MAX) })}
           </div>
+        </div>
+        <div style="margin-top:20px">
+          ${panel(t('Vaches à surveiller'), ranking.length ? html`${ranking.slice(0, WATCH_MAX).map(r => html`<div class="row-line"><a class="tag sm p-open" style="pointer-events:auto" href="#/animal/cow/${r.id}">${r.number}</a><div class="grow"><b>${r.avg != null ? t('{v} L/j', { v: fmt.num(r.avg) }) : t('Pas de lait')}</b><div class="sub">${t('{n} IA · {m} problème(s)', { n: r.services, m: r.issues })}</div></div><span class="badge-soft ${r.score > 3 ? 'bad' : r.score ? 'warn' : 'ok'}">${t('Score {n}', { n: r.score })}</span></div>`)}` : html`<p class="muted">${t('Aucune vache.')}</p>`,
+            { cls: 'fixed-sm', aside: ranking.length ? `${ranking.length}` : '', foot: moreBtn('health-watch', ranking.length, WATCH_MAX) })}
         </div>`;
     },
     bind(root, d) {
@@ -646,6 +651,10 @@
         } else if (kind === 'health-camp') {
           GT.openListModal(t('Liste complète — {t}', { t: t('Campagnes sanitaires') }),
             d.campaigns.map(c => html`<div class="row-line"><div class="grow"><b>${c.title}</b><div class="sub">${t(c.campaign_type || '')}${c.notes ? ' · ' + c.notes : ''}</div></div><span class="muted">${fmt.date(c.campaign_date)}</span></div>`.s).join(''), true);
+        } else if (kind === 'health-watch') {
+          const ranking = Array.isArray(d.ranking) ? d.ranking : [];
+          GT.openListModal(t('Liste complète — {t}', { t: t('Vaches à surveiller') }),
+            ranking.map(r => html`<div class="row-line"><a class="tag sm p-open" style="pointer-events:auto" href="#/animal/cow/${r.id}">${r.number}</a><div class="grow"><b>${r.avg != null ? t('{v} L/j', { v: fmt.num(r.avg) }) : t('Pas de lait')}</b><div class="sub">${t('{n} IA · {m} problème(s)', { n: r.services, m: r.issues })}</div></div><span class="badge-soft ${r.score > 3 ? 'bad' : r.score ? 'warn' : 'ok'}">${t('Score {n}', { n: r.score })}</span></div>`.s).join(''), true);
         }
       });
       if (GT.runInterventions && Array.isArray(d.scc) && d.scc.length) {
