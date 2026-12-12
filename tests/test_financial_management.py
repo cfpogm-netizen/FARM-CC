@@ -222,6 +222,122 @@ class FinancialManagementReconciliationTests(unittest.TestCase):
         self.assertAlmostEqual(dash["revenue"], 3000.0, places=2)
         self.assertAlmostEqual(dash["expenses"], 0.0, places=2)
 
+    def test_domains_solar_fuel_custom_costs_payables_and_non_double_counting(self):
+        from datetime import date, timedelta
+        today = date.today()
+        d_prev = (today - timedelta(days=32)).isoformat()
+        d_cur = (today - timedelta(days=1)).isoformat()
+        d_overdue = (today - timedelta(days=4)).isoformat()
+
+        # Seed indicative farm_personnel (MUST NOT be added to expenses)
+        self.db.insert("farm_personnel", {
+            "full_name": "Ali Benali",
+            "role": "worker",
+            "daily_wage": 2500.0,
+            "status": "active",
+            "assigned_scope": "all",
+        })
+
+        # Add solar + fuel energy across 2 months
+        solar_id = self._ok("save_custom_cost", [{
+            "title": "Onduleur solaire",
+            "date": d_prev,
+            "category": "energy",
+            "subcategory": "solar",
+            "amount": 18000.0,
+            "scope": "overhead",
+            "payment_status": "paid",
+        }])
+        fuel_id = self._ok("save_custom_cost", [{
+            "title": "Gasoil tracteur",
+            "date": d_cur,
+            "category": "energy",
+            "subcategory": "fuel",
+            "amount": 7500.0,
+            "scope": "overhead",
+            "payment_status": "unpaid",
+            "due_date": d_overdue,
+        }])
+
+        # Add seeds & inputs (crop) + custom recurring cost (unpaid/pending)
+        seeds_id = self._ok("save_custom_cost", [{
+            "title": "Semences luzerne",
+            "date": d_cur,
+            "category": "seeds",
+            "subcategory": "seeds",
+            "amount": 9500.0,
+            "scope": "crop",
+            "crop_type_code": "wheat",
+            "payment_status": "paid",
+        }])
+        custom_id = self._ok("save_custom_cost", [{
+            "title": "Assurance ferme",
+            "date": d_cur,
+            "category": "custom",
+            "custom_category": "Assurance & Transport",
+            "amount": 12000.0,
+            "scope": "overhead",
+            "payment_status": "pending",
+            "due_date": (today + timedelta(days=7)).isoformat(),
+            "is_recurring": 1,
+            "recurrence_interval": "monthly",
+        }])
+
+        fin = self._ok("finance")
+        # Domain partition must sum strictly to total expenses (25,000 base + 18,000 + 7,500 + 9,500 + 12,000 = 72,000)
+        dom = fin["domain_summary"]
+        dom_sum = sum(dom[k]["expenses"] for k in ("livestock", "crops_seeds", "operations", "energy", "custom"))
+        self.assertAlmostEqual(fin["totals"]["expenses"], 72000.0, places=2)
+        self.assertAlmostEqual(dom_sum, fin["totals"]["expenses"], places=2)
+        self.assertAlmostEqual(dom["crops_seeds"]["expenses"], 9500.0, places=2)
+        self.assertAlmostEqual(dom["custom"]["expenses"], 12000.0, places=2)
+        # Initial 5,000 electric overhead (energy) + 18,000 solar + 7,500 fuel = 30,500
+        self.assertAlmostEqual(dom["energy"]["expenses"], 30500.0, places=2)
+
+        en = fin["energy_summary"]
+        self.assertAlmostEqual(en["solar"], 18000.0, places=2)
+        self.assertAlmostEqual(en["fuel"], 7500.0, places=2)
+        self.assertAlmostEqual(en["other"], 5000.0, places=2)
+        self.assertGreaterEqual(len(en["monthly"]), 2)
+
+        # Personnel is indicative only
+        ops = fin["operations_summary"]
+        self.assertEqual(ops["personnel_indicative"]["active_count"], 1)
+        self.assertAlmostEqual(ops["personnel_indicative"]["daily_payroll"], 2500.0, places=2)
+
+        # Payables & recurring
+        pay = fin["payables_summary"]
+        self.assertAlmostEqual(pay["due_total"], 19500.0, places=2)
+        self.assertEqual(pay["unpaid_count"], 2)
+        self.assertEqual(pay["overdue_count"], 1)
+        self.assertAlmostEqual(pay["overdue_total"], 7500.0, places=2)
+        self.assertEqual(pay["recurring_count"], 1)
+        self.assertAlmostEqual(pay["recurring_monthly_total"], 12000.0, places=2)
+
+        # Mark fuel paid and verify payables drop
+        self.assertTrue(self._ok("mark_cost_paid", [fuel_id, "paid"]))
+        fin_after_pay = self._ok("finance")
+        self.assertAlmostEqual(fin_after_pay["payables_summary"]["due_total"], 12000.0, places=2)
+        self.assertEqual(fin_after_pay["payables_summary"]["overdue_count"], 0)
+
+        # Update custom cost & delete custom cost
+        self._ok("save_custom_cost", [{
+            "id": custom_id,
+            "title": "Assurance ferme",
+            "date": d_cur,
+            "category": "custom",
+            "custom_category": "Assurance",
+            "amount": 10000.0,
+            "scope": "overhead",
+            "payment_status": "paid",
+        }])
+        self.assertAlmostEqual(self._ok("finance")["totals"]["expenses"], 70000.0, places=2)
+        self.assertTrue(self._ok("delete_custom_cost", [solar_id]))
+        self.assertTrue(self._ok("delete_custom_cost", [seeds_id]))
+        self.assertTrue(self._ok("delete_custom_cost", [custom_id]))
+        self.assertTrue(self._ok("delete_custom_cost", [fuel_id]))
+        self.assertAlmostEqual(self._ok("finance")["totals"]["expenses"], 25000.0, places=2)
+
     def test_frontend_unified_routes_and_rtl_rendering(self):
         tmp_db = self.tmp / "ui_test.db"
         shutil.copy(self.tmp / "fin.db", tmp_db)
@@ -326,10 +442,14 @@ for (const rel of [...indexHtml.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m
   await new Promise(r => setTimeout(r, 150));
   sandbox.GT.meta = (await pyCall('meta', [])).data;
 
-  // Verify route aliases & nav targeting
+  // Verify route aliases & nav targeting across all subpages
   assert.strictEqual(sandbox.GT.pages['financial-management'], sandbox.GT.pages.finance);
   assert.strictEqual(sandbox.GT.pages.financial_management, sandbox.GT.pages.finance);
-  for (const h of ['#/finance', '#/costs', '#/costs/cows', '#/financial-management', '#/finance/ledger']) {
+  for (const h of [
+    '#/finance', '#/finance/cows', '#/finance/livestock', '#/finance/crops',
+    '#/finance/operations', '#/finance/energy', '#/finance/ledger', '#/finance/custom',
+    '#/costs', '#/costs/cows', '#/financial-management',
+  ]) {
     sandbox.location.hash = h;
     sandbox.GT.route = sandbox.AppCommon.parseRoute();
     assert.strictEqual(sandbox.AppCommon.currentNavTarget(), 'financial-management', h);
@@ -338,13 +458,32 @@ for (const rel of [...indexHtml.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m
   for (const lang of ['fr', 'ar']) {
     sandbox.I18N.setLang(lang);
 
-    // Overview
+    // Overview dashboard with Big KPIs, SVG Charts, domain cards & cost drawer trigger
     const dOv = await sandbox.GT.pages.finance.load();
     const hOv = sandbox.GT.pages.finance.view(dOv).s;
     assert.ok(hOv.includes('data-fm-tab="overview"'));
     assert.ok(hOv.includes('data-fm-tab="production"'));
     assert.ok(hOv.includes('data-fm-tab="ledger"'));
+    assert.ok(hOv.includes('data-open-cost-drawer'));
+    assert.ok(hOv.includes('fm-domain-grid'));
+    assert.ok(hOv.includes('<svg'));
+    assert.ok(hOv.includes('data-go="#/finance/cows"'));
+    assert.ok(hOv.includes('data-go="#/finance/crops"'));
+    assert.ok(hOv.includes('data-go="#/finance/operations"'));
+    assert.ok(hOv.includes('data-go="#/finance/energy"'));
+    assert.ok(hOv.includes('<div class="chart-donut"'));
+    assert.ok(!hOv.includes('&lt;div') && !hOv.includes('&lt;svg'), `[${lang}] overview contains escaped HTML!`);
     assert.ok(hOv.includes(lang === 'ar' ? 'الإدارة المالية' : 'Gestion financière'));
+
+    // Dedicated detail subpages
+    for (const sp of ['cows', 'livestock', 'crops', 'operations', 'energy']) {
+      const dSp = await sandbox.GT.pages.finance.load(sp);
+      const hSp = sandbox.GT.pages.finance.view(dSp).s;
+      assert.ok(hSp.includes('data-go="#/finance"'), `[${lang}] subpage ${sp} missing back link`);
+      assert.ok(hSp.includes('<svg'), `[${lang}] subpage ${sp} missing chart SVG`);
+      assert.ok(!hSp.includes('&lt;div') && !hSp.includes('&lt;svg'), `[${lang}] subpage ${sp} contains escaped HTML!`);
+      assert.ok(hSp.includes('data-open-cost-drawer'), `[${lang}] subpage ${sp} missing drawer CTA`);
+    }
 
     // Production & Species subtabs via #/costs/*
     for (const sub of ['all', 'general', 'cows', 'sheep', 'crop', 'overhead']) {
@@ -354,15 +493,25 @@ for (const rel of [...indexHtml.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m
       assert.ok(hC.includes('aria-selected="true" data-cost-tab') || hC.includes(`aria-selected="true" data-cost-tab="${sub}"`), `[${lang}] ${sub} not active`);
     }
 
-    // Ledger & Payments (tx_type badges + costs + milk payments)
+    // Ledger & Custom Costs / Payables (#/finance/ledger & #/finance/custom)
     const dLed = await sandbox.GT.pages.finance.load('ledger');
     const hLed = sandbox.GT.pages.finance.view(dLed).s;
     assert.ok(hLed.includes('id="tx-table"'));
     assert.ok(hLed.includes('id="cost-table"'));
     assert.ok(hLed.includes('id="pay-table"'));
+    assert.ok(hLed.includes('data-cost-status-filter'));
     assert.ok(hLed.includes(lang === 'ar' ? 'إيراد' : 'Recette'));
     assert.ok(hLed.includes(lang === 'ar' ? 'مصروف' : 'Dépense'));
+
+    const dCust = await sandbox.GT.pages.finance.load('custom');
+    assert.strictEqual(dCust.costStatusFilter, 'custom');
   }
+
+  // Verify Cost Drawer renders cleanly
+  const dSample = await sandbox.GT.pages.finance.load();
+  sandbox.FarmSections.Farm.FinancialManagement.drawer.open(dSample, { presetDomain: 'energy' });
+  assert.ok(getEl('dlg').innerHTML.includes('fm-drawer-form'));
+  assert.ok(getEl('dlg').innerHTML.includes('custom_category'));
 
   // Verify feed intervention ignores income transactions
   let triggeredPayload = null;

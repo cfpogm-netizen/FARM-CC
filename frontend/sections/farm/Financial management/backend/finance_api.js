@@ -1,5 +1,5 @@
 /* Client RPC / Data Adapter unifié pour Financial management
- * (#/finance, #/costs, #/financial-management).
+ * (#/finance, #/finance/*, #/costs, #/financial-management).
  */
 (function () {
   'use strict';
@@ -9,11 +9,22 @@
   const Farm = (globalThis.FarmSections.Farm = globalThis.FarmSections.Farm || {});
   const FM = (Farm.FinancialManagement = Farm.FinancialManagement || {});
 
+  const SUBPAGES = ['overview', 'cows', 'livestock', 'crops', 'operations', 'energy', 'production', 'ledger', 'custom'];
+
   const DEFAULT_UI_SPEC = {
     main_tabs: [
       { id: 'overview', label_fr: 'Vue générale', label_ar: 'نظرة عامة', route: '#/finance' },
       { id: 'production', label_fr: 'Coûts de production & espèces', label_ar: 'تكاليف الإنتاج والأنواع', route: '#/costs' },
       { id: 'ledger', label_fr: 'Journal & paiements', label_ar: 'السجل والمدفوعات', route: '#/finance/ledger' },
+    ],
+    subpages: [
+      { id: 'overview', label_fr: 'Tableau financier', label_ar: 'لوحة المالية', route: '#/finance' },
+      { id: 'cows', label_fr: 'Vaches & Lait', label_ar: 'الأبقار والحليب', route: '#/finance/cows' },
+      { id: 'livestock', label_fr: 'Élevage & Espèces', label_ar: 'الماشية والأنواع', route: '#/finance/livestock' },
+      { id: 'crops', label_fr: 'Cultures & Semences', label_ar: 'المحاصيل والبذور', route: '#/finance/crops' },
+      { id: 'operations', label_fr: 'Main-d’œuvre & Ferme', label_ar: 'اليد العاملة والمزرعة', route: '#/finance/operations' },
+      { id: 'energy', label_fr: 'Énergie (Solaire & Carburant)', label_ar: 'الطاقة (الشمسي والوقود)', route: '#/finance/energy' },
+      { id: 'ledger', label_fr: 'Coûts personnalisés & Échéances', label_ar: 'التكاليف المخصصة والمستحقات', route: '#/finance/ledger' },
     ],
     tabs: [
       { id: 'all', label_fr: 'Toute la ferme', label_ar: 'المزرعة بأكملها', scope: 'all' },
@@ -38,6 +49,8 @@
     dateFrom: '',
     dateTo: '',
     txTypeFilter: 'all',
+    costStatusFilter: 'all',
+    searchQuery: '',
   };
 
   function enabledSpecies() {
@@ -83,9 +96,10 @@
     const validSpecies = enabledSpecies().map(s => s.code);
     const allowedProd = ['all', 'general', 'crop', 'overhead', ...validSpecies];
 
-    const mainTab = (o.mainTab === 'production' || o.mainTab === 'ledger' || o.mainTab === 'overview')
-      ? o.mainTab
-      : (st.mainTab || 'overview');
+    let reqTab = o.mainTab || st.mainTab || 'overview';
+    if (!SUBPAGES.includes(reqTab)) reqTab = 'overview';
+
+    const mainTab = reqTab === 'custom' ? 'ledger' : reqTab;
     const rawProd = o.prodTab !== undefined ? o.prodTab : st.prodTab;
     const prodTab = (rawProd && allowedProd.includes(rawProd)) ? rawProd : 'all';
     const scope = o.scope !== undefined ? (o.scope || 'all') : (st.scope || 'all');
@@ -97,10 +111,16 @@
     st.periodPreset = period.preset;
     st.dateFrom = period.dateFrom || '';
     st.dateTo = period.dateTo || '';
-    if (o.txTypeFilter) st.txTypeFilter = o.txTypeFilter;
+    if (o.txTypeFilter !== undefined) st.txTypeFilter = o.txTypeFilter || 'all';
+    if (reqTab === 'custom') st.costStatusFilter = 'custom';
+    else if (o.costStatusFilter !== undefined) st.costStatusFilter = o.costStatusFilter || 'all';
 
     const prodScope = prodTabToScope(prodTab);
-    const activeScope = mainTab === 'production' ? prodScope : scope;
+    let activeScope = scope;
+    if (mainTab === 'production') activeScope = prodScope;
+    else if (mainTab === 'cows') activeScope = 'species:cows';
+    else if (mainTab === 'livestock' && activeScope === 'all') activeScope = 'all';
+
     const wantSpecies = validSpecies.includes(prodTab) && prodTab !== 'cows';
 
     const [
@@ -141,6 +161,8 @@
       dateFrom: base.date_from || period.dateFrom || '',
       dateTo: base.date_to || period.dateTo || '',
       txTypeFilter: st.txTypeFilter || 'all',
+      costStatusFilter: st.costStatusFilter || 'all',
+      searchQuery: st.searchQuery || '',
       revenue: (mainTab === 'production' ? cView.revenue : (base.totals && base.totals.revenue)) || 0,
       expenses: (mainTab === 'production' ? cView.expenses : (base.totals && base.totals.expenses)) || 0,
       profit: (mainTab === 'production' ? cView.profit : (base.totals && base.totals.profit)) || 0,
@@ -171,6 +193,18 @@
     });
   }
 
+  function saveCustomCost(payload) {
+    return call('save_custom_cost', payload || {});
+  }
+
+  function deleteCustomCost(id) {
+    return call('delete_custom_cost', +id);
+  }
+
+  function markCostPaid(id, status) {
+    return call('mark_cost_paid', +id, status || 'paid');
+  }
+
   function deleteTransaction(id) {
     return call('delete_record', 'transactions', +id);
   }
@@ -180,7 +214,7 @@
   }
 
   function deleteCostRecord(id) {
-    return call('delete_record', 'costs', +id);
+    return call('delete_custom_cost', +id).catch(() => call('delete_record', 'costs', +id));
   }
 
   function evaluateFeedIntervention(opts) {
@@ -207,6 +241,7 @@
   }
 
   FM.api = {
+    SUBPAGES,
     DEFAULT_UI_SPEC,
     enabledSpecies,
     enabledCrops,
@@ -216,6 +251,9 @@
     loadUnifiedFinance,
     loadFinance,
     loadCosts,
+    saveCustomCost,
+    deleteCustomCost,
+    markCostPaid,
     deleteTransaction,
     deleteMilkPayment,
     deleteCostRecord,

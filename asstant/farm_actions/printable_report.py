@@ -86,15 +86,23 @@ def generate_printable_report(
     resolved_events = ev_res["events"]
 
     tx_rows = db.con.execute(
-        "SELECT day, category, amount, description FROM transactions WHERE day BETWEEN ? AND ? ORDER BY day DESC",
+        "SELECT day, category, amount, description, COALESCE(tx_type, 'expense') AS tx_type FROM transactions WHERE day BETWEEN ? AND ? ORDER BY day DESC",
+        (start_iso, end_iso),
+    ).fetchall()
+    cost_rows = db.con.execute(
+        "SELECT date, category, amount, COALESCE(tx_type, 'expense') AS tx_type FROM costs WHERE date BETWEEN ? AND ?",
         (start_iso, end_iso),
     ).fetchall()
     payments = db.con.execute(
         "SELECT day, liters, amount_paid FROM milk_center_payments WHERE day BETWEEN ? AND ? ORDER BY day DESC",
         (start_iso, end_iso),
     ).fetchall()
-    total_expenses = round(sum(float(r["amount"] or 0) for r in tx_rows), 2)
-    total_revenue = round(sum(float(p["amount_paid"] or 0) for p in payments), 2)
+    tx_income = sum(float(r["amount"] or 0) for r in tx_rows if str(r["tx_type"] or "expense").strip().lower() == "income")
+    tx_expense = sum(float(r["amount"] or 0) for r in tx_rows if str(r["tx_type"] or "expense").strip().lower() != "income")
+    cost_income = sum(float(r["amount"] or 0) for r in cost_rows if str(r["tx_type"] or "expense").strip().lower() == "income")
+    cost_expense = sum(float(r["amount"] or 0) for r in cost_rows if str(r["tx_type"] or "expense").strip().lower() != "income")
+    total_expenses = round(tx_expense + cost_expense, 2)
+    total_revenue = round(sum(float(p["amount_paid"] or 0) for p in payments) + tx_income + cost_income, 2)
     open_tasks = [dict(t) for t in db.rows("care_tasks") if not t.get("completed")]
     withdrawals = list(db.active_withdrawals(today)) + ms["species_withdrawals"]
 

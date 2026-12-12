@@ -39,7 +39,7 @@ def _timeframe_label(timeframe: str, lang: str) -> str:
 
 
 def _profit_breakdown(db: Any, start: date, end: date) -> dict[str, Any]:
-    """Revenue + cost aggregation for [start, end] (same rules as calc_cost_margin)."""
+    """Revenue + cost aggregation for [start, end] respecting tx_type income/expense."""
     from services import costs as costs_service
 
     start_s, end_s = start.isoformat(), end.isoformat()
@@ -47,15 +47,28 @@ def _profit_breakdown(db: Any, start: date, end: date) -> dict[str, Any]:
     transactions = [r for r in db.rows("transactions", "day") if start_s <= str(r.get("day") or "") <= end_s]
     payments = [r for r in db.rows("milk_center_payments", "day") if start_s <= str(r.get("day") or "") <= end_s]
     totals = costs_service.cost_totals(cost_rows)
-    transaction_total = sum(float(r.get("amount") or 0) for r in transactions)
+    tx_income = sum(
+        float(r.get("amount") or 0) for r in transactions
+        if str(r.get("tx_type") or "expense").strip().lower() == "income"
+    )
+    tx_expense = sum(
+        float(r.get("amount") or 0) for r in transactions
+        if str(r.get("tx_type") or "expense").strip().lower() != "income"
+    )
+    cost_income = sum(
+        float(r.get("amount") or 0) for r in cost_rows
+        if str(r.get("tx_type") or "expense").strip().lower() == "income"
+    )
     feed_categories = {"feed", "aliment", "alimentation", "علف", "أعلاف", "الأعلاف"}
     feed_transactions = sum(
         float(r.get("amount") or 0) for r in transactions
-        if str(r.get("category") or "").strip().lower() in feed_categories
+        if str(r.get("tx_type") or "expense").strip().lower() != "income"
+        and str(r.get("category") or "").strip().lower() in feed_categories
     )
-    revenue = sum(float(r.get("amount_paid") or 0) for r in payments)
+    milk_revenue = sum(float(r.get("amount_paid") or 0) for r in payments)
+    revenue = milk_revenue + tx_income + cost_income
     feed_cost = float(totals["by_category"].get("feed", 0.0)) + feed_transactions
-    total_cost = float(totals["total"]) + transaction_total
+    total_cost = float(totals["total"]) + tx_expense
     profit = revenue - total_cost
     margin_pct = (profit / revenue * 100.0) if revenue > 0 else 0.0
     feed_share_pct = (feed_cost / total_cost * 100.0) if total_cost > 0 else 0.0
@@ -63,7 +76,9 @@ def _profit_breakdown(db: Any, start: date, end: date) -> dict[str, Any]:
         "revenue": round(revenue, 2),
         "total_cost": round(total_cost, 2),
         "feed_cost": round(feed_cost, 2),
-        "transaction_total": round(transaction_total, 2),
+        "transaction_total": round(tx_expense, 2),
+        "tx_income": round(tx_income, 2),
+        "cost_income": round(cost_income, 2),
         "by_category": {k: round(v, 2) for k, v in totals["by_category"].items()},
         "profit": round(profit, 2),
         "margin_pct": round(margin_pct, 1),

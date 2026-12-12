@@ -207,18 +207,31 @@ def calc_cost_margin(
         float(row["delivered"] or 0) + float(row["calves_milk"] or 0) + float(row["self_milk"] or 0)
         for row in milk_rows
     )
-    revenue = sum(float(row.get("amount_paid") or 0) for row in payments)
+    milk_revenue = sum(float(row.get("amount_paid") or 0) for row in payments)
     from services import costs as costs_service
     totals = costs_service.cost_totals(cost_rows)
-    transaction_total = sum(float(row.get("amount") or 0) for row in transactions)
+    tx_income = sum(
+        float(row.get("amount") or 0) for row in transactions
+        if str(row.get("tx_type") or "expense").strip().lower() == "income"
+    )
+    transaction_total = sum(
+        float(row.get("amount") or 0) for row in transactions
+        if str(row.get("tx_type") or "expense").strip().lower() != "income"
+    )
+    cost_income = sum(
+        float(row.get("amount") or 0) for row in cost_rows
+        if str(row.get("tx_type") or "expense").strip().lower() == "income"
+    )
+    revenue = milk_revenue + tx_income + cost_income
     feed_categories = {"feed", "aliment", "alimentation", "علف", "أعلاف", "الأعلاف"}
     feed_transactions = sum(
         float(row.get("amount") or 0) for row in transactions
-        if str(row.get("category") or "").strip().lower() in feed_categories
+        if str(row.get("tx_type") or "expense").strip().lower() != "income"
+        and str(row.get("category") or "").strip().lower() in feed_categories
     )
     feed_cost = float(totals["by_category"].get("feed", 0.0)) + feed_transactions
     total_cost = float(totals["total"]) + transaction_total
-    if total_cost <= 0 and not milk_rows and not payments:
+    if total_cost <= 0 and revenue <= 0 and not milk_rows and not payments:
         return _render(intent_meta, "no_data", lang, {}), {"status": "no_data"}
     cfg = db.settings()
     head_count = len(db.rows("cows"))

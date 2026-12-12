@@ -65,10 +65,12 @@ def feed_cost_entries(group_code, per_feed, head_count, days, day, notes=None):
 
 
 def cost_totals(cost_rows, categories=None):
-    """Sum cost rows per category, keeping feed separate from manual costs."""
+    """Sum expense cost rows per category, ignoring income entries."""
     wanted = tuple(categories) if categories else COST_CATEGORIES
     totals = {category: 0.0 for category in wanted}
     for row in cost_rows or []:
+        if str(row.get("tx_type") or "expense").strip().lower() == "income":
+            continue
         category = str(row.get("category") or "other").lower()
         if category not in totals:
             totals[category] = 0.0

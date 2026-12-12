@@ -22,6 +22,16 @@ MAIN_TABS: tuple[dict[str, str], ...] = (
     },
 )
 
+SUBPAGES: tuple[dict[str, str], ...] = (
+    {"id": "overview", "label_fr": "Tableau financier", "label_ar": "لوحة المالية", "route": "#/finance"},
+    {"id": "cows", "label_fr": "Vaches & Lait", "label_ar": "الأبقار والحليب", "route": "#/finance/cows"},
+    {"id": "livestock", "label_fr": "Élevage & Espèces", "label_ar": "الماشية والأنواع", "route": "#/finance/livestock"},
+    {"id": "crops", "label_fr": "Cultures & Semences", "label_ar": "المحاصيل والبذور", "route": "#/finance/crops"},
+    {"id": "operations", "label_fr": "Main-d’œuvre & Ferme", "label_ar": "اليد العاملة والمزرعة", "route": "#/finance/operations"},
+    {"id": "energy", "label_fr": "Énergie (Solaire & Carburant)", "label_ar": "الطاقة (الشمسي والوقود)", "route": "#/finance/energy"},
+    {"id": "ledger", "label_fr": "Coûts personnalisés & Échéances", "label_ar": "التكاليف المخصصة والمستحقات", "route": "#/finance/ledger"},
+)
+
 FINANCE_TABS: tuple[dict[str, str], ...] = (
     {"id": "all", "label_fr": "Toute la ferme", "label_ar": "المزرعة بأكملها", "scope": "all"},
     {"id": "general", "label_fr": "Général", "label_ar": "عام", "scope": "species"},
@@ -41,6 +51,13 @@ PERIOD_PRESETS: tuple[dict[str, object], ...] = (
 
 ROUTE_ALIASES: dict[str, dict[str, str]] = {
     "finance": {"main_tab": "overview", "prod_tab": "all"},
+    "finance/cows": {"main_tab": "cows", "prod_tab": "cows"},
+    "finance/livestock": {"main_tab": "livestock", "prod_tab": "general"},
+    "finance/crops": {"main_tab": "crops", "prod_tab": "crop"},
+    "finance/operations": {"main_tab": "operations", "prod_tab": "overhead"},
+    "finance/energy": {"main_tab": "energy", "prod_tab": "all"},
+    "finance/ledger": {"main_tab": "ledger", "prod_tab": "all"},
+    "finance/custom": {"main_tab": "ledger", "prod_tab": "all"},
     "financial-management": {"main_tab": "overview", "prod_tab": "all"},
     "financial_management": {"main_tab": "overview", "prod_tab": "all"},
     "costs": {"main_tab": "production", "prod_tab": "all"},
@@ -48,9 +65,10 @@ ROUTE_ALIASES: dict[str, dict[str, str]] = {
 
 
 def get_financial_ui_spec() -> dict:
-    """Retourne les métadonnées canoniques des onglets et périmètres financiers."""
+    """Retourne les métadonnées canoniques des onglets, sous-pages et périmètres financiers."""
     return {
         "main_tabs": [dict(t) for t in MAIN_TABS],
+        "subpages": [dict(s) for s in SUBPAGES],
         "tabs": [dict(t) for t in FINANCE_TABS],
         "production_subtabs": [dict(t) for t in FINANCE_TABS],
         "scopes": list(FINANCE_SCOPES),

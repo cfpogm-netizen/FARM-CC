@@ -125,6 +125,20 @@ def apply_expansion_migration(db) -> None:
             f"UPDATE {tbl} SET animal_type_code='cows' WHERE (animal_type_code IS NULL OR animal_type_code='') AND scope='species'"
         )
 
+    for col, typ in (
+        ("title", "TEXT"),
+        ("subcategory", "TEXT"),
+        ("custom_category", "TEXT"),
+        ("is_recurring", "INTEGER NOT NULL DEFAULT 0"),
+        ("recurrence_interval", "TEXT NOT NULL DEFAULT 'monthly'"),
+        ("payment_status", "TEXT NOT NULL DEFAULT 'paid'"),
+        ("due_date", "TEXT"),
+    ):
+        db._ensure_column("costs", col, typ)
+    con.execute("UPDATE costs SET is_recurring=0 WHERE is_recurring IS NULL")
+    con.execute("UPDATE costs SET recurrence_interval='monthly' WHERE recurrence_interval IS NULL OR recurrence_interval=''")
+    con.execute("UPDATE costs SET payment_status='paid' WHERE payment_status IS NULL OR payment_status=''")
+
     # Upgrade legacy default farm_name silently when it is literally old "Cows farm"
     row_fn = con.execute("SELECT value FROM settings WHERE key='farm_name'").fetchone()
     if row_fn and str(row_fn["value"] or "").strip().lower() in ("cows farm", "caws farm", ""):

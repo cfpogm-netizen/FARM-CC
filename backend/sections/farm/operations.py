@@ -487,7 +487,9 @@ class OperationsMixin:
             if field["type"] == "choice":
                 out[field["key"] + "_label"] = schema.label(table, field["key"], row.get(field["key"]))
         if table == "costs":
-            out["category_label"] = self._cost_category_label(row.get("category"))
+            cat_val = str(row.get("category") or "other").lower()
+            custom_cat = str(row.get("custom_category") or "").strip()
+            out["category_label"] = custom_cat if (cat_val == "custom" and custom_cat) else self._cost_category_label(cat_val)
         elif table == "feeds":
             qty = float(row.get("qty") or 0)
             ms = float(row.get("ms") or 0)

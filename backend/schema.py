@@ -22,7 +22,21 @@ RACES = list(getattr(L, "RACES", ["H", "M", "F", "B A", "Autre"]))
 
 COST_CATEGORIES = {
     "feed": "Alimentation", "vet": "Vétérinaire", "labor": "Main-d'œuvre",
-    "energy": "Énergie", "bedding": "Litière", "other": "Autre",
+    "energy": "Énergie", "bedding": "Litière", "seeds": "Semences",
+    "inputs": "Intrants agricoles", "maintenance": "Maintenance & équipement",
+    "custom": "Coût personnalisé", "other": "Autre",
+}
+PAYMENT_STATUS_CHOICES = {
+    "paid": "Payé",
+    "pending": "En attente",
+    "unpaid": "Non payé",
+    "partial": "Partiel",
+}
+RECURRENCE_INTERVAL_CHOICES = {
+    "monthly": "Mensuel",
+    "quarterly": "Trimestriel",
+    "annual": "Annuel",
+    "weekly": "Hebdomadaire",
 }
 TRANSACTION_CATEGORIES = ["Aliment", "Vétérinaire", "Insémination", "Main-d'œuvre", "Autre"]
 ANIMAL_KINDS = {"cow": "Vache", "heifer": "Génisse", "calf": "Veau", "herd": "Troupeau"}
@@ -95,22 +109,31 @@ SPECS: dict[str, dict] = {
         "table": "costs", "noun": "coût", "order": "date DESC, id DESC",
         "intro": "Dépenses et coûts de production : alimentation, vétérinaire, main-d'œuvre, énergie, litière.",
         "fields": [
+            _f("title", "Libellé / Titre"),
             _f("date", "Date", "date", required=True, default="today"),
             _f("category", "Catégorie", "choice", required=True, choices=_choices(COST_CATEGORIES), default="other"),
+            _f("subcategory", "Sous-catégorie (solaire, carburant, semences…)"),
+            _f("custom_category", "Catégorie personnalisée"),
             _f("amount", "Montant (DA)", "float", required=True, min=0),
             _f("tx_type", "Nature", "choice", choices=_choices(TX_TYPE_CHOICES), default="expense"),
             _f("scope", "Périmètre", "choice", choices=_choices(SCOPE_CHOICES), default="species"),
             _f("animal_type_code", "Espèce (code)", default="cows"),
             _f("crop_type_code", "Culture (code)"),
             _f("animal_group_code", "Groupe / catégorie / parc"),
+            _f("payment_status", "Statut de paiement", "choice", choices=_choices(PAYMENT_STATUS_CHOICES), default="paid"),
+            _f("due_date", "Échéance", "date"),
+            _f("is_recurring", "Coût mensuel / récurrent", "bool", default=0),
+            _f("recurrence_interval", "Fréquence", "choice", choices=_choices(RECURRENCE_INTERVAL_CHOICES), default="monthly"),
             _f("notes", "Notes", "textarea"),
         ],
         "columns": [
             {"key": "date", "label": "Date", "type": "date"},
+            {"key": "title", "label": "Libellé"},
             {"key": "category_label", "label": "Catégorie"},
             {"key": "scope", "label": "Périmètre"},
             {"key": "amount", "label": "Montant (DA)", "type": "num"},
-            {"key": "animal_group_code", "label": "Groupe / catégorie"},
+            {"key": "payment_status_label", "label": "Paiement"},
+            {"key": "due_date", "label": "Échéance", "type": "date"},
             {"key": "notes", "label": "Notes"},
         ],
     },
