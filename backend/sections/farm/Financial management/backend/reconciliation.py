@@ -1,6 +1,7 @@
 """Cœur unique de réconciliation et calcul des bilans/marges financiers."""
 from __future__ import annotations
 
+import sqlite3
 from datetime import date
 from typing import Any
 
@@ -8,8 +9,11 @@ from services import costs as costs_service
 
 from .classification import (
     _DOMAIN_KEYS,
+    _REVENUE_STREAM_KEYS,
+    _REVENUE_STREAM_META,
     _UNPAID_STATUSES,
     _animal_names,
+    _cost_payment_breakdown,
     _in_range,
     _milk_estimated,
     _milk_paid,
@@ -23,8 +27,191 @@ from .classification import (
     _read_personnel_indicative,
     _scope_matches,
     classify_domain,
+    classify_revenue_stream,
+    compute_financial_status,
     resolve_period,
 )
+
+_YOUNGSTOCK_GROUPS = frozenset({"C1", "C2", "C3", "C4", "C5", "C6"})
+
+
+def compute_cow_margins_with_summary(
+    db,
+    payments: list[dict],
+    tx: list[dict],
+    cows: list[dict],
+    date_from: str | None = None,
+    date_to: str | None = None,
+    costs_rows: list[dict] | None = None,
+) -> tuple[list[dict], float, dict[str, Any]]:
+    """Calcule la marge par vache (revenu laitier + ventes vache, coûts directs + troupeau alloués).
+
+    Inclut les transactions directes sur ``cows``, les coûts saisis via ``costs``
+    (périmètre ``species:cows``), sépare explicitement les coûts des jeunes bovins
+    (génisses/veaux, groupes C1..C6) et répartit les coûts troupeau/groupe sans double comptage.
+    """
+    filtered_payments = [p for p in (payments or []) if _in_range(p.get("day"), date_from, date_to)]
+    paid_months = {p["day"][:7] for p in filtered_payments if p.get("day")}
+    cow_by_number = {str(c.get("number") or ""): int(c["id"]) for c in (cows or []) if c.get("number")}
+
+    direct_cost_by_cow: dict[int, float] = {}
+    direct_income_by_cow: dict[int, float] = {}
+    shared_herd_cost = 0.0
+    shared_herd_income = 0.0
+    youngstock_cost = 0.0
+    youngstock_income = 0.0
+    costs_table_cow_exp = 0.0
+
+    def _resolve_cow_id(row: dict) -> int | None:
+        a_type = str(row.get("animal_type") or "").strip().lower()
+        if a_type == "cow" and row.get("animal_id") not in (None, ""):
+            try:
+                return int(row["animal_id"])
+            except (TypeError, ValueError):
+                pass
+        c_num = str(row.get("cow_number") or "").strip()
+        if c_num and c_num in cow_by_number:
+            return cow_by_number[c_num]
+        return None
+
+    def _is_youngstock(row: dict) -> bool:
+        a_type = str(row.get("animal_type") or "").strip().lower()
+        if a_type in ("heifer", "calf"):
+            return True
+        grp = str(row.get("animal_group_code") or "").strip().upper()
+        if grp in _YOUNGSTOCK_GROUPS or grp.startswith(("C1", "C2", "C3", "C4", "C5", "C6")):
+            return True
+        return False
+
+    for row in tx or []:
+        scope, a_code, _ = _norm_scope(row.get("scope"), row.get("animal_type_code"), row.get("crop_type_code"))
+        if scope != "species" or (a_code and a_code != "cows"):
+            continue
+        day = row.get("day") or ""
+        if not _in_range(day, date_from, date_to):
+            continue
+        amt = float(row.get("amount") or 0.0)
+        kind = _norm_tx_type(row.get("tx_type"))
+        cid = _resolve_cow_id(row)
+        if cid is not None:
+            if kind == "income":
+                direct_income_by_cow[cid] = direct_income_by_cow.get(cid, 0.0) + amt
+            else:
+                direct_cost_by_cow[cid] = direct_cost_by_cow.get(cid, 0.0) + amt
+        elif _is_youngstock(row):
+            if kind == "income":
+                youngstock_income += amt
+            else:
+                youngstock_cost += amt
+        else:
+            if kind == "income":
+                shared_herd_income += amt
+            else:
+                shared_herd_cost += amt
+
+    for row in costs_rows or []:
+        scope, a_code, _ = _norm_scope(row.get("scope"), row.get("animal_type_code"), row.get("crop_type_code"))
+        if scope != "species" or (a_code and a_code != "cows"):
+            continue
+        day = row.get("entry_date") or row.get("date") or ""
+        if not _in_range(day, date_from, date_to):
+            continue
+        amt = float(row.get("amount") or 0.0)
+        kind = _norm_tx_type(row.get("tx_type"))
+        cid = _resolve_cow_id(row)
+        if kind != "income":
+            costs_table_cow_exp += amt
+        if cid is not None:
+            if kind == "income":
+                direct_income_by_cow[cid] = direct_income_by_cow.get(cid, 0.0) + amt
+            else:
+                direct_cost_by_cow[cid] = direct_cost_by_cow.get(cid, 0.0) + amt
+        elif _is_youngstock(row):
+            if kind == "income":
+                youngstock_income += amt
+            else:
+                youngstock_cost += amt
+        else:
+            if kind == "income":
+                shared_herd_income += amt
+            else:
+                shared_herd_cost += amt
+
+    litres_total = sum(float(p.get("liters") or 0.0) for p in filtered_payments)
+    estimated_total = sum(_milk_estimated(p) for p in filtered_payments)
+    recognized_total = sum(_milk_recognized(p) for p in filtered_payments)
+    weighted_price = (estimated_total / litres_total) if litres_total else 0.0
+    recognized_per_liter = (recognized_total / litres_total) if litres_total else 0.0
+
+    cow_count = len(cows or [])
+    alloc_cost_each = (shared_herd_cost / cow_count) if cow_count > 0 else 0.0
+    alloc_inc_each = (shared_herd_income / cow_count) if cow_count > 0 else 0.0
+
+    margins = []
+    total_milk_rev = 0.0
+    total_other_rev = 0.0
+    total_direct_cost = 0.0
+    total_milked_liters = 0.0
+
+    for cow in cows or []:
+        cid = int(cow["id"])
+        milk_rows = db.cow_milk_rows(cow["number"])
+        milked_in_range = sum(
+            float(r.get("liters") or 0.0)
+            for r in milk_rows
+            if _in_range(r.get("day"), date_from, date_to)
+        )
+        paid_month_liters = sum(
+            float(r.get("liters") or 0.0)
+            for r in milk_rows
+            if _in_range(r.get("day"), date_from, date_to)
+            and (r.get("day") or "")[:7] in paid_months
+        ) if paid_months else milked_in_range
+
+        liters = paid_month_liters
+        milk_rev = liters * recognized_per_liter if paid_months else 0.0
+        direct_inc = direct_income_by_cow.get(cid, 0.0)
+        other_rev = direct_inc + alloc_inc_each
+        rev = milk_rev + other_rev
+
+        direct_cost = direct_cost_by_cow.get(cid, 0.0)
+        total_cost = direct_cost + alloc_cost_each
+
+        total_milk_rev += milk_rev
+        total_other_rev += other_rev
+        total_direct_cost += direct_cost
+        total_milked_liters += milked_in_range
+
+        margins.append({
+            "id": cow["id"],
+            "number": cow["number"],
+            "liters": round(liters, 2),
+            "milked_liters": round(milked_in_range, 2),
+            "milk_revenue": round(milk_rev, 2),
+            "other_revenue": round(other_rev, 2),
+            "revenue": round(rev, 2),
+            "direct_cost": round(direct_cost, 2),
+            "allocated_cost": round(alloc_cost_each, 2),
+            "cost": round(total_cost, 2),
+            "margin": round(rev - total_cost, 2),
+        })
+
+    summary = {
+        "cow_count": cow_count,
+        "milk_liters_delivered": round(litres_total, 2),
+        "milk_liters_milked": round(total_milked_liters, 2),
+        "total_milk_revenue": round(total_milk_rev, 2),
+        "total_other_revenue": round(total_other_rev, 2),
+        "total_direct_cost": round(total_direct_cost, 2),
+        "total_allocated_herd_cost": round(shared_herd_cost if cow_count > 0 else 0.0, 2),
+        "unassigned_herd_cost": round(shared_herd_cost if cow_count == 0 else 0.0, 2),
+        "allocated_cost_per_cow": round(alloc_cost_each, 2),
+        "shared_herd_income": round(shared_herd_income, 2),
+        "youngstock_cost": round(youngstock_cost, 2),
+        "youngstock_income": round(youngstock_income, 2),
+        "costs_table_cow_expenses": round(costs_table_cow_exp, 2),
+    }
+    return margins, round(weighted_price, 2), summary
 
 
 def compute_cow_margins(
@@ -34,56 +221,19 @@ def compute_cow_margins(
     cows: list[dict],
     date_from: str | None = None,
     date_to: str | None = None,
+    costs_rows: list[dict] | None = None,
 ) -> tuple[list[dict], float]:
-    """Calcule la marge brute par vache sur les mois payés."""
-    filtered_payments = [p for p in (payments or []) if _in_range(p.get("day"), date_from, date_to)]
-    paid_months = {p["day"][:7] for p in filtered_payments if p.get("day")}
-    costs_by_cow: dict[int, float] = {}
-    for row in tx or []:
-        if _norm_tx_type(row.get("tx_type")) == "income":
-            continue
-        scope, a_code, _ = _norm_scope(row.get("scope"), row.get("animal_type_code"), row.get("crop_type_code"))
-        if scope != "species" or (a_code and a_code != "cows"):
-            continue
-        day = row.get("day") or ""
-        if not _in_range(day, date_from, date_to):
-            continue
-        if paid_months and day[:7] not in paid_months:
-            continue
-        if not paid_months:
-            continue
-        key = row.get("animal_id") if row.get("animal_type") == "cow" else None
-        if key is None and row.get("cow_number"):
-            cow = next((c for c in cows if c["number"] == row["cow_number"]), None)
-            key = cow["id"] if cow else None
-        if key is not None:
-            costs_by_cow[int(key)] = costs_by_cow.get(int(key), 0.0) + float(row.get("amount") or 0.0)
-
-    litres_total = sum(float(p.get("liters") or 0.0) for p in filtered_payments)
-    estimated_total = sum(_milk_estimated(p) for p in filtered_payments)
-    recognized_total = sum(_milk_recognized(p) for p in filtered_payments)
-    weighted_price = (estimated_total / litres_total) if litres_total else 0.0
-    recognized_per_liter = (recognized_total / litres_total) if litres_total else 0.0
-
-    margins = []
-    for cow in cows:
-        liters = sum(
-            float(r.get("liters") or 0.0)
-            for r in db.cow_milk_rows(cow["number"])
-            if _in_range(r.get("day"), date_from, date_to)
-            and (r.get("day") or "")[:7] in paid_months
-        )
-        revenue = liters * recognized_per_liter
-        cost = costs_by_cow.get(int(cow["id"]), 0.0)
-        margins.append({
-            "id": cow["id"],
-            "number": cow["number"],
-            "liters": round(liters, 2),
-            "revenue": round(revenue, 2),
-            "cost": round(cost, 2),
-            "margin": round(revenue - cost, 2),
-        })
-    return margins, round(weighted_price, 2)
+    """Calcule la marge brute par vache (signature historique à 2 valeurs)."""
+    margins, weighted_price, _ = compute_cow_margins_with_summary(
+        db,
+        payments,
+        tx,
+        cows,
+        date_from=date_from,
+        date_to=date_to,
+        costs_rows=costs_rows,
+    )
+    return margins, weighted_price
 
 
 def compute_reconciled_financials(
@@ -102,6 +252,33 @@ def compute_reconciled_financials(
     raw_costs = db.rows("costs", "date DESC, id DESC")
     raw_payments = db.rows("milk_center_payments", "day DESC, id DESC")
 
+    # Métadonnées des relevés de production déjà synchronisés vers transactions (évite tout double comptage)
+    linked_prod_by_tx_id: dict[int, dict[str, Any]] = {}
+    unlinked_prod_count = 0
+    try:
+        for pr in db.con.execute(
+            "SELECT id, transaction_id, animal_type_code, metric_key, metric_type FROM species_production_logs"
+        ).fetchall():
+            pr_d = dict(pr)
+            tid = pr_d.get("transaction_id")
+            if tid not in (None, "", 0, "0"):
+                try:
+                    linked_prod_by_tx_id[int(tid)] = pr_d
+                except (TypeError, ValueError):
+                    pass
+            else:
+                unlinked_prod_count += 1
+    except sqlite3.OperationalError:
+        pass
+
+    unlinked_harvests_count = 0
+    try:
+        unlinked_harvests_count = int(
+            db.con.execute("SELECT COUNT(*) FROM crop_harvests").fetchone()[0] or 0
+        )
+    except sqlite3.OperationalError:
+        pass
+
     names, herd_label = _animal_names(db, is_ar=is_ar)
     ref_today = (today or date.today()).isoformat()
 
@@ -111,6 +288,10 @@ def compute_reconciled_financials(
     tx_expense_total = 0.0
     costs_income_total = 0.0
     costs_expense_total = 0.0
+    costs_paid_income_total = 0.0
+    costs_unpaid_income_total = 0.0
+    costs_paid_expense_total = 0.0
+    costs_unpaid_expense_total = 0.0
     tx_income_count = 0
     tx_expense_count = 0
 
@@ -129,6 +310,19 @@ def compute_reconciled_financials(
     domain_rev: dict[str, float] = {k: 0.0 for k in _DOMAIN_KEYS}
     domain_counts: dict[str, int] = {k: 0 for k in _DOMAIN_KEYS}
 
+    rev_stream_totals: dict[str, float] = {k: 0.0 for k in _REVENUE_STREAM_KEYS}
+    rev_stream_cash: dict[str, float] = {k: 0.0 for k in _REVENUE_STREAM_KEYS}
+    rev_stream_counts: dict[str, int] = {k: 0 for k in _REVENUE_STREAM_KEYS}
+    rev_substream_totals: dict[str, float] = {
+        "milk_center": 0.0,
+        "milk_direct": 0.0,
+        "meat": 0.0,
+        "live_animals": 0.0,
+        "organic_fertilizer": 0.0,
+        "crops": 0.0,
+        "other_income": 0.0,
+    }
+
     energy_totals = {"solar": 0.0, "fuel": 0.0, "other": 0.0}
     energy_monthly_map: dict[str, dict[str, float]] = {}
     energy_rows: list[dict[str, Any]] = []
@@ -142,6 +336,8 @@ def compute_reconciled_financials(
     cows_cat_totals = {"feed": 0.0, "vet": 0.0, "insemination": 0.0, "bedding": 0.0, "other": 0.0}
     cows_rows: list[dict[str, Any]] = []
     cows_tx_income = 0.0
+    cows_cross_domain_exp = 0.0
+    cows_cross_domain_rev = 0.0
 
     livestock_rows: list[dict[str, Any]] = []
     custom_rows: list[dict[str, Any]] = []
@@ -158,6 +354,13 @@ def compute_reconciled_financials(
     overdue_count = 0
     recurring_count = 0
     recurring_monthly_total = 0.0
+
+    all_due_total = 0.0
+    all_unpaid_count = 0
+    all_overdue_total = 0.0
+    all_overdue_count = 0
+    all_recurring_count = 0
+    all_recurring_monthly_total = 0.0
 
     def _accumulate(
         day_val: str,
@@ -214,6 +417,14 @@ def compute_reconciled_financials(
             domain_exp[domain] = domain_exp.get(domain, 0.0) + amt
         domain_counts[domain] = domain_counts.get(domain, 0) + 1
 
+    def _accumulate_revenue_stream(stream_key: str, substream: str, amt: float, cash_amt: float) -> None:
+        sk = stream_key if stream_key in rev_stream_totals else "crops_other"
+        rev_stream_totals[sk] += amt
+        rev_stream_cash[sk] += cash_amt
+        rev_stream_counts[sk] += 1
+        if substream in rev_substream_totals:
+            rev_substream_totals[substream] += amt
+
     def _record_domain_detail(
         domain: str,
         subdomain: str,
@@ -222,7 +433,7 @@ def compute_reconciled_financials(
         day_val: str,
         entry: dict[str, Any],
     ) -> None:
-        nonlocal cows_tx_income
+        nonlocal cows_tx_income, cows_cross_domain_exp, cows_cross_domain_rev
         ym = str(day_val or "")[:7] or "—"
         if domain == "energy":
             if tx_type == "expense":
@@ -248,6 +459,11 @@ def compute_reconciled_financials(
 
         if entry.get("scope") == "species":
             if entry.get("animal_type_code") in (None, "", "cows"):
+                if domain != "livestock":
+                    if tx_type == "income":
+                        cows_cross_domain_rev += amt
+                    else:
+                        cows_cross_domain_exp += amt
                 if tx_type == "income":
                     cows_tx_income += amt
                 else:
@@ -283,11 +499,14 @@ def compute_reconciled_financials(
         milk_paid_total += paid
         milk_recognized_total += rec
         _accumulate(day_val, "income", rec, "species", "cows", None, "livestock")
+        _accumulate_revenue_stream("milk", "milk_center", rec, paid)
         filtered_payments.append({
             **p,
             "estimated": round(est, 2),
             "recognized": round(rec, 2),
             "unpaid": round(max(0.0, est - paid), 2),
+            "revenue_stream": "milk",
+            "revenue_substream": "milk_center",
         })
 
     # 2. Ledger transactions (séparation stricte tx_type income vs expense)
@@ -304,10 +523,26 @@ def compute_reconciled_financials(
         amt = float(row.get("amount") or 0.0)
         cat = str(row.get("category") or "other")
         domain, subdomain = classify_domain(row, scope=scope, a_code=a_code, c_code=c_code)
+        rev_stream = None
+        rev_substream = None
         if tx_type == "income":
             tx_income_total += amt
             tx_income_count += 1
             income_by_category[cat] = income_by_category.get(cat, 0.0) + amt
+            try:
+                tx_rid = int(row.get("id")) if row.get("id") not in (None, "") else None
+            except (TypeError, ValueError):
+                tx_rid = None
+            lp = linked_prod_by_tx_id.get(tx_rid) if tx_rid is not None else None
+            rev_stream, rev_substream = classify_revenue_stream(
+                row,
+                source_table="transactions",
+                scope=scope,
+                a_code=a_code,
+                c_code=c_code,
+                linked_production=lp,
+            )
+            _accumulate_revenue_stream(rev_stream, rev_substream, amt, amt)
         else:
             tx_expense_total += amt
             tx_expense_count += 1
@@ -323,6 +558,8 @@ def compute_reconciled_financials(
             "crop_type_code": c_code,
             "domain": domain,
             "subdomain": subdomain,
+            "revenue_stream": rev_stream,
+            "revenue_substream": rev_substream,
             "payment_status": "paid",
             "is_unpaid": False,
             "is_overdue": False,
@@ -338,46 +575,73 @@ def compute_reconciled_financials(
         filtered_tx.append(enriched)
         _record_domain_detail(domain, subdomain, tx_type, amt, day_val, enriched)
 
-    # 3. Table costs (table indépendante des transactions, avec respect de tx_type, scope, échéance, récurrence)
+    # 3. Table costs (table indépendante des transactions, avec respect de tx_type, scope, échéance, récurrence, paiement partiel)
     for row in raw_costs:
-        day_val = row.get("date") or ""
-        if not _in_range(day_val, date_from, date_to):
-            continue
         scope, a_code, c_code = _norm_scope(
             row.get("scope"), row.get("animal_type_code"), row.get("crop_type_code")
         )
         if not _scope_matches(scope, a_code, c_code, scope_filter, species_code, crop_code):
             continue
+
+        day_val = row.get("date") or ""
         tx_type = _norm_tx_type(row.get("tx_type"))
         amt = float(row.get("amount") or 0.0)
+        paid_amt, remaining_amt, p_status = _cost_payment_breakdown(row)
+        due_dt = _norm_date(row.get("due_date"))
+        is_rec = 1 if int(row.get("is_recurring") or 0) else 0
+        rec_int = _norm_recurrence(row.get("recurrence_interval"))
+        is_unpaid = tx_type == "expense" and p_status in _UNPAID_STATUSES and (remaining_amt > 0 or amt == 0)
+        is_overdue = is_unpaid and bool(due_dt) and due_dt < ref_today
+
+        # Suivi global sur le périmètre (hors filtre de date) pour signaler les factures/modèles masqués
+        if is_unpaid:
+            all_due_total += remaining_amt
+            all_unpaid_count += 1
+        if is_overdue:
+            all_overdue_total += remaining_amt
+            all_overdue_count += 1
+        if is_rec and tx_type == "expense":
+            all_recurring_count += 1
+            all_recurring_monthly_total += amt * _monthly_factor(rec_int)
+
+        if not _in_range(day_val, date_from, date_to):
+            continue
+
         cat = str(row.get("category") or "other").lower()
         custom_cat = str(row.get("custom_category") or "").strip()
         subcat = str(row.get("subcategory") or "").strip()
         title = str(row.get("title") or "").strip()
-        p_status = _norm_payment_status(row.get("payment_status"))
-        due_dt = _norm_date(row.get("due_date"))
-        is_rec = 1 if int(row.get("is_recurring") or 0) else 0
-        rec_int = _norm_recurrence(row.get("recurrence_interval"))
         domain, subdomain = classify_domain(row, scope=scope, a_code=a_code, c_code=c_code)
 
-        is_unpaid = tx_type == "expense" and p_status in _UNPAID_STATUSES
-        is_overdue = is_unpaid and bool(due_dt) and due_dt < ref_today
-
         if is_unpaid:
-            due_total += amt
+            due_total += remaining_amt
             unpaid_count += 1
         if is_overdue:
-            overdue_total += amt
+            overdue_total += remaining_amt
             overdue_count += 1
         if is_rec and tx_type == "expense":
             recurring_count += 1
             recurring_monthly_total += amt * _monthly_factor(rec_int)
 
+        rev_stream = None
+        rev_substream = None
         if tx_type == "income":
             costs_income_total += amt
+            costs_paid_income_total += paid_amt
+            costs_unpaid_income_total += remaining_amt
             income_by_category[cat] = income_by_category.get(cat, 0.0) + amt
+            rev_stream, rev_substream = classify_revenue_stream(
+                row,
+                source_table="costs",
+                scope=scope,
+                a_code=a_code,
+                c_code=c_code,
+            )
+            _accumulate_revenue_stream(rev_stream, rev_substream, amt, paid_amt)
         else:
             costs_expense_total += amt
+            costs_paid_expense_total += paid_amt
+            costs_unpaid_expense_total += remaining_amt
             expense_cost_rows.append(row)
         _accumulate(day_val, tx_type, amt, scope, a_code, c_code, domain)
 
@@ -392,11 +656,16 @@ def compute_reconciled_financials(
             "crop_type_code": c_code,
             "domain": domain,
             "subdomain": subdomain,
+            "revenue_stream": rev_stream,
+            "revenue_substream": rev_substream,
             "title": title,
             "subcategory": subcat,
             "custom_category": custom_cat,
             "category_label": cat_label,
             "payment_status": p_status,
+            "amount_paid": paid_amt,
+            "paid_amount": paid_amt,
+            "remaining_amount": remaining_amt,
             "due_date": due_dt,
             "is_recurring": is_rec,
             "recurrence_interval": rec_int,
@@ -475,7 +744,9 @@ def compute_reconciled_financials(
     milk_unpaid = round(max(0.0, milk_estimated_total - milk_paid_total), 2)
     milk_pay_rate = round((milk_paid_total / milk_estimated_total) * 100.0, 1) if milk_estimated_total > 0 else 0.0
     tx_income_combined = round(tx_income_total + costs_income_total, 2)
-    total_cash_in = round(milk_paid_total + tx_income_combined, 2)
+    total_cash_in = round(milk_paid_total + tx_income_total + costs_paid_income_total, 2)
+    total_cash_out = round(tx_expense_total + costs_paid_expense_total, 2)
+    cash_net_r = round(total_cash_in - total_cash_out, 2)
 
     domain_summary = {}
     domain_distribution = []
@@ -565,6 +836,8 @@ def compute_reconciled_financials(
         "total_revenue": cows_rev_total,
         "profit": round(cows_rev_total - cows_exp_total, 2),
         "cost_per_liter": round(cows_exp_total / milk_liters, 2) if milk_liters > 0 else 0.0,
+        "cross_domain_expenses": round(cows_cross_domain_exp, 2),
+        "cross_domain_revenue": round(cows_cross_domain_rev, 2),
         "rows": cows_rows[:120],
     }
 
@@ -577,6 +850,12 @@ def compute_reconciled_financials(
     }
 
     due_costs.sort(key=lambda r: (0 if r.get("due_date") else 1, r.get("due_date") or "9999-12-31", str(r.get("entry_date") or "")))
+    period_filtered = bool(date_from or date_to)
+    hidden_due_count = max(0, all_unpaid_count - unpaid_count) if period_filtered else 0
+    hidden_due_total = round(max(0.0, all_due_total - due_total), 2) if period_filtered else 0.0
+    hidden_overdue_count = max(0, all_overdue_count - overdue_count) if period_filtered else 0
+    hidden_recurring_count = max(0, all_recurring_count - recurring_count) if period_filtered else 0
+    hidden_recurring_monthly = round(max(0.0, all_recurring_monthly_total - recurring_monthly_total), 2) if period_filtered else 0.0
     payables_summary = {
         "due_total": round(due_total, 2),
         "unpaid_count": unpaid_count,
@@ -585,6 +864,18 @@ def compute_reconciled_financials(
         "recurring_count": recurring_count,
         "recurring_monthly_total": round(recurring_monthly_total, 2),
         "milk_receivable": milk_unpaid,
+        "period_filtered": period_filtered,
+        "all_due_total": round(all_due_total, 2),
+        "all_unpaid_count": all_unpaid_count,
+        "all_overdue_total": round(all_overdue_total, 2),
+        "all_overdue_count": all_overdue_count,
+        "all_recurring_count": all_recurring_count,
+        "all_recurring_monthly_total": round(all_recurring_monthly_total, 2),
+        "hidden_due_count": hidden_due_count,
+        "hidden_due_total": hidden_due_total,
+        "hidden_overdue_count": hidden_overdue_count,
+        "hidden_recurring_count": hidden_recurring_count,
+        "hidden_recurring_monthly_total": hidden_recurring_monthly,
         "due_costs": due_costs[:80],
     }
 
@@ -601,18 +892,72 @@ def compute_reconciled_financials(
         "tx_income": tx_income_combined,
         "tx_expense": round(tx_expense_total, 2),
         "costs_expense": round(costs_expense_total, 2),
+        "costs_paid_expense": round(costs_paid_expense_total, 2),
+        "costs_unpaid_expense": round(costs_unpaid_expense_total, 2),
+        "costs_paid_income": round(costs_paid_income_total, 2),
+        "costs_unpaid_income": round(costs_unpaid_income_total, 2),
         "tx_income_count": tx_income_count,
         "tx_expense_count": tx_expense_count,
         "costs_count": len(filtered_costs),
         "total_revenue": total_rev_r,
         "total_cash_in": total_cash_in,
+        "total_cash_out": total_cash_out,
         "total_expenses": total_exp_r,
         "net_profit": profit_r,
-        "cash_net": round(total_cash_in - total_exp_r, 2),
+        "cash_net": cash_net_r,
+        "accrual_vs_cash_gap": round(profit_r - cash_net_r, 2),
         "margin_pct": margin_pct,
         "payables_due": payables_summary["due_total"],
         "overdue_count": overdue_count,
     }
+
+    revenue_streams_map: dict[str, dict[str, Any]] = {}
+    revenue_distribution: list[dict[str, Any]] = []
+    for sk in _REVENUE_STREAM_KEYS:
+        meta = _REVENUE_STREAM_META[sk]
+        s_amt = round(rev_stream_totals.get(sk, 0.0), 2)
+        s_cash = round(rev_stream_cash.get(sk, 0.0), 2)
+        s_pct = round((s_amt / total_rev_r) * 100.0, 1) if total_rev_r > 0 else 0.0
+        entry_s = {
+            "key": sk,
+            "stream": sk,
+            "label_fr": meta["label_fr"],
+            "label_ar": meta["label_ar"],
+            "color": meta["color"],
+            "amount": s_amt,
+            "cash_in": s_cash,
+            "share_pct": s_pct,
+            "count": rev_stream_counts.get(sk, 0),
+        }
+        revenue_streams_map[sk] = entry_s
+        revenue_distribution.append(entry_s)
+
+    revenue_summary = {
+        "total_revenue": total_rev_r,
+        "total_cash_in": total_cash_in,
+        "streams": revenue_streams_map,
+        "distribution": revenue_distribution,
+        "sub_breakdown": {k: round(v, 2) for k, v in rev_substream_totals.items()},
+        "excluded_indicative": {
+            "unlinked_production_logs": unlinked_prod_count,
+            "unrecorded_harvests": unlinked_harvests_count,
+            "warehouse_movements_ignored": True,
+            "internal_feed_deductions_ignored": True,
+        },
+    }
+
+    financial_status = compute_financial_status(
+        total_revenue=total_rev_r,
+        total_expenses=total_exp_r,
+        net_profit=profit_r,
+        margin_pct=margin_pct,
+        cash_net=cash_net_r,
+        cash_in=total_cash_in,
+        cash_out=total_cash_out,
+        revenue_streams=revenue_distribution,
+        domain_distribution=domain_distribution,
+        payables_summary=payables_summary,
+    )
 
     return {
         "date_from": date_from,
@@ -626,6 +971,8 @@ def compute_reconciled_financials(
         "margin_pct": margin_pct,
         "weighted_price": weighted_price,
         "cash_summary": cash_summary,
+        "revenue_summary": revenue_summary,
+        "financial_status": financial_status,
         "months_asc": months_asc,
         "months_desc": months_desc,
         "trend_points": trend_points,
@@ -674,16 +1021,20 @@ def compute_finance_ledger(
     )
     cows = db.rows("cows")
     if _scope_matches("species", "cows", None, scope_filter, species_code, crop_code):
-        margins, _ = compute_cow_margins(
+        margins, _, cow_margins_summary = compute_cow_margins_with_summary(
             db,
             core["payments"],
             core["transactions"],
             cows,
             date_from=df,
             date_to=dt,
+            costs_rows=core["cost_rows"],
         )
     else:
         margins = []
+        cow_margins_summary = {}
+
+    cows_summary = {**core["cows_summary"], "margins_summary": cow_margins_summary}
 
     return {
         "days": norm_days,
@@ -695,6 +1046,7 @@ def compute_finance_ledger(
         "trend_points": core["trend_points"],
         "payments": core["payments"],
         "margins": margins,
+        "cow_margins_summary": cow_margins_summary,
         "transactions": core["transactions"],
         "cost_rows": core["cost_rows"],
         "custom_rows": core["custom_rows"],
@@ -707,10 +1059,12 @@ def compute_finance_ledger(
         "energy_summary": core["energy_summary"],
         "crops_summary": core["crops_summary"],
         "operations_summary": core["operations_summary"],
-        "cows_summary": core["cows_summary"],
+        "cows_summary": cows_summary,
         "livestock_summary": core["livestock_summary"],
         "payables_summary": core["payables_summary"],
         "cash_summary": core["cash_summary"],
+        "revenue_summary": core["revenue_summary"],
+        "financial_status": core["financial_status"],
         "weighted_price": core["weighted_price"],
         "totals": {
             "revenue": core["revenue"],
@@ -719,6 +1073,8 @@ def compute_finance_ledger(
             "margin": core["profit"],
             "profit": core["profit"],
             "margin_pct": core["margin_pct"],
+            "cash_net": core["cash_summary"]["cash_net"],
+            "status": core["financial_status"]["status"],
         },
     }
 
@@ -773,6 +1129,8 @@ def compute_production_costs(
         "months": core["months_asc"],
         "trend_points": core["trend_points"],
         "cash_summary": core["cash_summary"],
+        "revenue_summary": core["revenue_summary"],
+        "financial_status": core["financial_status"],
     }
 
 
@@ -819,6 +1177,8 @@ def compute_scoped_analytics(
         "livestock_summary": core["livestock_summary"],
         "payables_summary": core["payables_summary"],
         "cash_summary": core["cash_summary"],
+        "revenue_summary": core["revenue_summary"],
+        "financial_status": core["financial_status"],
         "transactions_by_category": core["transactions_by_category"],
         "income_by_category": core["income_by_category"],
         "service_totals": core["service_totals"],
@@ -828,9 +1188,13 @@ def compute_scoped_analytics(
 def reconciliation_notes() -> dict[str, str]:
     """Notes d'alignement entre ``finance``, ``costs`` et ``finance_analytics``."""
     return {
-        "source_of_truth": "compute_reconciled_financials() dans Financial management/backend/analytics.py",
+        "source_of_truth": "compute_reconciled_financials() dans Financial management/backend/reconciliation.py",
         "tx_type_rule": "transactions et costs séparent strictement tx_type='income' (recettes) et tx_type='expense' (dépenses).",
         "milk_center_payments": "Revenu lait reconnu = amount_paid si > 0 sinon litres*prix/L (scope species:cows), avec suivi séparé estimé vs encaissé vs reste dû dans cash_summary.",
+        "revenue_streams": "Chaque recette (milk_center_payments, transactions income, costs income) est ventilée sans chevauchement en 4 flux exclusifs : milk, meat_live_animals, organic_fertilizer, crops_other.",
+        "financial_status": "Statut de performance : succeeding (résultat > 0, marge >= 10%, trésorerie >= 0), at_risk (proche équilibre / marge < 10% / trésorerie négative / sans activité), failing (résultat net < 0).",
+        "cash_vs_accrual": "cash_net = total_cash_in - total_cash_out (seules les charges payées ou partiellement payées sortent en trésorerie), distinct du résultat net comptable (revenue - expenses).",
+        "cow_margins": "Marges par vache = lait reconnu + recettes vache - (coûts directs vache + part allouée des coûts troupeau issus de transactions et costs, hors jeunes bovins).",
         "domain_partition": "Chaque dépense est classée dans un unique domaine (livestock, crops_seeds, operations, energy, custom) afin que la somme égale exactement total_expenses.",
-        "costs_and_double_counting": "costs s'additionne aux transactions sans chevauchement ; les journaux indicatifs (Fourrages, species_*_logs, farm_personnel) ne sont jamais additionnés.",
+        "costs_and_double_counting": "costs s'additionne aux transactions sans chevauchement ; les mouvements de stock entrepôt, consommations internes d'aliments, récoltes non vendues et journaux indicatifs non liés (species_*_logs, farm_personnel) ne sont jamais additionnés aux recettes.",
     }

@@ -126,6 +126,26 @@ class FinancialManagementMixin:
         if p_status not in schema.PAYMENT_STATUS_CHOICES:
             p_status = "paid"
 
+        raw_paid = payload.get("amount_paid")
+        paid_amt: float | None = None
+        if p_status == "paid":
+            paid_amt = round(amount, 2)
+        elif p_status in ("unpaid", "pending"):
+            paid_amt = 0.0
+        else:  # partial
+            if raw_paid not in (None, ""):
+                try:
+                    parsed_paid = float(raw_paid)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Le montant payé est invalide.") from exc
+                if parsed_paid < 0:
+                    raise ValueError("Le montant payé ne peut pas être négatif.")
+                if amount > 0 and parsed_paid >= amount:
+                    p_status = "paid"
+                    paid_amt = round(amount, 2)
+                else:
+                    paid_amt = round(min(amount, parsed_paid), 2)
+
         rec_int = str(payload.get("recurrence_interval") or "monthly").strip().lower()
         if rec_int not in schema.RECURRENCE_INTERVAL_CHOICES:
             rec_int = "monthly"
@@ -147,6 +167,7 @@ class FinancialManagementMixin:
             "crop_type_code": c_code,
             "animal_group_code": str(payload.get("animal_group_code") or "").strip() or None,
             "payment_status": p_status,
+            "amount_paid": paid_amt,
             "due_date": due_str,
             "is_recurring": is_rec,
             "recurrence_interval": rec_int,
@@ -170,13 +191,32 @@ class FinancialManagementMixin:
         return True
 
     @expose
-    def mark_cost_paid(self, row_id: int, payment_status: str = "paid") -> bool:
-        """Met à jour le statut de paiement d'un coût."""
+    def mark_cost_paid(
+        self,
+        row_id: int,
+        payment_status: str = "paid",
+        amount_paid: float | None = None,
+    ) -> bool:
+        """Met à jour le statut de paiement (et montant payé) d'un coût."""
         rid = int(row_id)
         status = str(payment_status or "paid").strip().lower()
         if status not in schema.PAYMENT_STATUS_CHOICES:
             raise ValueError("Statut de paiement invalide.")
-        if not self.db.con.execute("SELECT 1 FROM costs WHERE id=?", (rid,)).fetchone():
+        row = self.db.con.execute("SELECT id, amount FROM costs WHERE id=?", (rid,)).fetchone()
+        if not row:
             raise ValueError("Coût introuvable.")
-        self.db.update("costs", rid, {"payment_status": status})
+        amt = max(0.0, float(row["amount"] or 0.0))
+        patch: dict[str, object] = {"payment_status": status}
+        if status == "paid":
+            patch["amount_paid"] = round(amt, 2)
+        elif status in ("unpaid", "pending"):
+            patch["amount_paid"] = 0.0
+        elif amount_paid not in (None, ""):
+            parsed_paid = max(0.0, float(amount_paid))
+            if amt > 0 and parsed_paid >= amt:
+                patch["payment_status"] = "paid"
+                patch["amount_paid"] = round(amt, 2)
+            else:
+                patch["amount_paid"] = round(min(amt, parsed_paid), 2)
+        self.db.update("costs", rid, patch)
         return True

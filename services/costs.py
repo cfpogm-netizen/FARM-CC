@@ -69,14 +69,22 @@ def cost_totals(cost_rows, categories=None):
     wanted = tuple(categories) if categories else COST_CATEGORIES
     totals = {category: 0.0 for category in wanted}
     for row in cost_rows or []:
+        if not isinstance(row, dict):
+            continue
         if str(row.get("tx_type") or "expense").strip().lower() == "income":
             continue
-        category = str(row.get("category") or "other").lower()
+        category = str(row.get("category") or "").strip().lower() or "other"
         if category not in totals:
             totals[category] = 0.0
-        totals[category] += float(row.get("amount") or 0.0)
+        raw_amount = row.get("amount")
+        try:
+            amount = float(raw_amount if raw_amount not in (None, "") else 0.0)
+        except (TypeError, ValueError):
+            amount = 0.0
+        totals[category] += amount
     grand_total = sum(totals.values())
-    return {"by_category": totals, "total": round(grand_total, 2)}
+    rounded = {cat: round(val, 2) for cat, val in totals.items()}
+    return {"by_category": rounded, "total": round(grand_total, 2)}
 
 
 def cost_per_cow_per_day(total_cost, head_count, days):

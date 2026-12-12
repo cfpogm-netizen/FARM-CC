@@ -24,7 +24,9 @@ COST_CATEGORIES = {
     "feed": "Alimentation", "vet": "Vétérinaire", "labor": "Main-d'œuvre",
     "energy": "Énergie", "bedding": "Litière", "seeds": "Semences",
     "inputs": "Intrants agricoles", "maintenance": "Maintenance & équipement",
-    "custom": "Coût personnalisé", "other": "Autre",
+    "milk_sale": "Vente de lait", "meat_sale": "Vente de viande",
+    "animal_sale": "Vente d'animaux vivants", "fertilizer_sale": "Vente d'engrais organique",
+    "crop_sale": "Vente de culture", "custom": "Coût personnalisé", "other": "Autre",
 }
 PAYMENT_STATUS_CHOICES = {
     "paid": "Payé",
@@ -38,7 +40,10 @@ RECURRENCE_INTERVAL_CHOICES = {
     "annual": "Annuel",
     "weekly": "Hebdomadaire",
 }
-TRANSACTION_CATEGORIES = ["Aliment", "Vétérinaire", "Insémination", "Main-d'œuvre", "Autre"]
+TRANSACTION_CATEGORIES = [
+    "Aliment", "Vétérinaire", "Insémination", "Main-d'œuvre",
+    "Vente de lait", "Viande & Animaux vivants", "Engrais organique", "Vente de culture", "Autre",
+]
 ANIMAL_KINDS = {"cow": "Vache", "heifer": "Génisse", "calf": "Veau", "herd": "Troupeau"}
 TASK_DONE = {0: "À faire", 1: "Terminée"}
 
@@ -121,6 +126,7 @@ SPECS: dict[str, dict] = {
             _f("crop_type_code", "Culture (code)"),
             _f("animal_group_code", "Groupe / catégorie / parc"),
             _f("payment_status", "Statut de paiement", "choice", choices=_choices(PAYMENT_STATUS_CHOICES), default="paid"),
+            _f("amount_paid", "Montant payé (DA)", "float", min=0),
             _f("due_date", "Échéance", "date"),
             _f("is_recurring", "Coût mensuel / récurrent", "bool", default=0),
             _f("recurrence_interval", "Fréquence", "choice", choices=_choices(RECURRENCE_INTERVAL_CHOICES), default="monthly"),
@@ -786,6 +792,8 @@ def _post_coerce(table: str, data: dict) -> dict:
     if table == "costs":
         if data.get("amount") is not None and data["amount"] < 0:
             raise ValueError("Le montant ne peut pas être négatif.")
+        if data.get("amount_paid") is not None and data["amount_paid"] < 0:
+            raise ValueError("Le montant payé ne peut pas être négatif.")
     elif table == "feeds":
         if data.get("qty") is not None and data["qty"] < 0:
             raise ValueError("La quantité ne peut pas être négative.")

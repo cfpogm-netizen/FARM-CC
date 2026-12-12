@@ -82,6 +82,7 @@
     management: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
     drop: '<path d="M12 3s6 6.5 6 11a6 6 0 1 1-12 0c0-4.5 6-11 6-11z"/>',
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
     /* Production & management icons (menus personnalisables) */
     eggs: '<path d="M12 3c3 0 6 5.5 6 10a6 6 0 0 1-12 0c0-4.5 3-10 6-10z"/><path d="M9.500 13a2.500 2.500 0 0 0 2.500 2.500"/>',
     honey: '<path d="M6 9h12l-1 10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M5 9l2-4h10l2 4"/><path d="M9.500 5l1 4M14.500 5l-1 4"/>',

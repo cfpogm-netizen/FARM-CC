@@ -12,7 +12,10 @@
   function catLabel(k) {
     const map = Object.assign({
       milk_sale: 'Vente de lait',
-      animal_sale: 'Vente animal',
+      meat_sale: 'Vente de viande',
+      animal_sale: 'Vente d’animaux vivants',
+      live_animal_sale: 'Vente d’animaux vivants',
+      fertilizer_sale: 'Vente d’engrais organique',
       crop_sale: 'Vente culture',
       feed: 'Alimentation',
       vet: 'Vétérinaire',
@@ -109,7 +112,17 @@
         const sc = x.scope || 'species';
         return sc === 'species' && (!x.animal_type_code || x.animal_type_code === 'cows');
       });
+      const cowCostRows = (d.cost_rows || []).filter(x => {
+        const sc = x.scope || 'species';
+        return sc === 'species' && (!x.animal_type_code || x.animal_type_code === 'cows');
+      });
+      const cowEntries = [
+        ...cowTx.map(x => ({ date: x.day, tx_type: x.tx_type, category: x.category, desc: x.description, amount: x.amount })),
+        ...cowCostRows.map(c => ({ date: c.date, tx_type: c.tx_type, category: c.category, desc: c.title || c.notes, amount: c.amount })),
+      ].sort((a, z) => String(z.date || '').localeCompare(String(a.date || '')));
       const margins = d.margins || [];
+      const ms = d.cow_margins_summary || (d.cows_summary && d.cows_summary.margins_summary) || {};
+      const hasAlloc = Number(ms.total_allocated_herd_cost || 0) > 0;
       return html`
         <dl class="kpi-strip four">
           <div><dt>${t('Recettes')}</dt><dd>${fmt.int(b.revenue)}<small>${t('DA')}</small></dd></div>
@@ -118,21 +131,23 @@
           <div><dt>${t('Marge %')}</dt><dd>${fmt.num(b.margin_pct || 0, 1)}<small>%</small></dd></div>
         </dl>
         ${margins.length ? section(t('Marge par vache'), html`
+          ${hasAlloc ? html`<p class="note" style="margin-top:0">${t('Coûts directs')} : <b>${fmt.int(ms.total_direct_cost || 0)} ${t('DA')}</b> · ${t('Coûts troupeau alloués')} : <b>${fmt.int(ms.total_allocated_herd_cost || 0)} ${t('DA')}</b> (${fmt.int(ms.allocated_cost_per_cow || 0)} ${t('DA')}/${t('vache')})</p>` : ''}
           <div class="table-wrap"><table class="t"><thead><tr>
-            <th>${t('Vache')}</th><th class="n">${t('Litres')}</th><th class="n">${t('Recette')}</th><th class="n">${t('Coût')}</th><th class="n">${t('Marge')}</th>
+            <th>${t('Vache')}</th><th class="n">${t('Litres')}</th><th class="n">${t('Recette')}</th>${hasAlloc ? html`<th class="n">${t('Coût direct')}</th><th class="n">${t('Troupeau')}</th>` : ''}<th class="n">${t('Coût')}</th><th class="n">${t('Marge')}</th>
           </tr></thead><tbody>
             ${margins.slice().sort((a, z) => z.margin - a.margin).slice(0, 12).map(m => html`<tr class="static">
               <td><a class="tag sm p-open" style="pointer-events:auto" href="#/animal/cow/${m.id}">${m.number}</a></td>
               <td class="n">${fmt.num(m.liters)}</td>
               <td class="n">${fmt.int(m.revenue)}</td>
+              ${hasAlloc ? html`<td class="n">${fmt.int(m.direct_cost || 0)}</td><td class="n">${fmt.int(m.allocated_cost || 0)}</td>` : ''}
               <td class="n">${fmt.int(m.cost)}</td>
               <td class="n" style="color:${m.margin < 0 ? 'var(--red)' : 'var(--green)'}">${fmt.int(m.margin)}</td>
             </tr>`)}
           </tbody></table></div>
           ${margins.length > 12 ? html`<div class="toolbar"><button type="button" class="btn small ghost" data-more="fin-margins">${t('Voir tout')} (${margins.length})</button></div>` : ''}
         `) : ''}
-        ${cowTx.length ? section(t('Dernières opérations'), html`<div class="table-wrap"><table class="t"><thead><tr><th>${t('Date')}</th><th>${t('Nature')}</th><th>${t('Catégorie')}</th><th>${t('Description')}</th><th class="n">${t('Montant (DA)')}</th></tr></thead><tbody>
-          ${cowTx.slice(0, 20).map(x => html`<tr class="static"><td>${fmt.date(x.day)}</td><td>${natureBadge(x.tx_type)}</td><td>${t(catLabel(x.category))}</td><td>${x.description || '—'}</td><td class="n">${fmt.int(x.amount)}</td></tr>`)}
+        ${cowEntries.length ? section(t('Dernières opérations'), html`<div class="table-wrap"><table class="t"><thead><tr><th>${t('Date')}</th><th>${t('Nature')}</th><th>${t('Catégorie')}</th><th>${t('Description')}</th><th class="n">${t('Montant (DA)')}</th></tr></thead><tbody>
+          ${cowEntries.slice(0, 20).map(x => html`<tr class="static"><td>${fmt.date(x.date)}</td><td>${natureBadge(x.tx_type)}</td><td>${t(catLabel(x.category))}</td><td>${x.desc || '—'}</td><td class="n">${fmt.int(x.amount)}</td></tr>`)}
         </tbody></table></div>`) : GT.empty(t('Aucune opération'), t('Ajoutez une dépense ou une recette.'))}
         <div class="toolbar">
           <button type="button" class="btn small" data-go="#/fodder">${t('Ouvrir la planification des fourrages')}</button>
@@ -258,7 +273,7 @@
       else body = P.costs._speciesView(d, tab);
       return html`
         <div id="costs-intervention-slot"></div>
-        <div class="tabs" role="tablist" style="margin-bottom:16px">
+        <div class="tabs fm-prod-tabs" role="tablist">
           ${tabs.map(([code, lbl]) => html`<button type="button" role="tab" aria-selected="${tab === code ? 'true' : 'false'}" data-cost-tab="${code}">${lbl}</button>`)}
         </div>
         ${body}`;

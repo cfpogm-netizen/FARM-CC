@@ -20,9 +20,16 @@
       water: 'Eau',
       seeds: 'Semences',
       fertilizer: 'Engrais',
+      compost: 'Compost / Engrais organique',
+      organic_fertilizer: 'Engrais organique / Fumier',
+      organic_waste: 'Fumier / Déchets organiques',
       phytosanitary: 'Phytosanitaire',
       irrigation: 'Irrigation',
       harvest: 'Récolte',
+      milk: 'Vente de lait',
+      meat: 'Vente de viande',
+      live_production: 'Animaux vivants',
+      crop_sale: 'Vente culture',
       wages: 'Salaires / Main-d’œuvre',
       maintenance: 'Maintenance',
       equipment: 'Équipement',
@@ -31,7 +38,10 @@
     if (sub && subMap[sub]) return t(subMap[sub]);
     const catMap = {
       milk_sale: 'Vente de lait',
-      animal_sale: 'Vente animal',
+      meat_sale: 'Vente de viande',
+      animal_sale: 'Vente d’animaux vivants',
+      live_animal_sale: 'Vente d’animaux vivants',
+      fertilizer_sale: 'Vente d’engrais organique',
       crop_sale: 'Vente culture',
       feed: 'Alimentation',
       vet: 'Vétérinaire',
@@ -64,14 +74,17 @@
       partial: ['is-pending', 'Partiel'],
     };
     const [cls, lbl] = map[row.payment_status] || ['is-paid', 'Payé'];
-    return html`<span class="fm-status ${cls}">${t(lbl)}</span>`;
+    const partialInfo = (row.payment_status === 'partial' && Number(row.paid_amount || 0) > 0)
+      ? ` (${fmt.int(row.paid_amount)} / ${fmt.int(row.amount)})`
+      : '';
+    return html`<span class="fm-status ${cls}">${t(lbl)}${partialInfo}</span>`;
   }
 
   function subHeader(title, subtitle, opts) {
     const o = opts || {};
     return html`<div class="fm-subhead">
       <div class="fm-subhead-copy">
-        <button type="button" class="btn small ghost" data-go="#/finance">← ${t('Tableau financier')}</button>
+        <button type="button" class="btn small ghost fm-back-btn" data-go="#/finance"><span>${t('Tableau financier')}</span></button>
         <div>
           <h2 class="fm-subhead-title">${title}</h2>
           <p class="muted fm-subhead-sub">${subtitle}</p>
@@ -79,14 +92,14 @@
       </div>
       <div class="fm-subhead-acts">
         ${o.extraBtns || ''}
-        <button type="button" class="btn small primary" data-open-cost-drawer
+        <button type="button" class="btn small primary fm-subhead-cta" data-open-cost-drawer
           data-preset-domain="${o.domain || 'livestock'}"
           data-preset-scope="${o.scope || 'species'}"
           data-preset-species="${o.species || ''}"
           data-preset-crop="${o.crop || ''}"
           data-preset-category="${o.category || ''}"
           data-preset-subcategory="${o.subcategory || ''}">
-          ${icon('plus')}${o.addLabel || t('Ajouter un coût')}
+          ${icon('plus')}<span>${o.addLabel || t('Ajouter un coût')}</span>
         </button>
       </div>
     </div>`;
@@ -191,20 +204,33 @@
         })}
       </div>
 
-      ${margins.length ? section(t('Marge par vache'), html`
-        <div class="table-wrap"><table class="t"><thead><tr>
-          <th>${t('Vache')}</th><th class="n">${t('Litres')}</th><th class="n">${t('Recette')}</th><th class="n">${t('Coût')}</th><th class="n">${t('Marge')}</th>
-        </tr></thead><tbody>
-          ${margins.slice().sort((a, b) => b.margin - a.margin).slice(0, 12).map(m => html`<tr class="static">
-            <td><a class="tag sm p-open" style="pointer-events:auto" href="#/animal/cow/${m.id}">${m.number}</a></td>
-            <td class="n num">${fmt.num(m.liters)}</td>
-            <td class="n num">${fmt.int(m.revenue)}</td>
-            <td class="n num">${fmt.int(m.cost)}</td>
-            <td class="n num" style="color:${m.margin < 0 ? 'var(--red)' : 'var(--green)'};font-weight:700">${fmt.int(m.margin)}</td>
-          </tr>`)}
-        </tbody></table></div>
-        ${margins.length > 12 ? html`<div class="toolbar">${moreBtn('fin-margins', margins.length, 12)}</div>` : ''}
-      `, `${margins.length}`) : ''}
+      ${margins.length ? (() => {
+        const ms = cs.margins_summary || d.cow_margins_summary || {};
+        const hasAlloc = Number(ms.total_allocated_herd_cost || 0) > 0;
+        const hasYoung = Number(ms.youngstock_cost || 0) > 0;
+        const hasCross = Number(cs.cross_domain_expenses || 0) > 0;
+        return section(t('Marge par vache'), html`
+          ${(hasAlloc || hasYoung || hasCross) ? html`<p class="note" style="margin-top:0">
+            ${t('Coûts directs')} : <b>${fmt.int(ms.total_direct_cost || 0)} ${t('DA')}</b>
+            ${hasAlloc ? html` · ${t('Coûts troupeau alloués')} : <b>${fmt.int(ms.total_allocated_herd_cost || 0)} ${t('DA')}</b> (${fmt.int(ms.allocated_cost_per_cow || 0)} ${t('DA')}/${t('vache')})` : ''}
+            ${hasYoung ? html` · ${t('Jeunes bovins (génisses/veaux)')} : <b>${fmt.int(ms.youngstock_cost || 0)} ${t('DA')}</b>` : ''}
+            ${hasCross ? html` · ${t('Dont charges énergie/opérations affectées aux vaches')} : <b>${fmt.int(cs.cross_domain_expenses || 0)} ${t('DA')}</b>` : ''}
+          </p>` : ''}
+          <div class="table-wrap"><table class="t"><thead><tr>
+            <th>${t('Vache')}</th><th class="n">${t('Litres')}</th><th class="n">${t('Recette')}</th>${hasAlloc ? html`<th class="n">${t('Coût direct')}</th><th class="n">${t('Troupeau')}</th>` : ''}<th class="n">${t('Coût')}</th><th class="n">${t('Marge')}</th>
+          </tr></thead><tbody>
+            ${margins.slice().sort((a, b) => b.margin - a.margin).slice(0, 12).map(m => html`<tr class="static">
+              <td><a class="tag sm p-open" style="pointer-events:auto" href="#/animal/cow/${m.id}">${m.number}</a></td>
+              <td class="n num">${fmt.num(m.liters)}</td>
+              <td class="n num" title="${t('Lait')}: ${fmt.int(m.milk_revenue != null ? m.milk_revenue : m.revenue)} · ${t('Ventes / autres')}: ${fmt.int(m.other_revenue || 0)}">${fmt.int(m.revenue)}</td>
+              ${hasAlloc ? html`<td class="n num">${fmt.int(m.direct_cost || 0)}</td><td class="n num">${fmt.int(m.allocated_cost || 0)}</td>` : ''}
+              <td class="n num">${fmt.int(m.cost)}</td>
+              <td class="n num" style="color:${m.margin < 0 ? 'var(--red)' : 'var(--green)'};font-weight:700">${fmt.int(m.margin)}</td>
+            </tr>`)}
+          </tbody></table></div>
+          ${margins.length > 12 ? html`<div class="toolbar">${moreBtn('fin-margins', margins.length, 12)}</div>` : ''}
+        `, `${margins.length}`);
+      })() : ''}
 
       ${renderEntriesTable(t('Opérations & coûts vaches'), rows, t('Aucune écriture financière enregistrée pour les vaches.'))}
     `;

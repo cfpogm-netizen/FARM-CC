@@ -132,6 +132,7 @@ def apply_expansion_migration(db) -> None:
         ("is_recurring", "INTEGER NOT NULL DEFAULT 0"),
         ("recurrence_interval", "TEXT NOT NULL DEFAULT 'monthly'"),
         ("payment_status", "TEXT NOT NULL DEFAULT 'paid'"),
+        ("amount_paid", "REAL"),
         ("due_date", "TEXT"),
     ):
         db._ensure_column("costs", col, typ)

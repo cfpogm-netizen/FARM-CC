@@ -25,9 +25,16 @@
       water: 'Eau',
       seeds: 'Semences',
       fertilizer: 'Engrais',
+      compost: 'Compost / Engrais organique',
+      organic_fertilizer: 'Engrais organique / Fumier',
+      organic_waste: 'Fumier / Déchets organiques',
       phytosanitary: 'Phytosanitaire',
       irrigation: 'Irrigation',
       harvest: 'Récolte',
+      milk: 'Vente de lait',
+      meat: 'Vente de viande',
+      live_production: 'Animaux vivants',
+      crop_sale: 'Vente culture',
       wages: 'Salaires / Main-d’œuvre',
       maintenance: 'Maintenance',
       equipment: 'Équipement',
@@ -36,7 +43,10 @@
     if (row && row.subcategory && subMap[row.subcategory]) return t(subMap[row.subcategory]);
     const map = Object.assign({
       milk_sale: 'Vente de lait',
-      animal_sale: 'Vente animal',
+      meat_sale: 'Vente de viande',
+      animal_sale: 'Vente d’animaux vivants',
+      live_animal_sale: 'Vente d’animaux vivants',
+      fertilizer_sale: 'Vente d’engrais organique',
       crop_sale: 'Vente culture',
       feed: 'Alimentation',
       vet: 'Vétérinaire',
@@ -62,7 +72,13 @@
   }
 
   function paymentBadge(c) {
-    if (c.is_overdue) return html`<span class="fm-status is-overdue">${t('En retard')}</span>`;
+    if (c.is_overdue) {
+      const rem = c.remaining_amount != null ? Number(c.remaining_amount) : Number(c.amount || 0);
+      const hint = (c.payment_status === 'partial' && Number(c.paid_amount || 0) > 0)
+        ? ` · ${t('Reste')} ${fmt.int(rem)} ${t('DA')}`
+        : '';
+      return html`<span class="fm-status is-overdue">${t('En retard')}${hint}</span>`;
+    }
     const map = {
       paid: ['is-paid', 'Payé'],
       pending: ['is-pending', 'En attente'],
@@ -70,7 +86,10 @@
       partial: ['is-pending', 'Partiel'],
     };
     const [cls, lbl] = map[c.payment_status || 'paid'] || ['is-paid', 'Payé'];
-    return html`<span class="fm-status ${cls}">${t(lbl)}</span>`;
+    const partialInfo = (c.payment_status === 'partial' && Number(c.paid_amount || 0) > 0)
+      ? ` (${fmt.int(c.paid_amount)} / ${fmt.int(c.amount)})`
+      : '';
+    return html`<span class="fm-status ${cls}">${t(lbl)}${partialInfo}</span>`;
   }
 
   function rowScopeLabel(row, d) {
@@ -95,27 +114,90 @@
     return x.animal_number || '—';
   }
 
-  function renderMainTabs(d, mainTab) {
+  const MENU_ICONS = {
+    overview: 'dashboard',
+    production: 'costs',
+    ledger: 'clipboard',
+    cows: 'cow',
+    livestock: 'herd',
+    crops: 'sprout',
+    operations: 'personnel',
+    energy: 'sun',
+    custom: 'tag',
+  };
+
+  function buildUnifiedMenu(d, mainTab) {
     const api = fmApi();
-    const tabs = (d.uiSpec && d.uiSpec.main_tabs) || api.DEFAULT_UI_SPEC.main_tabs;
-    const isSubpage = ['cows', 'livestock', 'crops', 'operations', 'energy'].includes(mainTab);
-    return html`
-      <div class="tabs" role="tablist" style="margin-bottom:10px">
-        ${tabs.map(tb => {
-          const active = mainTab === tb.id || (tb.id === 'overview' && isSubpage);
-          return html`<button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" data-fm-tab="${tb.id}">${specLabel(tb, tb.id)}</button>`;
-        })}
-      </div>`;
+    const uiSpec = (d && d.uiSpec) || api.DEFAULT_UI_SPEC;
+    const mainTabs = (uiSpec.main_tabs && uiSpec.main_tabs.length) ? uiSpec.main_tabs : api.DEFAULT_UI_SPEC.main_tabs;
+    const subpages = (uiSpec.subpages && uiSpec.subpages.length) ? uiSpec.subpages : api.DEFAULT_UI_SPEC.subpages;
+    const isCustom = mainTab === 'ledger' && (
+      (d && d.costStatusFilter === 'custom') ||
+      (fm().state && fm().state.costStatusFilter === 'custom')
+    );
+
+    const items = [];
+    for (const tb of mainTabs) {
+      if (!tb || !tb.id) continue;
+      let active = false;
+      if (tb.id === 'overview') active = mainTab === 'overview';
+      else if (tb.id === 'production') active = mainTab === 'production';
+      else if (tb.id === 'ledger') active = mainTab === 'ledger' && !isCustom;
+      else active = mainTab === tb.id;
+
+      const ovSub = tb.id === 'overview' ? subpages.find(sp => sp && sp.id === 'overview') : null;
+      items.push({
+        id: tb.id,
+        kind: 'tab',
+        tabId: tb.id,
+        route: tb.route || '#/finance',
+        icon: MENU_ICONS[tb.id] || 'costs',
+        label: specLabel(tb, tb.id),
+        title: ovSub ? specLabel(ovSub, tb.id) : specLabel(tb, tb.id),
+        active,
+      });
+    }
+
+    for (const sp of subpages) {
+      if (!sp || !sp.id || sp.id === 'overview') continue;
+      if (sp.id === 'ledger') {
+        items.push({
+          id: 'custom',
+          kind: 'domain',
+          route: '#/finance/custom',
+          icon: MENU_ICONS.custom,
+          label: specLabel(sp, 'Coûts personnalisés & Échéances'),
+          title: specLabel(sp, 'Coûts personnalisés & Échéances'),
+          active: mainTab === 'ledger' && isCustom,
+        });
+        continue;
+      }
+      items.push({
+        id: sp.id,
+        kind: 'domain',
+        route: sp.route || `#/finance/${sp.id}`,
+        icon: MENU_ICONS[sp.id] || 'costs',
+        label: specLabel(sp, sp.id),
+        title: specLabel(sp, sp.id),
+        active: mainTab === sp.id,
+      });
+    }
+
+    return items;
   }
 
-  function renderSubnav(d, mainTab) {
-    const subpages = (d.uiSpec && d.uiSpec.subpages) || fmApi().DEFAULT_UI_SPEC.subpages;
-    if (mainTab === 'production') return '';
-    return html`<nav class="fm-subnav" aria-label="${t('Sous-pages financières')}">
-      ${subpages.map(sp => {
-        const active = mainTab === sp.id;
-        return html`<button type="button" class="fm-subnav-btn${active ? ' is-active' : ''}" data-go="${sp.route}" aria-current="${active ? 'page' : 'false'}">${specLabel(sp, sp.id)}</button>`;
-      })}
+  function renderUnifiedMenu(d, mainTab) {
+    const items = buildUnifiedMenu(d, mainTab);
+    const renderItem = it => it.kind === 'tab'
+      ? html`<button type="button" role="tab" class="fm-menu-item is-mode${it.active ? ' is-active' : ''}" aria-selected="${it.active ? 'true' : 'false'}" data-fm-tab="${it.tabId}" title="${it.title}">
+          <span class="fm-menu-ic" aria-hidden="true">${icon(it.icon)}</span><span>${it.label}</span>
+        </button>`
+      : html`<button type="button" class="fm-menu-item is-domain${it.active ? ' is-active' : ''}" data-go="${it.route}" aria-current="${it.active ? 'page' : 'false'}" title="${it.title}">
+          <span class="fm-menu-ic" aria-hidden="true">${icon(it.icon)}</span><span>${it.label}</span>
+        </button>`;
+
+    return html`<nav class="fm-unified-menu" role="tablist" aria-label="${t('Navigation financière')}">
+      ${items.map(renderItem)}
     </nav>`;
   }
 
@@ -180,9 +262,47 @@
     const trend = (an && an.trend_points) || d.trend_points || [];
     const margins = d.margins || [];
 
+    const revSum = (an && an.revenue_summary) || d.revenue_summary || {};
+    const fStatus = (an && an.financial_status) || d.financial_status || null;
+    const isAr = I18N.lang === 'ar';
+
     const dueTotal = Number(pay.due_total || cash.payables_due || 0);
     const unpaidCount = Number(pay.unpaid_count || 0);
     const overdueCount = Number(pay.overdue_count || cash.overdue_count || 0);
+    const cashIn = Number(cash.total_cash_in || 0);
+    const cashOut = Number(cash.total_cash_out != null ? cash.total_cash_out : exp);
+    const cashNet = Number(cash.cash_net != null ? cash.cash_net : (cashIn - cashOut));
+    const hiddenDueCount = Number(pay.hidden_due_count || 0);
+    const hiddenRecCount = Number(pay.hidden_recurring_count || 0);
+    const hasOutOfPeriod = Boolean(pay.period_filtered) && (hiddenDueCount > 0 || hiddenRecCount > 0);
+
+    // Flux de recettes canoniques (Lait, Viande & Animaux vivants, Engrais organique, Cultures & Autres)
+    const defaultStreams = [
+      { key: 'milk', label_fr: 'Lait', label_ar: 'الحليب', color: '#2c74a7', amount: 0, share_pct: 0, count: 0 },
+      { key: 'meat_live_animals', label_fr: 'Viande & Animaux vivants', label_ar: 'اللحوم والحيوانات الحية', color: '#2F6F4E', amount: 0, share_pct: 0, count: 0 },
+      { key: 'organic_fertilizer', label_fr: 'Engrais organique', label_ar: 'السماد العضوي', color: '#4c9a3a', amount: 0, share_pct: 0, count: 0 },
+      { key: 'crops_other', label_fr: 'Cultures & Autres revenus', label_ar: 'المحاصيل وإيرادات أخرى', color: '#d98a1e', amount: 0, share_pct: 0, count: 0 },
+    ];
+    const revDist = (revSum.distribution && revSum.distribution.length)
+      ? revSum.distribution
+      : defaultStreams;
+    const revSub = revSum.sub_breakdown || {};
+    const revExcluded = revSum.excluded_indicative || {};
+
+    // Statut de performance financière de la ferme (succeeding / at_risk / failing)
+    const stKey = (fStatus && fStatus.status)
+      || (margin < 0 ? 'failing' : ((rev <= 0 && exp <= 0) || margin === 0 || marginPct < 10 || cashNet < 0 ? 'at_risk' : 'succeeding'));
+    const stBadge = fStatus
+      ? (isAr ? fStatus.badge_ar : fStatus.badge_fr)
+      : t(stKey === 'succeeding' ? 'Rentable' : stKey === 'failing' ? 'En déficit' : 'À surveiller');
+    const stLabel = fStatus
+      ? (isAr ? fStatus.label_ar : fStatus.label_fr)
+      : t(stKey === 'succeeding' ? 'Exploitation rentable / En réussite' : stKey === 'failing' ? 'En déficit / En perte' : 'À surveiller / Proche du seuil d’équilibre');
+    const stSummary = fStatus
+      ? (isAr ? fStatus.summary_ar : fStatus.summary_fr)
+      : '';
+    const topRevDrv = fStatus && fStatus.top_revenue_driver;
+    const topCostDrv = fStatus && fStatus.top_cost_driver;
 
     // 1. Courbe Recettes / Dépenses / Net
     const xLabels = trend.length <= 7
@@ -219,6 +339,36 @@
       { label: t('Coûts personnalisés'), value: domCu.expenses || 0, color: '#7c3aed', displayValue: fmt.int(domCu.expenses || 0) + ' ' + t('DA'), route: '#/finance/custom' },
     ];
 
+    // 2b. Répartition des recettes par flux
+    const revSegs = revDist.map(s => ({
+      label: isAr ? (s.label_ar || s.label_fr) : (s.label_fr || s.label_ar),
+      value: Number(s.amount || 0),
+      color: s.color || '#2F6F4E',
+      displayValue: `${fmt.int(s.amount || 0)} ${t('DA')} (${fmt.num(s.share_pct || 0, 1)}%)`,
+    }));
+
+    const streamHint = key => {
+      if (key === 'milk') {
+        const mc = Number(revSub.milk_center || 0);
+        const md = Number(revSub.milk_direct || 0);
+        if (mc > 0 && md > 0) return `${t('Centre laitier')} ${fmt.int(mc)} · ${t('Ventes directes')} ${fmt.int(md)} ${t('DA')}`;
+        return t('Centre laitier & ventes directes de lait');
+      }
+      if (key === 'meat_live_animals') {
+        const mt = Number(revSub.meat || 0);
+        const lv = Number(revSub.live_animals || 0);
+        if (mt > 0 || lv > 0) return `${t('Viande')} ${fmt.int(mt)} · ${t('Animaux vivants')} ${fmt.int(lv)} ${t('DA')}`;
+        return t('Viande, veaux, agneaux & sujets vivants');
+      }
+      if (key === 'organic_fertilizer') {
+        return t('Fumier, compost & déchets organiques vendus');
+      }
+      const cr = Number(revSub.crops || 0);
+      const ot = Number(revSub.other_income || 0);
+      if (cr > 0 || ot > 0) return `${t('Cultures')} ${fmt.int(cr)} · ${t('Autres')} ${fmt.int(ot)} ${t('DA')}`;
+      return t('Ventes de cultures & autres recettes');
+    };
+
     // 3. Courbe Énergie : Solaire vs Carburant
     const enMonths = en.monthly || [];
     const energyChartHtml = enMonths.length ? html`
@@ -245,26 +395,87 @@
     return html`
       <div id="finance-intervention-slot"></div>
 
-      <dl class="kpi-strip four fm-kpi-hero">
+      <section class="fm-status-banner is-${stKey}" data-fm-status="${stKey}" aria-label="${t('Statut financier de la ferme')}">
+        <div class="fm-status-main">
+          <div class="fm-status-top">
+            <span class="fm-status-pill is-${stKey}">${stBadge}</span>
+            <h2 class="fm-status-title">${stLabel}</h2>
+          </div>
+          <p class="fm-status-summary">${stSummary || t('Synthèse de la rentabilité, des flux de recettes et des postes de coûts sur la période.')}</p>
+        </div>
+        <div class="fm-status-drivers">
+          <div class="fm-driver-chip">
+            <span class="muted">${t('Principal levier de recettes')}</span>
+            <b>${topRevDrv ? `${isAr ? topRevDrv.label_ar : topRevDrv.label_fr} · ${fmt.int(topRevDrv.amount)} ${t('DA')} (${fmt.num(topRevDrv.share_pct, 1)}%)` : t('Aucune recette')}</b>
+          </div>
+          <div class="fm-driver-chip">
+            <span class="muted">${t('Principal poste de coût')}</span>
+            <b>${topCostDrv ? `${isAr ? topCostDrv.label_ar : topCostDrv.label_fr} · ${fmt.int(topCostDrv.amount)} ${t('DA')} (${fmt.num(topCostDrv.share_pct, 1)}%)` : t('Aucune dépense')}</b>
+          </div>
+        </div>
+      </section>
+
+      <dl class="kpi-strip six fm-kpi-hero">
         <div>
           <dt>${t('Recettes totales')}</dt>
-          <dd class="num">${fmt.int(rev)}<small>${t('DA')} · ${cash.payments_count || 0} ${t('collectes')}</small></dd>
+          <dd class="num">${fmt.int(rev)}<small>${t('DA')} · ${t('Encaissé')} ${fmt.int(cashIn)} ${t('DA')}</small></dd>
         </div>
         <div>
           <dt>${t('Dépenses totales')}</dt>
-          <dd class="num">${fmt.int(exp)}<small>${t('DA')} · ${(cash.tx_expense_count || 0) + (cash.costs_count || 0)} ${t('postes')}</small></dd>
+          <dd class="num">${fmt.int(exp)}<small>${t('DA')} · ${t('Décaissé')} ${fmt.int(cashOut)} ${t('DA')}</small></dd>
         </div>
         <div>
-          <dt>${t('Résultat net')}</dt>
-          <dd class="num" style="color:${margin < 0 ? 'var(--red)' : 'var(--green)'}">${fmt.int(margin)}<small>${t('DA')} · ${fmt.num(marginPct, 1)}%</small></dd>
+          <dt>${t('Résultat net (engagé)')}</dt>
+          <dd class="num" style="color:${margin < 0 ? 'var(--red)' : 'var(--green)'}">${fmt.int(margin)}<small>${t('DA')} · ${t('Recettes − Dépenses')}</small></dd>
+        </div>
+        <div>
+          <dt>${t('Marge bénéficiaire (%)')}</dt>
+          <dd class="num" style="color:${margin < 0 ? 'var(--red)' : marginPct < 10 ? 'var(--orange)' : 'var(--green)'}">${fmt.num(marginPct, 1)}<small>% · ${t('Résultat / Recettes')}</small></dd>
+        </div>
+        <div>
+          <dt>${t('Trésorerie nette')}</dt>
+          <dd class="num" style="color:${cashNet < 0 ? 'var(--red)' : 'var(--green)'}">${fmt.int(cashNet)}<small>${t('DA')} · ${t('Encaissé − Décaissé')}</small></dd>
         </div>
         <div class="fm-kpi-link" data-go="#/finance/ledger">
           <dt>${t('Échéances & Impayés')}</dt>
           <dd class="num" style="color:${overdueCount > 0 ? 'var(--red)' : dueTotal > 0 ? 'var(--orange)' : 'inherit'}">
-            ${fmt.int(dueTotal)}<small>${t('DA')} · ${unpaidCount} ${t('à régler')}${overdueCount > 0 ? ` · ${overdueCount} ${t('en retard')}` : ''}</small>
+            ${fmt.int(dueTotal)}<small>${t('DA')} · ${unpaidCount} ${t('à régler')}${overdueCount > 0 ? ` · ${overdueCount} ${t('en retard')}` : ''}${hasOutOfPeriod ? ` · +${hiddenDueCount} ${t('hors période')}` : ''}</small>
           </dd>
         </div>
       </dl>
+
+      ${panel(t('Sources de revenus de la ferme'), html`
+        <div class="fm-rev-grid">
+          <div class="fm-rev-donut">
+            ${raw(Charts.donut({
+              segments: revSegs,
+              centerValue: fmt.int(rev),
+              centerLabel: t('DA'),
+              label: t('Sources de revenus de la ferme'),
+            }))}
+          </div>
+          <div class="fm-rev-bars">
+            ${revDist.map(s => {
+              const sLabel = isAr ? (s.label_ar || s.label_fr) : (s.label_fr || s.label_ar);
+              const pct = Math.max(0, Math.min(100, Number(s.share_pct || 0)));
+              return html`<div class="fm-rev-row" data-rev-stream="${s.key}">
+                <div class="fm-rev-row-head">
+                  <span class="fm-rev-name"><i style="background:${s.color || '#2F6F4E'}"></i><b>${sLabel}</b></span>
+                  <span class="fm-rev-val num">${fmt.int(s.amount || 0)} ${t('DA')} <small class="muted">(${fmt.num(s.share_pct || 0, 1)}% · ${s.count || 0})</small></span>
+                </div>
+                <div class="fm-rev-bar"><i style="width:${pct}%;background:${s.color || '#2F6F4E'}"></i></div>
+                <div class="fm-rev-hint muted">${streamHint(s.key)}</div>
+              </div>`;
+            })}
+          </div>
+        </div>
+      `, {
+        aside: `${fmt.int(rev)} ${t('DA')}`,
+        foot: html`<span class="muted" style="font-size:12px">
+          ${t('Mouvements d’entrepôt, consommations internes d’aliments et récoltes non vendues exclus (zéro double comptage).')}
+          ${(revExcluded.unlinked_production_logs || 0) > 0 ? ` (${revExcluded.unlinked_production_logs} ${t('relevés indicatifs exclus')})` : ''}
+        </span>`,
+      })}
 
       <div class="fm-domain-grid">
         <article class="fm-domain-card">
@@ -341,6 +552,13 @@
           <div class="fm-cash-summary">
             <div class="fm-cash-row">
               <div>
+                <b>${t('Trésorerie nette encaissée')}</b>
+                <span class="muted">${t('Encaissements réels')} ${fmt.int(cashIn)} ${t('DA')} − ${t('Décaissements réels')} ${fmt.int(cashOut)} ${t('DA')}</span>
+              </div>
+              <strong class="num" style="color:${cashNet < 0 ? 'var(--red)' : 'var(--green)'}">${fmt.int(cashNet)} ${t('DA')}</strong>
+            </div>
+            <div class="fm-cash-row">
+              <div>
                 <b>${t('Encaissements lait')}</b>
                 <span class="muted">${fmt.num(cash.milk_liters || 0)} L · ${t('Estimé')} ${fmt.int(cash.milk_estimated || 0)} ${t('DA')}</span>
               </div>
@@ -361,12 +579,12 @@
               <div>
                 <span class="muted">${t('Coûts récurrents / mois')}</span>
                 <strong class="num">${fmt.int(pay.recurring_monthly_total || 0)} ${t('DA')}</strong>
-                <small class="muted">${pay.recurring_count || 0} ${t('actifs')}</small>
+                <small class="muted">${pay.recurring_count || 0} ${t('actifs')}${hiddenRecCount > 0 ? ` (+${hiddenRecCount} ${t('hors période')})` : ''}</small>
               </div>
               <div>
                 <span class="muted">${t('Factures à payer')}</span>
                 <strong class="num" style="color:${overdueCount > 0 ? 'var(--red)' : 'inherit'}">${fmt.int(dueTotal)} ${t('DA')}</strong>
-                <small class="muted">${unpaidCount} ${t('en attente')}</small>
+                <small class="muted">${unpaidCount} ${t('en attente')}${hiddenDueCount > 0 ? ` (+${hiddenDueCount} ${t('hors période')})` : ''}</small>
               </div>
             </div>
           </div>
@@ -426,21 +644,43 @@
       return matchQuery(`${c.title || ''} ${c.custom_category || ''} ${c.subcategory || ''} ${c.category || ''} ${c.notes || ''}`);
     });
 
-    const customTotal = allCosts
-      .filter(c => c.category === 'custom' || c.custom_category)
+    const filteredPayments = payments.filter(p => {
+      if (txFilter === 'expense') return false;
+      return matchQuery(`${p.day || ''} ${p.details || ''} ${p.liters || ''}`);
+    });
+
+    const customRows = allCosts.filter(c => c.category === 'custom' || c.custom_category);
+    const customExpenseTotal = customRows
+      .filter(c => (c.tx_type || 'expense') !== 'income')
       .reduce((s, c) => s + Number(c.amount || 0), 0);
+    const customIncomeTotal = customRows
+      .filter(c => (c.tx_type || 'expense') === 'income')
+      .reduce((s, c) => s + Number(c.amount || 0), 0);
+    const customDisplayTotal = txFilter === 'income' ? customIncomeTotal : customExpenseTotal;
+
+    const hiddenDue = Number(pay.hidden_due_count || 0);
+    const hiddenDueAmt = Number(pay.hidden_due_total || 0);
+    const hiddenRec = Number(pay.hidden_recurring_count || 0);
+    const periodRestricts = Boolean(pay.period_filtered) && (hiddenDue > 0 || hiddenRec > 0);
 
     return html`
       <dl class="kpi-strip four">
         <div><dt>${t('Échéances à payer')}</dt><dd class="num" style="color:${(pay.due_total || 0) > 0 ? 'var(--orange)' : 'inherit'}">${fmt.int(pay.due_total || 0)}<small>${t('DA')} · ${pay.unpaid_count || 0} ${t('en attente')}</small></dd></div>
         <div><dt>${t('En retard')}</dt><dd class="num" style="color:${(pay.overdue_count || 0) > 0 ? 'var(--red)' : 'inherit'}">${fmt.int(pay.overdue_total || 0)}<small>${t('DA')} · ${pay.overdue_count || 0}</small></dd></div>
         <div><dt>${t('Coûts récurrents / mois')}</dt><dd class="num">${fmt.int(pay.recurring_monthly_total || 0)}<small>${t('DA')} · ${pay.recurring_count || 0} ${t('actifs')}</small></dd></div>
-        <div><dt>${t('Coûts personnalisés')}</dt><dd class="num">${fmt.int(customTotal)}<small>${t('DA')} · ${t('Lait encaissé')} ${fmt.int(cash.milk_paid || 0)}</small></dd></div>
+        <div><dt>${t('Coûts personnalisés')}</dt><dd class="num">${fmt.int(customDisplayTotal)}<small>${t('DA')}${customIncomeTotal > 0 && txFilter !== 'income' ? ` · +${fmt.int(customIncomeTotal)} ${t('Recette')}` : ` · ${t('Trésorerie')} ${fmt.int(cash.cash_net != null ? cash.cash_net : 0)} ${t('DA')}`}</small></dd></div>
       </dl>
 
+      ${periodRestricts ? html`<p class="note" style="margin-top:0">
+        ${t('Filtre de période actif')} :
+        ${hiddenDue > 0 ? html` <b>${hiddenDue}</b> ${t('échéances impayées hors période')} (${fmt.int(hiddenDueAmt)} ${t('DA')})` : ''}
+        ${hiddenDue > 0 && hiddenRec > 0 ? ' · ' : ''}
+        ${hiddenRec > 0 ? html` <b>${hiddenRec}</b> ${t('modèles récurrents hors période')} (${fmt.int(pay.hidden_recurring_monthly_total || 0)} ${t('DA')}/${t('mois')})` : ''}.
+      </p>` : ''}
+
       <div class="fm-ledger-bar">
-        <div class="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected="${txFilter === 'all' ? 'true' : 'false'}" data-tx-filter="all">${t('Toutes')} (${allTx.length + allCosts.length})</button>
+        <div class="tabs fm-ledger-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected="${txFilter === 'all' ? 'true' : 'false'}" data-tx-filter="all">${t('Toutes')} (${allTx.length + allCosts.length + payments.length})</button>
           <button type="button" role="tab" aria-selected="${txFilter === 'expense' ? 'true' : 'false'}" data-tx-filter="expense">${t('Dépenses')}</button>
           <button type="button" role="tab" aria-selected="${txFilter === 'income' ? 'true' : 'false'}" data-tx-filter="income">${t('Recettes')}</button>
         </div>
@@ -500,11 +740,11 @@
         </tbody></table></div>
       ` : GT.empty(t('Aucune opération'), t('Ajoutez une dépense ou une recette.')), `${filteredTx.length}`)}
 
-      ${section(t('Paiements du lait'), payments.length ? html`
+      ${section(t('Paiements du lait'), filteredPayments.length ? html`
         <div class="table-wrap" id="pay-table"><table class="t"><thead><tr>
           <th>${t('Date')}</th><th class="n">${t('Litres')}</th><th class="n">${t('Prix/L (DA)')}</th><th class="n">${t('Estimé (DA)')}</th><th class="n">${t('Reçu (DA)')}</th><th class="n">${t('Reste dû (DA)')}</th><th>${t('Référence')}</th><th></th>
         </tr></thead><tbody>
-          ${payments.slice(0, 60).map(p => html`<tr class="static">
+          ${filteredPayments.slice(0, 60).map(p => html`<tr class="static">
             <td>${fmt.date(p.day)}</td>
             <td class="n num">${fmt.num(p.liters)}</td>
             <td class="n num">${fmt.num(p.price_per_liter, 2)}</td>
@@ -515,11 +755,261 @@
             <td class="n"><div class="row-actions"><button type="button" class="btn small" data-edit-pay="${p.id}">${t('Modifier')}</button><button type="button" class="btn small ghost" data-del-pay="${p.id}">${t('Supprimer')}</button></div></td>
           </tr>`)}
         </tbody></table></div>
-      ` : GT.empty(t('Aucun paiement'), t('Saisissez les livraisons et paiements du centre laitier.')), `${payments.length}`)}
+      ` : GT.empty(t('Aucun paiement'), t('Saisissez les livraisons et paiements du centre laitier.')), `${filteredPayments.length}`)}
     `;
   }
 
+  function resolveDomainContext(d, mainTab) {
+    const api = fmApi();
+    const spec = (d && d.uiSpec) || api.DEFAULT_UI_SPEC;
+    const subpages = spec.subpages || api.DEFAULT_UI_SPEC.subpages;
+    const mainTabs = spec.main_tabs || api.DEFAULT_UI_SPEC.main_tabs;
+    const isCustomFilter = mainTab === 'ledger' && (
+      (d && d.costStatusFilter === 'custom') ||
+      (fm().state && fm().state.costStatusFilter === 'custom')
+    );
+
+    let domainId = mainTab || 'overview';
+    let domainLabel = '';
+    if (isCustomFilter) {
+      domainId = 'custom';
+      domainLabel = I18N.lang === 'ar' ? 'التكاليف المخصصة والمستحقات' : 'Coûts personnalisés & Échéances';
+    } else if (mainTab === 'production') {
+      const prodCode = (d && d.prodTab) || (fm().state && fm().state.prodTab) || 'all';
+      const baseTab = mainTabs.find(tb => tb.id === 'production');
+      const baseLabel = specLabel(baseTab, 'Coûts de production & espèces');
+      let prodLabel = prodCode;
+      if (prodCode === 'all') prodLabel = t('Toute la ferme');
+      else if (prodCode === 'general') prodLabel = t('Général');
+      else if (prodCode === 'crop') prodLabel = t('Cultures');
+      else if (prodCode === 'overhead') prodLabel = t('Frais généraux');
+      else {
+        const sp = ((d && d.catalog && d.catalog.animal_types) || api.enabledSpecies()).find(s => s && s.code === prodCode);
+        if (sp) prodLabel = api.speciesLabel(sp);
+      }
+      domainId = `production:${prodCode}`;
+      domainLabel = `${baseLabel} — ${prodLabel}`;
+    } else {
+      const match = subpages.find(sp => sp.id === domainId) || mainTabs.find(tb => tb.id === domainId);
+      domainLabel = match ? specLabel(match, domainId) : t('Gestion financière');
+    }
+
+    const today = (GT.meta && GT.meta.today) || new Date().toISOString().slice(0, 10);
+    const presets = spec.period_presets || api.DEFAULT_UI_SPEC.period_presets;
+    const presetId = String((d && d.periodPreset) || (fm().state && fm().state.periodPreset) || 'all');
+    let periodLabel = '';
+    if ((d && (d.dateFrom || d.dateTo)) || presetId === 'custom') {
+      const fromStr = (d && d.dateFrom) || '…';
+      const toStr = (d && d.dateTo) || '…';
+      periodLabel = `${fromStr} → ${toStr}`;
+    } else {
+      const pMatch = presets.find(p => String(p.id) === presetId);
+      periodLabel = pMatch ? specLabel(pMatch, presetId) : t('Toutes les périodes');
+    }
+
+    const scopeCode = (d && (d.activeScope || d.scope)) || (fm().state && fm().state.scope) || 'all';
+    let scopeLabel = t('Toute la ferme');
+    if (scopeCode === 'species') scopeLabel = t('Tous les animaux');
+    else if (scopeCode === 'crop') scopeLabel = t('Toutes les cultures');
+    else if (scopeCode === 'overhead') scopeLabel = t('Frais généraux');
+    else if (scopeCode.startsWith('species:')) {
+      const code = scopeCode.slice(8);
+      const sp = ((d && d.catalog && d.catalog.animal_types) || api.enabledSpecies()).find(s => s && s.code === code);
+      scopeLabel = sp ? api.speciesLabel(sp) : code;
+    } else if (scopeCode.startsWith('crop:')) {
+      const code = scopeCode.slice(5);
+      const cr = ((d && d.catalog && d.catalog.crop_types) || api.enabledCrops()).find(c => c && c.code === code);
+      scopeLabel = cr ? api.speciesLabel(cr) : code;
+    }
+
+    const an = (d && d.analytics) || null;
+    const t0 = (d && d.totals) || {};
+    const cash = (d && d.cash_summary) || (an && an.cash_summary) || {};
+    const pay = (an && an.payables_summary) || (d && d.payables_summary) || {};
+    const en = (an && an.energy_summary) || (d && d.energy_summary) || {};
+    const cw = (an && an.cows_summary) || (d && d.cows_summary) || {};
+    const cs = (an && an.crops_summary) || (d && d.crops_summary) || {};
+    const op = (an && an.operations_summary) || (d && d.operations_summary) || {};
+    const lv = (an && an.livestock_summary) || (d && d.livestock_summary) || {};
+    const dom = (an && an.domain_summary) || (d && d.domain_summary) || {};
+
+    const rev = Number(mainTab === 'production' && d && d.revenue != null ? d.revenue : (an ? an.revenue : (t0.revenue || 0)));
+    const exp = Number(mainTab === 'production' && d && d.expenses != null ? d.expenses : (an ? an.expenses : (t0.expenses != null ? t0.expenses : (t0.cost || 0))));
+    const profit = Number(mainTab === 'production' && d && d.profit != null ? d.profit : (an ? an.profit : (t0.profit != null ? t0.profit : (rev - exp))));
+    const marginPct = Number(mainTab === 'production' && d && d.margin_pct != null ? d.margin_pct : (an && an.margin_pct != null ? an.margin_pct : (rev > 0 ? (profit / rev * 100) : 0)));
+    const cashIn = Number(cash.total_cash_in || 0);
+    const cashOut = Number(cash.total_cash_out != null ? cash.total_cash_out : exp);
+    const cashNet = Number(cash.cash_net != null ? cash.cash_net : (cashIn - cashOut));
+    const dueTotal = Number(pay.due_total || cash.payables_due || 0);
+    const overdueTotal = Number(pay.overdue_total || 0);
+    const overdueCount = Number(pay.overdue_count || cash.overdue_count || 0);
+    const recurringMonthly = Number(pay.recurring_monthly_total || 0);
+    const milkPaid = Number(cash.milk_paid || cw.milk_paid || 0);
+    const milkUnpaid = Number(cash.milk_unpaid || cw.milk_unpaid || 0);
+    const milkRatePct = Number(cash.milk_payment_rate_pct || cw.milk_payment_rate_pct || 0);
+    const energySolar = Number(en.solar || 0);
+    const energyFuel = Number(en.fuel || 0);
+    const energyOther = Number(en.other || 0);
+    const isAr = I18N.lang === 'ar';
+
+    const details = [];
+    const revSum = (an && an.revenue_summary) || (d && d.revenue_summary) || {};
+    const fStatus = (an && an.financial_status) || (d && d.financial_status) || null;
+    const revStreams = revSum.distribution || [];
+    const stKey = (fStatus && fStatus.status)
+      || (profit < 0 ? 'failing' : ((rev <= 0 && exp <= 0) || profit === 0 || marginPct < 10 || cashNet < 0 ? 'at_risk' : 'succeeding'));
+    const stLabel = fStatus
+      ? (isAr ? fStatus.label_ar : fStatus.label_fr)
+      : t(stKey === 'succeeding' ? 'Exploitation rentable / En réussite' : stKey === 'failing' ? 'En déficit / En perte' : 'À surveiller / Proche du seuil d’équilibre');
+    const stSummary = fStatus ? (isAr ? fStatus.summary_ar : fStatus.summary_fr) : '';
+
+    if (revStreams.length) {
+      const streamParts = revStreams
+        .filter(s => Number(s.amount || 0) > 0)
+        .map(s => `${isAr ? s.label_ar : s.label_fr} ${fmt.int(s.amount)} ${isAr ? 'دج' : 'DA'} (${fmt.num(s.share_pct || 0, 1)}%)`);
+      if (streamParts.length) {
+        details.push((isAr ? 'مصادر الإيرادات: ' : 'Sources de recettes : ') + streamParts.join(' · '));
+      }
+    }
+    if (stSummary) {
+      details.push((isAr ? 'ملخص الأداء: ' : 'Facteurs clés : ') + stSummary);
+    }
+    if (milkPaid > 0 || milkUnpaid > 0) {
+      details.push(isAr
+        ? `الحليب: المحصل ${fmt.int(milkPaid)} دج (${fmt.num(milkRatePct, 1)}%)، المتبقي غير المدفوع ${fmt.int(milkUnpaid)} دج`
+        : `Lait : encaissé ${fmt.int(milkPaid)} DA (${fmt.num(milkRatePct, 1)}%), reste dû ${fmt.int(milkUnpaid)} DA`);
+    }
+    if (Number(en.total || 0) > 0 || mainTab === 'energy') {
+      details.push(isAr
+        ? `الطاقة: الشمسي ${fmt.int(energySolar)} دج (${fmt.num(en.solar_pct || 0, 1)}%)، الوقود ${fmt.int(energyFuel)} دج (${fmt.num(en.fuel_pct || 0, 1)}%)، كهرباء/ماء ${fmt.int(energyOther)} دج`
+        : `Énergie : Solaire ${fmt.int(energySolar)} DA (${fmt.num(en.solar_pct || 0, 1)}%), Carburant ${fmt.int(energyFuel)} DA (${fmt.num(en.fuel_pct || 0, 1)}%), Élec/Eau ${fmt.int(energyOther)} DA`);
+    }
+    if (mainTab === 'overview') {
+      const domShares = [
+        [isAr ? 'الماشية' : 'Élevage', (dom.livestock && dom.livestock.expenses) || 0],
+        [isAr ? 'المحاصيل' : 'Cultures', (dom.crops_seeds && dom.crops_seeds.expenses) || 0],
+        [isAr ? 'العمليات' : 'Opérations', (dom.operations && dom.operations.expenses) || 0],
+        [isAr ? 'الطاقة' : 'Énergie', (dom.energy && dom.energy.expenses) || 0],
+        [isAr ? 'مخصصة' : 'Personnalisés', (dom.custom && dom.custom.expenses) || 0],
+      ].filter(x => x[1] > 0).map(([lbl, val]) => `${lbl} ${fmt.int(val)} ${isAr ? 'دج' : 'DA'}`);
+      if (domShares.length) {
+        details.push((isAr ? 'توزيع التكاليف: ' : 'Répartition coûts : ') + domShares.join(' · '));
+      }
+    } else if (mainTab === 'cows') {
+      const cowMargins = (d && d.margins) || [];
+      const cms = cw.margins_summary || (d && d.cow_margins_summary) || {};
+      details.push(isAr
+        ? `تفاصيل الأبقار: الأعلاف ${fmt.int(cw.feed_cost || 0)} دج، البيطري ${fmt.int(cw.vet_cost || 0)} دج، تكلفة اللتر ${fmt.num(cw.cost_per_liter || 0, 2)} دج/ل${cowMargins.length ? `، عدد الأبقار ${cowMargins.length} (مباشر ${fmt.int(cms.total_direct_cost || 0)} دج، قطيع مخصص ${fmt.int(cms.total_allocated_herd_cost || 0)} دج)` : ''}`
+        : `Détail vaches : Aliment ${fmt.int(cw.feed_cost || 0)} DA, Véto ${fmt.int(cw.vet_cost || 0)} DA, Coût/L ${fmt.num(cw.cost_per_liter || 0, 2)} DA/L${cowMargins.length ? `, ${cowMargins.length} vaches (direct ${fmt.int(cms.total_direct_cost || 0)} DA, troupeau alloué ${fmt.int(cms.total_allocated_herd_cost || 0)} DA)` : ''}`);
+    } else if (mainTab === 'livestock') {
+      const spList = (lv.by_species || []).slice(0, 4).map(b => `${b.code}: ${fmt.int(b.profit)} ${isAr ? 'دج' : 'DA'}`);
+      if (spList.length) details.push((isAr ? 'هامش الأنواع: ' : 'Marges par espèce : ') + spList.join(', '));
+    } else if (mainTab === 'crops') {
+      details.push(isAr
+        ? `المحاصيل: البذور ${fmt.int(cs.seeds_cost || 0)} دج، المدخلات ${fmt.int(cs.inputs_cost || 0)} دج، أخرى ${fmt.int(cs.care_harvest_cost || 0)} دج`
+        : `Cultures : Semences ${fmt.int(cs.seeds_cost || 0)} DA, Intrants ${fmt.int(cs.inputs_cost || 0)} DA, Autres ${fmt.int(cs.care_harvest_cost || 0)} DA`);
+    } else if (mainTab === 'operations') {
+      const pers = op.personnel_indicative || {};
+      details.push(isAr
+        ? `العمليات: اليد العاملة ${fmt.int(op.labor_cost || 0)} دج، الصيانة ${fmt.int(op.maintenance_cost || 0)} دج، المصاريف العامة ${fmt.int(op.overhead_cost || 0)} دج، الطاقم الإرشادي ${fmt.int(pers.active_count || 0)} (${fmt.int(pers.monthly_estimate || 0)} دج/شهر)`
+        : `Opérations : Main-d’œuvre ${fmt.int(op.labor_cost || 0)} DA, Maintenance ${fmt.int(op.maintenance_cost || 0)} DA, Frais généraux ${fmt.int(op.overhead_cost || 0)} DA, Personnel indicatif ${fmt.int(pers.active_count || 0)} (${fmt.int(pers.monthly_estimate || 0)} DA/mois)`);
+    } else if (mainTab === 'ledger' || isCustomFilter) {
+      const customExp = (dom.custom && dom.custom.expenses) || 0;
+      details.push(isAr
+        ? `السجل والمستحقات: التكاليف المخصصة ${fmt.int(customExp)} دج، التكاليف المتكررة الشهرية ${fmt.int(recurringMonthly)} دج، المتأخرة ${fmt.int(overdueTotal)} دج (${overdueCount})`
+        : `Journal & échéances : Coûts personnalisés ${fmt.int(customExp)} DA, Récurrents/mois ${fmt.int(recurringMonthly)} DA, En retard ${fmt.int(overdueTotal)} DA (${overdueCount})`);
+    } else if (mainTab === 'production') {
+      const cats = Object.entries((d && d.transactions_by_category) || {}).slice(0, 4).map(([k, v]) => `${catLabel(k)}: ${fmt.int(v)} ${isAr ? 'دج' : 'DA'}`);
+      if (cats.length) details.push((isAr ? 'أبرز الفئات: ' : 'Principales catégories : ') + cats.join(', '));
+    }
+    const extraDetail = details.length ? (' ' + details.join(' | ') + '.') : '';
+
+    const prompt = isAr
+      ? `استشارة مالية — القسم النشط: ${domainLabel} | الحالة المالية: ${stLabel} | التاريخ: ${today} | الفترة: ${periodLabel} | النطاق: ${scopeLabel}. المؤشرات: الإيرادات ${fmt.int(rev)} دج، المصاريف ${fmt.int(exp)} دج، صافي النتيجة ${fmt.int(profit)} دج (${fmt.num(marginPct, 1)}%)، صافي السيولة النقدية ${fmt.int(cashNet)} دج (المحصّل ${fmt.int(cashIn)} دج − المدفوع ${fmt.int(cashOut)} دج)، المستحقات ${fmt.int(dueTotal)} دج (${overdueCount} متأخرة / ${fmt.int(overdueTotal)} دج).${extraDetail} حلل هذا الوضع واقترح توصيات عملية لتحسين الربحية والسيولة وضبط التكاليف.`
+      : `Consultation financière — Domaine actif : ${domainLabel} | Statut : ${stLabel} | Date : ${today} | Période : ${periodLabel} | Périmètre : ${scopeLabel}. Indicateurs : Recettes ${fmt.int(rev)} DA, Dépenses ${fmt.int(exp)} DA, Résultat net ${fmt.int(profit)} DA (${fmt.num(marginPct, 1)}%), Trésorerie nette ${fmt.int(cashNet)} DA (Encaissé ${fmt.int(cashIn)} DA − Décaissé ${fmt.int(cashOut)} DA), Échéances dues ${fmt.int(dueTotal)} DA (${overdueCount} en retard / ${fmt.int(overdueTotal)} DA).${extraDetail} Analyse cette situation et propose des recommandations concrètes pour optimiser la rentabilité, la trésorerie et les coûts.`;
+
+    return {
+      domainId,
+      domainLabel,
+      status: stKey,
+      statusLabel: stLabel,
+      financialStatus: fStatus,
+      revenueStreams: revStreams,
+      today,
+      periodLabel,
+      scopeCode,
+      scopeLabel,
+      revenue: rev,
+      expenses: exp,
+      profit,
+      marginPct,
+      cashIn,
+      cashOut,
+      cashNet,
+      dueTotal,
+      overdueTotal,
+      overdueCount,
+      recurringMonthlyTotal: recurringMonthly,
+      milkPaid,
+      milkUnpaid,
+      milkRatePct,
+      energySolar,
+      energyFuel,
+      energyOther,
+      prompt,
+    };
+  }
+
+  async function consultIntelligentAgent(d, mainTab) {
+    const ctx = resolveDomainContext(d, mainTab);
+    if (GT.meta && GT.meta.assistant_enabled === false) {
+      if (typeof GT.toast === 'function') {
+        GT.toast(t('L’assistant de ferme est désactivé dans les Paramètres.'), { type: 'info' });
+      }
+      return { ok: false, reason: 'disabled', context: ctx };
+    }
+    if (typeof GT.askAssistant === 'function') {
+      try {
+        await GT.askAssistant(ctx.prompt);
+        return { ok: true, mode: 'askAssistant', context: ctx };
+      } catch (_err) {
+        // Fallback ci-dessous si l'assistant échoue ou n'est pas joignable
+      }
+    }
+    if (typeof GT.toggleAssistant === 'function') {
+      try {
+        await GT.toggleAssistant(true);
+        const inp = document.getElementById('gt-asst-input');
+        if (inp) {
+          inp.value = ctx.prompt;
+          if (typeof inp.focus === 'function') inp.focus();
+          return { ok: true, mode: 'drawerPrefill', context: ctx };
+        }
+      } catch (_err2) {
+        // Fallback boîte d'information
+      }
+    }
+    if (typeof GT.infoDialog === 'function') {
+      GT.infoDialog(
+        t('Consultation financière'),
+        html`<p class="muted">${t('L’agent intelligent est actuellement indisponible.')}</p>
+             <p>${t('Le contexte financier a été préparé ci-dessous :')}</p>
+             <div class="fm-agent-fallback-ctx">${ctx.prompt}</div>`,
+        {}
+      );
+    } else if (typeof GT.alert === 'function') {
+      await GT.alert(t('Consultation financière'), `${t('L’agent intelligent est actuellement indisponible.')}\n\n${ctx.prompt}`, 'info');
+    } else if (typeof GT.toast === 'function') {
+      GT.toast(t('L’agent intelligent est actuellement indisponible.'), { type: 'info' });
+    }
+    return { ok: false, reason: 'unavailable', context: ctx };
+  }
+
   fm().shell = {
+    buildUnifiedMenu,
+    buildAgentContext: resolveDomainContext,
+    consultAgent: consultIntelligentAgent,
+
     view(d, forcedMainTab) {
       const mainTab = forcedMainTab || d.mainTab || fm().state.mainTab || 'overview';
       let body = null;
@@ -532,21 +1022,49 @@
       }
       if (!body) body = renderOverview(d);
 
-      return html`${head(
-        t('Gestion financière'),
-        t('Tableau de bord financier, sous-pages par domaine, énergie solaire/carburant et coûts personnalisés.'),
-        html`
-          <button type="button" class="btn primary" data-open-cost-drawer>${icon('plus')}${t('Ajouter un coût')}</button>
-          <button type="button" class="btn" data-add-tx>${t('Nouvelle opération')}</button>
-          <button type="button" class="btn" data-add-pay>${t('Paiement du lait')}</button>
-          <button type="button" class="btn" data-export>${t('Exporter')}</button>
-          <button type="button" class="btn" data-import-costs>${t('Importer des coûts')}</button>
-          <button type="button" class="btn" data-print>${t('Imprimer')}</button>`
-      )}
-      ${renderMainTabs(d, mainTab)}
-      ${renderSubnav(d, mainTab)}
-      ${renderFilterBar(d, mainTab)}
-      ${body}`;
+      return html`<div class="fm-shell">
+        ${head(
+          t('Gestion financière'),
+          t('Tableau de bord financier, sous-pages par domaine, énergie solaire/carburant et coûts personnalisés.'),
+          html`
+            <div class="fm-action-bar" role="toolbar" aria-label="${t('Actions financières')}">
+              <div class="fm-action-group is-core">
+                <button type="button" class="btn primary fm-btn fm-btn-primary" data-open-cost-drawer>
+                  ${icon('plus')}<span>${t('Ajouter un coût')}</span>
+                </button>
+                <button type="button" class="btn fm-btn fm-btn-tonal" data-add-tx>
+                  ${icon('costs')}<span>${t('Nouvelle opération')}</span>
+                </button>
+                <button type="button" class="btn fm-btn fm-btn-tonal" data-add-pay>
+                  ${icon('milk')}<span>${t('Paiement du lait')}</span>
+                </button>
+              </div>
+              <div class="fm-action-group is-ai">
+                <button type="button" class="btn fm-btn fm-btn-ai" data-fm-ask-agent title="${t('Consulter l’agent intelligent')}">
+                  ${icon('assistant')}<span>${t('Consulter l’agent intelligent')}</span>
+                </button>
+              </div>
+              <div class="fm-action-group is-utils">
+                <div class="fm-util-group" role="group" aria-label="${t('Outils et exportation')}">
+                  <button type="button" class="btn fm-btn-util" data-import-costs title="${t('Importer des coûts')}">
+                    ${icon('upload')}<span>${t('Importer des coûts')}</span>
+                  </button>
+                  <button type="button" class="btn fm-btn-util" data-export title="${t('Exporter')}">
+                    ${icon('download')}<span>${t('Exporter')}</span>
+                  </button>
+                  <button type="button" class="btn fm-btn-util" data-print title="${t('Imprimer')}">
+                    ${icon('print')}<span>${t('Imprimer')}</span>
+                  </button>
+                </div>
+              </div>
+            </div>`
+        )}
+        <div class="fm-nav-shell">
+          ${renderUnifiedMenu(d, mainTab)}
+        </div>
+        ${renderFilterBar(d, mainTab)}
+        ${body}
+      </div>`;
     },
 
     bind(root, d, forcedMainTab) {
@@ -555,6 +1073,11 @@
       const mainTab = forcedMainTab || d.mainTab || st.mainTab || 'overview';
 
       root.addEventListener('click', async e => {
+        const agentBtn = e.target.closest('[data-fm-ask-agent]');
+        if (agentBtn) {
+          await consultIntelligentAgent(d, mainTab);
+          return;
+        }
         const drawerBtn = e.target.closest('[data-open-cost-drawer]');
         if (drawerBtn && fm().drawer) {
           fm().drawer.open(d, {
@@ -571,6 +1094,9 @@
         if (fmTabBtn) {
           const nextTab = fmTabBtn.dataset.fmTab;
           st.mainTab = nextTab;
+          if (nextTab === 'ledger' && st.costStatusFilter === 'custom') {
+            st.costStatusFilter = 'all';
+          }
           let target = '#/finance';
           if (nextTab === 'production') target = '#/costs/' + (st.prodTab || 'all');
           else if (nextTab === 'ledger') target = '#/finance/ledger';

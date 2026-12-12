@@ -170,6 +170,8 @@
       service_totals: (mainTab === 'production' ? cView.service_totals : base.service_totals) || {},
       transactions_by_category: (mainTab === 'production' ? cView.transactions_by_category : base.transactions_by_category) || {},
       income_by_category: (mainTab === 'production' ? cView.income_by_category : base.income_by_category) || {},
+      revenue_summary: (mainTab === 'production' ? cView.revenue_summary : base.revenue_summary) || (analytics && analytics.revenue_summary) || {},
+      financial_status: (mainTab === 'production' ? cView.financial_status : base.financial_status) || (analytics && analytics.financial_status) || null,
       costsData: cView,
       analytics,
       animalAnalytics,

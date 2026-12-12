@@ -11,14 +11,20 @@
       ['vet', 'Vétérinaire'],
       ['insemination', 'Insémination'],
       ['bedding', 'Litière'],
+      ['milk', 'Vente de lait'],
+      ['meat', 'Vente de viande'],
+      ['live_production', 'Animaux vivants'],
+      ['organic_fertilizer', 'Engrais organique / Fumier'],
       ['other', 'Autre'],
     ],
     crops: [
       ['seeds', 'Semences'],
       ['fertilizer', 'Engrais'],
+      ['compost', 'Compost / Engrais organique'],
       ['phytosanitary', 'Phytosanitaire'],
       ['irrigation', 'Irrigation'],
       ['harvest', 'Récolte'],
+      ['crop_sale', 'Vente culture'],
     ],
     operations: [
       ['wages', 'Salaires / Main-d’œuvre'],
@@ -78,6 +84,7 @@
     const initCr = (row && row.crop_type_code) || o.presetCrop || (crops[0] && crops[0].code) || '';
     const initGrp = (row && row.animal_group_code) || '';
     const initStatus = (row && row.payment_status) || 'paid';
+    const initPaid = (row && row.amount_paid != null && initStatus === 'partial') ? row.amount_paid : '';
     const initDue = (row && row.due_date) || '';
     const initRec = Boolean(row && Number(row.is_recurring));
     const initInt = (row && row.recurrence_interval) || 'monthly';
@@ -108,6 +115,11 @@
       ['seeds', 'Semences'],
       ['inputs', 'Intrants agricoles'],
       ['maintenance', 'Maintenance & équipement'],
+      ['milk_sale', 'Vente de lait'],
+      ['meat_sale', 'Vente de viande'],
+      ['animal_sale', 'Vente d’animaux vivants'],
+      ['fertilizer_sale', 'Vente d’engrais organique'],
+      ['crop_sale', 'Vente culture'],
       ['custom', 'Coût personnalisé'],
       ['other', 'Autre'],
     ];
@@ -203,6 +215,12 @@
               </select>
             </div>
 
+            <div class="fld" id="fm-paid-wrap" ${initStatus === 'partial' ? '' : 'hidden'}>
+              <label for="fm-c-paid">${t('Montant déjà payé (DA)')}</label>
+              <input id="fm-c-paid" name="amount_paid" type="number" step="0.01" min="0" class="field-in num" value="${initPaid}" placeholder="0">
+              <small id="fm-c-rem-hint" class="muted" style="display:block;margin-top:3px"></small>
+            </div>
+
             <div class="fld">
               <label for="fm-c-due">${t('Date d’échéance')}</label>
               <input id="fm-c-due" name="due_date" type="date" class="field-in" value="${initDue}">
@@ -248,21 +266,38 @@
     const customIn = $('#fm-c-custom', dlg);
     const spWrap = $('#fm-sp-wrap', dlg);
     const crWrap = $('#fm-cr-wrap', dlg);
+    const statusSel = $('#fm-c-status', dlg);
+    const paidWrap = $('#fm-paid-wrap', dlg);
+    const paidIn = $('#fm-c-paid', dlg);
+    const amtIn = $('#fm-c-amount', dlg);
+    const remHint = $('#fm-c-rem-hint', dlg);
     const recChk = $('#fm-c-rec', dlg);
     const intSel = $('#fm-c-int', dlg);
 
     const syncVisibility = () => {
       const cat = catSel ? catSel.value : 'other';
       const sc = scopeSel ? scopeSel.value : 'species';
+      const stVal = statusSel ? statusSel.value : 'paid';
       if (customWrap) customWrap.hidden = !(cat === 'custom' || (customIn && customIn.value.trim()));
       if (spWrap) spWrap.hidden = sc !== 'species';
       if (crWrap) crWrap.hidden = sc !== 'crop';
+      if (paidWrap) paidWrap.hidden = stVal !== 'partial';
+      if (remHint && stVal === 'partial') {
+        const aVal = parseFloat((amtIn && amtIn.value) || '0') || 0;
+        const pVal = parseFloat((paidIn && paidIn.value) || '0') || 0;
+        const rem = Math.max(0, aVal - Math.min(aVal, Math.max(0, pVal)));
+        remHint.textContent = aVal > 0 ? `${t('Reste à payer')} : ${Math.round(rem)} ${t('DA')}` : '';
+      }
       if (intSel && recChk) intSel.disabled = !recChk.checked;
     };
 
     if (catSel) catSel.onchange = syncVisibility;
     if (scopeSel) scopeSel.onchange = syncVisibility;
+    if (statusSel) statusSel.onchange = syncVisibility;
+    if (paidIn) paidIn.oninput = syncVisibility;
+    if (amtIn) amtIn.oninput = syncVisibility;
     if (recChk) recChk.onchange = syncVisibility;
+    syncVisibility();
 
     dlg.querySelectorAll('[data-drawer-preset]').forEach(btn => {
       btn.onclick = () => {
@@ -319,6 +354,16 @@
         GT.toast(t('Indiquez un libellé ou une catégorie personnalisée.'), { error: true });
         return;
       }
+      const stVal = statusSel ? statusSel.value : 'paid';
+      let partialPaidVal = undefined;
+      if (stVal === 'partial' && paidIn && String(paidIn.value || '').trim() !== '') {
+        const parsedP = parseFloat(paidIn.value);
+        if (!isFinite(parsedP) || parsedP < 0) {
+          GT.toast(t('Le montant payé ne peut pas être négatif.'), { error: true });
+          return;
+        }
+        partialPaidVal = parsedP;
+      }
       const payload = {
         id: row ? row.id : undefined,
         title: titleVal,
@@ -332,7 +377,8 @@
         animal_type_code: $('#fm-c-sp', dlg) ? $('#fm-c-sp', dlg).value : 'cows',
         crop_type_code: $('#fm-c-cr', dlg) ? $('#fm-c-cr', dlg).value : '',
         animal_group_code: $('#fm-c-grp', dlg) ? $('#fm-c-grp', dlg).value : '',
-        payment_status: $('#fm-c-status', dlg) ? $('#fm-c-status', dlg).value : 'paid',
+        payment_status: stVal,
+        amount_paid: partialPaidVal,
         due_date: $('#fm-c-due', dlg) ? $('#fm-c-due', dlg).value : '',
         is_recurring: recChk && recChk.checked ? 1 : 0,
         recurrence_interval: intSel ? intSel.value : 'monthly',
