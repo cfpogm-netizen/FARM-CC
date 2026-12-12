@@ -718,7 +718,7 @@ def _apply_calibration(raw_reading: dict[str, Any], calibration: dict[str, Any])
 
 
 def _poll_addon_driver(addon_id: str, sensor: dict[str, Any], api: Any = None, addons_root: Path | None = None) -> dict[str, Any] | None:
-    from webui import addons_loader
+    from backend.agents import addons_loader
     from asstant import ai_harness
 
     aroot = addons_root or ai_harness.ADDONS_ROOT

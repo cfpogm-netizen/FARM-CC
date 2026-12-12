@@ -14,9 +14,9 @@ if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
 from asstant import ai_harness  # noqa: E402
-from db import DB  # noqa: E402
+from backend.core.db import DB  # noqa: E402
 from services import farm_expansion as fe  # noqa: E402
-from webui.api import FarmApi  # noqa: E402
+from backend.api import FarmApi  # noqa: E402
 
 
 class TestLegoArchitecture(unittest.TestCase):

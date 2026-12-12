@@ -16,10 +16,10 @@ SERVER_DIR = Path(__file__).resolve().parent.parent
 if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
-import db as db_mod
-from db import DB
+from backend.core import db as db_mod
+from backend.core.db import DB
 from services import farm_expansion as fe
-from webui.api import FarmApi
+from backend.api import FarmApi
 
 
 class TestFarmExpansion(unittest.TestCase):
@@ -737,8 +737,11 @@ class TestFarmExpansion(unittest.TestCase):
         cows = self._animal_type("cows")
         default_routes = [m["route"] for m in cows["menu_items"]]
         # Routes spécialisées conservées pour les vaches.
-        for route in ("herd", "pens", "fodder", "health", "herd/tasks", "species/cows/settings"):
+        for route in ("herd", "pens", "fodder", "health", "species/cows/settings"):
             self.assertIn(route, default_routes, f"route manquante : {route}")
+        self.assertNotIn("species/cows/production", default_routes)
+        self.assertNotIn("Revenus et consommation",
+                         [m["label_fr"] for m in cows["menu_items"]])
 
         milk = next(m for m in cows["menu_items"] if m.get("prod_key") == "milk")
         self.assertEqual(milk["kind"], "production")

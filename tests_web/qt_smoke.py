@@ -7,7 +7,7 @@ Vérifie : import WebEngine, chargement de la page, pont QWebChannel Python<->JS
 import os, sys, time
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from webui import launcher
+from backend.desktop import launcher
 launcher.setup_logging()
 ok, why = launcher.preflight()
 print("preflight:", ok, why, "|", launcher.describe_environment())
@@ -16,8 +16,8 @@ if not ok:
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 app = QApplication(sys.argv)
-from db import DB
-from webui.host import WebHost
+from backend.core.db import DB
+from backend.desktop.host import WebHost
 db = DB(sys.argv[1] if len(sys.argv) > 1 else "/tmp/demo.db")
 host = WebHost(app, db)
 result = {}

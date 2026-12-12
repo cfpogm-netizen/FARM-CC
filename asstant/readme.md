@@ -16,7 +16,7 @@ the modular `dataset/` knowledge tree it compiles from.
 | `bundle_crypto.py` | Fernet + zlib encryption of the compiled knowledge document: `encrypt_dataset` / `decrypt_dataset` (stream magic `ADSV1`). The app key is embedded in the binary — Notepad-hardening of the dataset, not per-user DRM. |
 | `dataset_loader.py` | Dev/build-time loader & compiler for the modular `dataset/` tree: `load_dataset` parses it, `compile_dataset` folds it into the stripped knowledge document the build encrypts (raw training phrases never enter the bundle). |
 | `jev_refit.py` | Pure-NumPy re-fitting of the MLP decision head + prototypes: typo-augmented training set, per-class sample budgets (knowledge intents upsampled, catalog topics downsampled), OOD pool, and the `record_correction` learning path. The corpus fingerprint is the SHA-256 of the encrypted `dataset.enc` blob. |
-| `farm_actions.py` | Action handlers (`ACTION_REGISTRY`) that query SQLite (`db.py`), invoke optimization/nutrition/reporting services (`logic.py`, `services/`), assemble multi-block Markdown reports, and return `(reply_text, structured_data)`. Includes the new timeframe-aware `calculate_profit` and the report handlers `cow_health_report` / `daily_profit_report`. |
+| `farm_actions/` | Action handlers (`ACTION_REGISTRY`) that query SQLite (`backend/core/db.py`), invoke optimization/nutrition/reporting services (`backend/core/logic.py`, `services/`), assemble multi-block Markdown reports, and return `(reply_text, structured_data)`. Includes the new timeframe-aware `calculate_profit` and the report handlers `cow_health_report` / `daily_profit_report`. |
 | `bot_knowledge.json` / `manual_catalog.json` | Legacy plain-text knowledge (dev fallback only), now living under `asstant/dataset/`. Explicit `knowledge_path` overrides still use them; the default release layout never does. |
 | `dataset/` | **The modular knowledge source tree** (dev/build time only, never shipped): `config.json`, `tools/*.json`, per-language `training.json` / `responds/` / `reports/`, plus the legacy JSONs above. See `asstant/dataset/README.md`. |
 | `assistant.bin` | **The single release artifact** (~16 MB): int8 token embedding table, scales, tokenizer, trained MLP head, prototypes, calibration metadata, **and the compiled+encrypted `dataset.enc` knowledge payload** — in one checksummed bundle. Rebuild with `scripts/build_jev_router.py`. |
@@ -48,7 +48,7 @@ asstant/dataset/
   digests kept), encrypts the document into `dataset.enc`, and packs it into `assistant.bin`
   alongside the neural payloads. `router_meta.json` records `corpus_sha256` = first 16 hex chars
   of the blob's SHA-256, binding the trained head to the exact shipped corpus.
-- The release ships **no plain-text knowledge files**: `app.spec` only bundles
+- The release ships **no plain-text knowledge files**: `packaging/app.spec` only bundles
   `asstant/assistant.bin` (+ `cryptography` hiddenimports for Fernet).
 
 ### Dataset-mode semantics
@@ -89,7 +89,7 @@ similarity. There is no legacy surface-scoring fallback anymore.
 
 ## 4. How `ask()` Works
 
-When a user message arrives (`webui/api.py -> assistant_ask` or `ask_assistant()`):
+When a user message arrives (`backend/sections/extensions/assistant.py -> assistant_ask` or `ask_assistant()`):
 
 1. **Auto-reload / auto-refit** — dataset-mode bots watch `assistant.bin` only: a changed
    encrypted blob (corpus recompile) triggers a knowledge reload + head re-fit (pure NumPy, no
@@ -142,7 +142,7 @@ the out-of-domain gate sharp. The re-fit is in-memory unless the bot resolves `p
   **active** `asstant/dataset/<lang>/training.json`, and localized `templates` in each active
   `asstant/dataset/<lang>/responds/<group>.json`. Rebuild the bundle.
 - **Add a report intent**: `type: "report"` + `thresholds` + `report_template` in `asstant/dataset/tools/`, a
-  matching handler in `asstant/farm_actions.py` (registered in `ACTION_REGISTRY`), and the
+  matching handler in `asstant/farm_actions/` (registered in `ACTION_REGISTRY`), and the
   `.md` block template in every active `asstant/dataset/<lang>/reports/` folder
   (required blocks: `header`, `status_good`, `status_warning`, `status_critical`; repeatable row
   blocks like `sick_item_row` / `profit_line_row` and optional alerts are rendered only when

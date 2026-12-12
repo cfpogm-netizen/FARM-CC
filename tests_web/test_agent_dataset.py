@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from db import DB                        # noqa: E402
-from webui.api import FarmApi            # noqa: E402
-from webui.mobile_server import MobileBridgeManager  # noqa: E402
+from backend.core.db import DB                        # noqa: E402
+from backend.api import FarmApi            # noqa: E402
+from backend.servers.mobile_server import MobileBridgeManager  # noqa: E402
 
 
 def _http_json(
@@ -88,7 +88,7 @@ def ds_ctx(tmp_path):
 
 
 def test_zero_qt_imports_in_agent_dataset():
-    import webui.agent_dataset  # noqa: F401
+    import backend.agents.agent_dataset  # noqa: F401
     qt_modules = [m for m in sys.modules if m.startswith(("PyQt", "PySide"))]
     assert qt_modules == []
 
@@ -146,7 +146,7 @@ def test_dataset_path_traversal_and_binary_protection(ds_ctx):
     hdr = {"X-API-Key": ds_ctx["api_key"], "X-App-Mode": "agent_mode"}
 
     for bad_path in (
-        "../db.py",
+        "../backend/core/db.py",
         "../../asstant/__init__.py",
         "/etc/passwd",
         "C:\\Windows\\system.ini",

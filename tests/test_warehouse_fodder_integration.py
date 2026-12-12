@@ -23,9 +23,9 @@ SERVER_DIR = Path(__file__).resolve().parent.parent
 if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
-from db import DB
+from backend.core.db import DB
 from services import fodder_engine as fe_engine
-from webui.api import FarmApi
+from backend.api import FarmApi
 
 
 class TestWarehouseFodderIntegration(unittest.TestCase):

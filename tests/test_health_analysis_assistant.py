@@ -25,8 +25,8 @@ if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
 from asstant.farm_bot import FarmAssistant
-from db import DB
-from webui.api import FarmApi
+from backend.core.db import DB
+from backend.api import FarmApi
 
 
 class TestHealthAnalysisAssistant(unittest.TestCase):

@@ -5,9 +5,9 @@ import tempfile
 from datetime import date, timedelta
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-import logic as L
-from db import DB
-from webui.api import FarmApi
+from backend.core import logic as L
+from backend.core.db import DB
+from backend.api import FarmApi
 
 
 def _ok(res):

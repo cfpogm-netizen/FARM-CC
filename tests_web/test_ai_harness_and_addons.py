@@ -15,9 +15,9 @@ sys.path.insert(0, ROOT)
 import asstant.addon_sdk as addon_sdk      # noqa: E402
 import asstant.ai_harness as ai_harness    # noqa: E402
 import asstant.ai_providers as ai          # noqa: E402
-from db import DB                          # noqa: E402
-import webui.addons_loader as loader       # noqa: E402
-from webui.api import FarmApi              # noqa: E402
+from backend.core.db import DB                          # noqa: E402
+import backend.agents.addons_loader as loader       # noqa: E402
+from backend.api import FarmApi              # noqa: E402
 
 
 @pytest.fixture()
@@ -41,7 +41,7 @@ def ok(r):
 
 
 def test_zero_qt_imports_in_harness_and_addons():
-    for mod in ("asstant.ai_harness", "asstant.addon_sdk", "webui.addons_loader", "webui.api.addons"):
+    for mod in ("asstant.ai_harness", "asstant.addon_sdk", "backend.agents.addons_loader", "backend.sections.extensions.addons"):
         __import__(mod)
     loaded = [name for name in sys.modules if name.startswith(("PyQt", "PySide"))]
     assert not loaded, f"Unexpected Qt imports in headless modules: {loaded}"
@@ -261,8 +261,8 @@ def test_end_to_end_mocked_agent_harness_chat(api, tmp_path, monkeypatch):
 
 
 def test_settings_addons_section_wired():
-    shared = Path(ROOT, "webui", "static", "pages", "_shared.js").read_text(encoding="utf-8")
-    settings_js = Path(ROOT, "webui", "static", "pages", "settings.js").read_text(encoding="utf-8")
+    shared = Path(ROOT, "frontend", "shared", "page_common.js").read_text(encoding="utf-8")
+    settings_js = Path(ROOT, "frontend", "sections", "system", "settings.js").read_text(encoding="utf-8")
     assert "['addons', 'Addons']" in shared
     assert "_addonsView" in settings_js
     assert "data-set-addon-uninstall" in settings_js
@@ -311,7 +311,7 @@ def test_harness_addon_read_and_enabled_addon_write_approval(tmp_path, api):
     assert "GT.addons.register('live_fix'" in rd["content"]
 
     # Enable addon first
-    from webui.addons_loader import set_addon_enabled
+    from backend.agents.addons_loader import set_addon_enabled
     set_addon_enabled("live_fix", True, addons_root=addons)
 
     # Writing to enabled addon via harness executor creates an approval request instead of dead-ending
@@ -332,10 +332,10 @@ def test_fix_agent_wiring(api):
     ver = ok(api.call("addon_verify", ["farm_kpi_calculator"]))
     assert ver["ok"] is True, ver
 
-    ai_chat_js = Path(ROOT, "webui", "static", "app", "ai_chat.js").read_text(encoding="utf-8")
-    addons_js = Path(ROOT, "webui", "static", "pages", "addons.js").read_text(encoding="utf-8")
-    settings_js = Path(ROOT, "webui", "static", "pages", "settings.js").read_text(encoding="utf-8")
-    i18n_js = Path(ROOT, "webui", "static", "i18n.js").read_text(encoding="utf-8")
+    ai_chat_js = Path(ROOT, "frontend", "app", "ai_chat.js").read_text(encoding="utf-8")
+    addons_js = Path(ROOT, "frontend", "sections", "extensions", "addons.js").read_text(encoding="utf-8")
+    settings_js = Path(ROOT, "frontend", "sections", "system", "settings.js").read_text(encoding="utf-8")
+    i18n_js = Path(ROOT, "frontend", "i18n.js").read_text(encoding="utf-8")
     assert "fixAddonWithAgent" in ai_chat_js
     assert "data-add-fix" in addons_js
     assert "data-set-addon-fix" in settings_js
@@ -343,16 +343,16 @@ def test_fix_agent_wiring(api):
 
 
 def test_widget_template_themes_and_dashboard_top_placement(tmp_path, api, monkeypatch):
-    dash_js = Path(ROOT, "webui", "static", "pages", "dashboard.js").read_text(encoding="utf-8")
+    dash_js = Path(ROOT, "frontend", "sections", "pilotage", "dashboard.js").read_text(encoding="utf-8")
     slot_pos = dash_js.find('id="gt-addons-dashboard-slot"')
     filter_pos = dash_js.find('class="dash-filter-bar"')
     kpi_pos = dash_js.find('class="kpi-strip')
     assert 0 < slot_pos < filter_pos < kpi_pos
 
-    app_css = Path(ROOT, "webui", "static", "app.css").read_text(encoding="utf-8")
+    app_css = Path(ROOT, "frontend", "app.css").read_text(encoding="utf-8")
     for sel in (".gt-wcard.is-theme-glass", ".gt-wcard.is-theme-forest", ".gt-wcard.is-theme-surface", "#gt-addons-dashboard-slot"):
         assert sel in app_css
-    addons_rt = Path(ROOT, "webui", "static", "app", "addons.js").read_text(encoding="utf-8")
+    addons_rt = Path(ROOT, "frontend", "app", "addons.js").read_text(encoding="utf-8")
     assert "renderWidget" in addons_rt and "WIDGET_THEMES" in addons_rt
 
     addons = tmp_path / "Addons"
@@ -566,9 +566,9 @@ def test_build_lock_lifecycle_and_fail_safe_unlock(tmp_path, api, monkeypatch):
     assert ok(api.call("ai_harness_build_status"))["active"] is False
 
     # UI / CSS / i18n contract check for exact foggy build message & overlay
-    ai_chat_js = Path(ROOT, "webui", "static", "app", "ai_chat.js").read_text(encoding="utf-8")
-    app_css = Path(ROOT, "webui", "static", "app.css").read_text(encoding="utf-8")
-    i18n_js = Path(ROOT, "webui", "static", "i18n.js").read_text(encoding="utf-8")
+    ai_chat_js = Path(ROOT, "frontend", "app", "ai_chat.js").read_text(encoding="utf-8")
+    app_css = Path(ROOT, "frontend", "app.css").read_text(encoding="utf-8")
+    i18n_js = Path(ROOT, "frontend", "i18n.js").read_text(encoding="utf-8")
     assert "The client is building your order; please wait." in ai_chat_js
     assert "ai_harness_build_status" in ai_chat_js
     assert "setBuildOverlay" in ai_chat_js
@@ -622,7 +622,7 @@ def test_dev_server_concurrent_build_status_polling():
     import threading
     import time
     import urllib.request
-    from webui.dev_server import _ThreadedDevServer, make_handler
+    from backend.servers.dev_server import _ThreadedDevServer, make_handler
 
     ai_harness.clear_build_state()
 
@@ -721,7 +721,7 @@ def test_agent_code_edit_history_in_office_and_hidden_from_addons_ui(tmp_path, a
     monkeypatch.setattr(loader, "OFFICE_ROOT", office)
 
     # 1) Addons & Hardware page must NOT render the technical AI Harness execution log
-    addons_js = Path(ROOT, "webui", "static", "pages", "addons.js").read_text(encoding="utf-8")
+    addons_js = Path(ROOT, "frontend", "sections", "extensions", "addons.js").read_text(encoding="utf-8")
     assert "Journal d’exécution du Harness IA" not in addons_js
     assert "gt-harness-turn" not in addons_js
     assert "Approbations en attente" in addons_js
@@ -808,9 +808,9 @@ def test_starter_templates_glass_theme_migration_and_function_panels(tmp_path, a
     assert (Path(ROOT, "Addons", "_templates", "themes", "glass", "theme.json")).is_file()
 
     # CSS and JS wiring for animations + prefers-reduced-motion + dynamic function panel slots
-    app_css = Path(ROOT, "webui", "static", "app.css").read_text(encoding="utf-8")
-    addons_rt = Path(ROOT, "webui", "static", "app", "addons.js").read_text(encoding="utf-8")
-    router_js = Path(ROOT, "webui", "static", "app", "router.js").read_text(encoding="utf-8")
+    app_css = Path(ROOT, "frontend", "app.css").read_text(encoding="utf-8")
+    addons_rt = Path(ROOT, "frontend", "app", "addons.js").read_text(encoding="utf-8")
+    router_js = Path(ROOT, "frontend", "app", "router.js").read_text(encoding="utf-8")
     assert "@keyframes gtWcardEnter" in app_css
     assert "prefers-reduced-motion: reduce" in app_css
     assert ".gt-fn-slots" in app_css and ".gt-fn-panel" in app_css
@@ -867,9 +867,9 @@ def test_starter_templates_glass_theme_migration_and_function_panels(tmp_path, a
 
 
 def test_dashboard_kpi_charts_only_and_widgets_on_top():
-    dash_js = Path(ROOT, "webui", "static", "pages", "dashboard.js").read_text(encoding="utf-8")
-    charts_js = Path(ROOT, "webui", "static", "charts.js").read_text(encoding="utf-8")
-    css = Path(ROOT, "webui", "static", "app.css").read_text(encoding="utf-8")
+    dash_js = Path(ROOT, "frontend", "sections", "pilotage", "dashboard.js").read_text(encoding="utf-8")
+    charts_js = Path(ROOT, "frontend", "charts.js").read_text(encoding="utf-8")
+    css = Path(ROOT, "frontend", "app.css").read_text(encoding="utf-8")
 
     slot_pos = dash_js.find('id="gt-addons-dashboard-slot"')
     filter_pos = dash_js.find('class="dash-filter-bar"')
@@ -899,8 +899,8 @@ def test_dashboard_kpi_charts_only_and_widgets_on_top():
 
 
 def test_equal_height_panels_and_8_row_table_cap():
-    css = Path(ROOT, "webui", "static", "app.css").read_text(encoding="utf-8")
-    tables_js = Path(ROOT, "webui", "static", "app", "tables.js").read_text(encoding="utf-8")
+    css = Path(ROOT, "frontend", "app.css").read_text(encoding="utf-8")
+    tables_js = Path(ROOT, "frontend", "app", "tables.js").read_text(encoding="utf-8")
 
     # 1) Equal heights and exact horizontal row alignment for side-by-side panels
     assert ".cols > .panel," in css and "height: 100%;" in css

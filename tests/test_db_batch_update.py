@@ -5,7 +5,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from db import DB
+from backend.core.db import DB
 
 
 def test_batch_feed_update_is_atomic_and_undoes_in_one_action():

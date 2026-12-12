@@ -1,4 +1,4 @@
-"""Tests for the 3-layer preload/ architecture (frontend, backend, default_values) and app wiring."""
+"""Tests for the split UI/code preload architecture and app wiring."""
 from __future__ import annotations
 
 import json
@@ -18,17 +18,16 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import logic  # noqa: E402
-import preload  # noqa: E402
+from backend.core import logic  # noqa: E402
+from backend import code_preload  # noqa: E402
 from asstant import addon_sdk, ai_harness  # noqa: E402
-from db import DB  # noqa: E402
-from preload import backend as preload_backend  # noqa: E402
-from preload import default_values as preload_defaults  # noqa: E402
-from preload import frontend as preload_frontend  # noqa: E402
+from backend.core.db import DB  # noqa: E402
+from backend.code_preload import default_values as preload_defaults  # noqa: E402
+from frontend import ui_preload as preload_frontend  # noqa: E402
 from services import farm_expansion as fe  # noqa: E402
 from services.farm_expansion import crops as fe_crops  # noqa: E402
-from webui.api import FarmApi  # noqa: E402
-from webui.dev_server import make_handler  # noqa: E402
+from backend.api import FarmApi  # noqa: E402
+from backend.servers.dev_server import make_handler  # noqa: E402
 
 _DOMAIN_TERMS_RE = re.compile(
     r"\b(cows|vache|vaches|heifer|calf|calves|sheep|mouton|moutons|camels|chameaux|"
@@ -56,23 +55,19 @@ class TestPreloadArchitecture(unittest.TestCase):
             pass
 
     def test_preload_package_layout_and_domain_isolation(self):
-        desc = preload.describe_preload()
-        self.assertIn("frontend_blocks", desc)
-        self.assertIn("backend_helpers", desc)
-        self.assertIn("default_value_exports", desc)
-        self.assertGreaterEqual(len(desc["frontend_blocks"]), 15)
-        self.assertIn("build_neutral_settings", desc["backend_helpers"])
-        self.assertIn("PRESET_ANIMAL_TYPES", desc["default_value_exports"])
+        self.assertGreaterEqual(len(preload_frontend.FRONTEND_UI_CATALOG), 15)
+        self.assertTrue(hasattr(code_preload, "build_neutral_settings"))
+        self.assertIn("PRESET_ANIMAL_TYPES", preload_defaults.__all__)
 
-        # Neither preload/frontend/ nor preload/backend/ may contain hardcoded species or crop names
-        for sub in ("frontend", "backend"):
-            for fp in sorted((ROOT_DIR / "preload" / sub).iterdir()):
+        # Neither UI nor code preload may contain hardcoded species or crop names.
+        for root in (ROOT_DIR / "frontend" / "ui_preload", ROOT_DIR / "backend" / "code_preload"):
+            for fp in sorted(root.iterdir()):
                 if fp.suffix in (".py", ".js") and fp.is_file():
                     text = fp.read_text(encoding="utf-8")
                     match = _DOMAIN_TERMS_RE.search(text)
                     self.assertIsNone(
                         match,
-                        f"Found hardcoded domain term '{match.group(0) if match else ''}' in preload/{sub}/{fp.name}",
+                        f"Found hardcoded domain term '{match.group(0) if match else ''}' in {fp}",
                     )
 
     def test_frontend_blank_blocks_in_node(self):
@@ -82,7 +77,7 @@ class TestPreloadArchitecture(unittest.TestCase):
 
         js_script = f"""
 const fs = require('fs');
-new Function(fs.readFileSync({json.dumps(str(ROOT_DIR / "preload" / "frontend" / "blocks.js"))}, 'utf8'))();
+new Function(fs.readFileSync({json.dumps(str(ROOT_DIR / "frontend" / "ui_preload" / "blocks.js"))}, 'utf8'))();
 const ui = globalThis.PreloadUI;
 const expected = {json.dumps(sorted(preload_frontend.FRONTEND_UI_CATALOG.keys()))};
 const catalogKeys = Object.keys(ui.CATALOG).sort();
@@ -169,7 +164,7 @@ process.stdout.write(JSON.stringify({{ ok: true, count: catalogKeys.length }}));
 
     def test_backend_neutral_helpers_python_and_js(self):
         # Neutral baseline settings have zero enabled types and zero modules
-        neutral = preload_backend.build_neutral_settings("entity_x")
+        neutral = code_preload.build_neutral_settings("entity_x")
         self.assertEqual(neutral["animal_type_code"], "entity_x")
         self.assertEqual(neutral["production"]["enabled_types"], [])
         self.assertEqual(neutral["modules"], {})
@@ -177,18 +172,18 @@ process.stdout.write(JSON.stringify({{ ok: true, count: catalogKeys.length }}));
         self.assertEqual(neutral["groups_config"]["grouping_mode"], "none")
 
         # Generic list config normalizer, headcount planner, and list profile resolver
-        lc = preload_backend.normalize_list_config({"display_mode": "count", "organization_enabled": True})
+        lc = code_preload.normalize_list_config({"display_mode": "count", "organization_enabled": True})
         self.assertEqual(lc, {"display_mode": "number", "organization_enabled": True})
-        lc_grp = preload_backend.normalize_list_config({"display_mode": "flock"})
+        lc_grp = code_preload.normalize_list_config({"display_mode": "flock"})
         self.assertEqual(lc_grp["display_mode"], "groups")
-        hc_plan = preload_backend.plan_headcount_update(
+        hc_plan = code_preload.plan_headcount_update(
             [{"id": 1, "tag_or_batch": "B1", "count": 5, "status": "active"}],
             delta=3,
         )
         self.assertEqual(hc_plan["previous_count"], 5)
         self.assertEqual(hc_plan["new_total"], 8)
         self.assertEqual(hc_plan["updates"], [{"id": 1, "count": 8}])
-        prof = preload_backend.resolve_list_profile(
+        prof = code_preload.resolve_list_profile(
             "custom_entity",
             {"habitat_type": "pen"},
             {"display_mode": "number", "organization_enabled": True},
@@ -199,7 +194,7 @@ process.stdout.write(JSON.stringify({{ ok: true, count: catalogKeys.length }}));
         self.assertEqual(prof["habitat_title"], "Zones")
 
         # Generic groups config normalization & dynamic partitioning (unconditional + conditional + custom)
-        gc = preload_backend.normalize_groups_config({
+        gc = code_preload.normalize_groups_config({
             "grouping_mode": "rules",
             "enabled_dimensions": ["purpose", "custom"],
             "custom_dimensions": [{"label_fr": "Zone", "options": [{"label_fr": "Nord"}, {"label_fr": "Sud"}]}],
@@ -212,40 +207,40 @@ process.stdout.write(JSON.stringify({{ ok: true, count: catalogKeys.length }}));
             {"id": 1, "tag_or_batch": "R1", "status": "active", "count": 10, "production_purpose": "p_a", "group_name": "G1", "custom_attrs": {"zone": "nord"}},
             {"id": 2, "tag_or_batch": "R2", "status": "active", "count": 15, "production_purpose": "p_b", "group_name": "G1", "custom_attrs": {"zone": "sud"}},
         ]
-        uncond_part = preload_backend.partition_entities_by_groups(sample_rows, groups_config={"grouping_mode": "unconditional"})
+        uncond_part = code_preload.partition_entities_by_groups(sample_rows, groups_config={"grouping_mode": "unconditional"})
         self.assertEqual(uncond_part["total_active_headcount"], 25)
         self.assertEqual(len(uncond_part["active_buckets"]), 1)
         self.assertEqual(uncond_part["active_buckets"][0]["name"], "G1")
 
-        cond_part = preload_backend.partition_entities_by_groups(sample_rows, groups_config=gc)
+        cond_part = code_preload.partition_entities_by_groups(sample_rows, groups_config=gc)
         dim_names = {b["dimension"] for b in cond_part["active_buckets"]}
         self.assertIn("purpose", dim_names)
         self.assertIn("custom:zone", dim_names)
 
         # Generic calculators work purely from supplied inputs
-        prod = preload_backend.calculate_production_metrics(
+        prod = code_preload.calculate_production_metrics(
             2, method="per_head", head_count=4, unit_weight=15, unit_price=100, disposition="sold"
         )
         self.assertEqual(prod["computed_value"], 120.0)
         self.assertEqual(prod["revenue_amount"], 12000.0)
 
-        harvest = preload_backend.compute_yield_harvest(
+        harvest = code_preload.compute_yield_harvest(
             {"area_harvested_ha": 2, "yield_rate": 1000, "moisture_pct": 20, "loss_pct": 10, "production_cost": 1000},
             moisture_threshold_pct=15.0,
         )
         self.assertEqual(harvest["expected_yield_kg"], 2000.0)
         self.assertAlmostEqual(harvest["net_yield_kg"], 1710.0)
 
-        self.assertAlmostEqual(preload_backend.period_gain_rate(4.0, 10.0, 30.0), 200.0)
-        self.assertAlmostEqual(preload_backend.compute_habitat_volume(4, 5, 2, "rectangle"), 40.0)
+        self.assertAlmostEqual(code_preload.period_gain_rate(4.0, 10.0, 30.0), 200.0)
+        self.assertAlmostEqual(code_preload.compute_habitat_volume(4, 5, 2, "rectangle"), 40.0)
 
         # Generic insemination validation & 4-attempt summary helpers
-        v_ok = preload_backend.validate_insemination_entry({"event_date": "2026-04-01", "straw_serial": "LOT-99", "straw_type": "sexée"})
+        v_ok = code_preload.validate_insemination_entry({"event_date": "2026-04-01", "straw_serial": "LOT-99", "straw_type": "sexée"})
         self.assertEqual(v_ok["straw_serial"], "LOT-99")
         self.assertEqual(v_ok["straw_type"], "sexed")
         with self.assertRaises(ValueError):
-            preload_backend.validate_insemination_entry({"event_date": "2026-04-01", "straw_serial": ""})
-        summary4 = preload_backend.summarize_insemination_attempts(
+            code_preload.validate_insemination_entry({"event_date": "2026-04-01", "straw_serial": ""})
+        summary4 = code_preload.summarize_insemination_attempts(
             [{"event_date": f"2026-01-0{i}", "is_fertile": False} for i in range(1, 5)],
             threshold=preload_defaults.INSEMINATION_MAX_ATTEMPTS,
         )
@@ -256,7 +251,7 @@ process.stdout.write(JSON.stringify({{ ok: true, count: catalogKeys.length }}));
         if node_bin:
             js_check = f"""
 const fs = require('fs');
-new Function(fs.readFileSync({json.dumps(str(ROOT_DIR / "preload" / "backend" / "helpers.js"))}, 'utf8'))();
+new Function(fs.readFileSync({json.dumps(str(ROOT_DIR / "backend" / "code_preload" / "helpers.js"))}, 'utf8'))();
 const pb = globalThis.PreloadBackend;
 const p = pb.computeProductionCalculation({{ quantity: 2, calculation_method: 'per_head', head_count: 4, unit_weight: 15, unit_price: 100, disposition: 'sold' }});
 const h = pb.computeHarvestYield({{ area_harvested_ha: 2, yield_rate: 1000, moisture_pct: 20, loss_pct: 10, production_cost: 1000 }}, {{ moistureThresholdPct: 15 }});
@@ -321,17 +316,17 @@ process.stdout.write('OK');
         t = threading.Thread(target=srv.serve_forever, daemon=True)
         t.start()
         try:
-            for path in ("/preload/frontend/blocks.js", "/preload/backend/helpers.js"):
+            for path in ("/frontend/ui_preload/blocks.js", "/backend/code_preload/helpers.js"):
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as resp:
                     self.assertEqual(resp.status, 200)
                     body = resp.read().decode("utf-8")
                     self.assertGreater(len(body), 500)
 
             for blocked in (
-                "/preload/backend/utils.py",
-                "/preload/default_values/animals.py",
-                "/preload/frontend/__init__.py",
-                "/preload/frontend/../server.ts",
+                "/backend/code_preload/utils.py",
+                "/backend/code_preload/default_values/animals.py",
+                "/frontend/ui_preload/__init__.py",
+                "/frontend/ui_preload/../backend/servers/server.ts",
             ):
                 with self.assertRaises(urllib.error.HTTPError) as ctx:
                     urllib.request.urlopen(f"http://127.0.0.1:{port}{blocked}", timeout=5)
@@ -415,7 +410,7 @@ def handle(action: str, params: dict, sdk) -> dict:
         self.assertTrue(res["ok"], f"Scaffolded preload addon failed: {res}")
 
     def test_list_mode_and_organization_reusable_for_other_animals(self):
-        # Add a custom animal (rabbits) without touching preload/backend or preload/frontend code
+        # Add a custom animal (rabbits) without touching either preload template package.
         add_res = self.api.call("save_animal_type", [{
             "code": "rabbits",
             "name_fr": "Lapins",
@@ -426,7 +421,7 @@ def handle(action: str, params: dict, sdk) -> dict:
         }])
         self.assertTrue(add_res["ok"], add_res)
 
-        # Default list_meta comes neutrally from preload/default_values via preload/backend
+        # Default list_meta comes neutrally from backend/code_preload/default_values.
         settings = self.api.call("get_species_settings", ["rabbits"])["data"]
         self.assertEqual(settings["list_config"]["display_mode"], "table")
         self.assertFalse(settings["list_config"]["organization_enabled"])

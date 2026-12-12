@@ -5,7 +5,7 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-from db import DB
+from backend.core.db import DB
 from asstant import farm_actions
 from asstant.farm_actions import compare_periods
 

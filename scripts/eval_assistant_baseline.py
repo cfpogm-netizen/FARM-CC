@@ -24,7 +24,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from asstant import FarmAssistant  # noqa: E402
-from db import DB  # noqa: E402
+from backend.core.db import DB  # noqa: E402
 
 
 TODAY = date(2026, 6, 15)

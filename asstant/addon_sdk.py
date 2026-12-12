@@ -98,14 +98,14 @@ class ReadOnlyFarmBridge:
 
     def catalog(self) -> dict[str, Any]:
         self._require()
-        from webui import agent_catalog
+        from backend.agents import agent_catalog
         cat, _desc = agent_catalog.build_catalog(self._core_db, self._api, None)
         return cat
 
     def snapshot(self, categories: list[str] | None = None,
                  per_dataset_limit: int = 20) -> dict[str, Any]:
         self._require()
-        from webui import agent_provider
+        from backend.agents import agent_provider
         payload: dict[str, Any] = {
             "per_dataset_limit": max(1, min(int(per_dataset_limit or 20), 200)),
             "max_total_bytes": 128 * 1024,
@@ -117,7 +117,7 @@ class ReadOnlyFarmBridge:
 
     def query(self, requests: list[dict[str, Any]]) -> dict[str, Any]:
         self._require()
-        from webui import agent_provider
+        from backend.agents import agent_provider
         return agent_provider.query_datasets(self._core_db, self._api, None, {
             "requests": requests or [],
             "max_total_bytes": 128 * 1024,
@@ -140,7 +140,7 @@ class ReadOnlyFarmBridge:
             raise AddonPermissionError(
                 "Table protégée inaccessible via sdk.farm.select ; utilisez sdk.farm.query([{'dataset_id': 'farm_settings_public'}])."
             )
-        from webui.agent_catalog import open_readonly_snapshot
+        from backend.agents.agent_catalog import open_readonly_snapshot
         cap = max(1, min(int(limit or 200), 1000))
         with open_readonly_snapshot(self._core_db) as (con, _is_ro):
             rows = con.execute(text, tuple(params)).fetchmany(cap)
@@ -193,21 +193,21 @@ class AssetsBridge:
 
 
 class PreloadBridge:
-    """Read-only access to ``preload/frontend``, ``preload/backend``, and ``preload/default_values``."""
+    """Read-only compatibility facade for UI and code preload templates."""
 
     @property
     def frontend(self):
-        from preload import frontend
-        return frontend
+        from frontend import ui_preload
+        return ui_preload
 
     @property
     def backend(self):
-        from preload import backend
-        return backend
+        from backend import code_preload
+        return code_preload
 
     @property
     def default_values(self):
-        from preload import default_values
+        from backend.code_preload import default_values
         return default_values
 
     def list_ui_blocks(self) -> list[dict[str, Any]]:

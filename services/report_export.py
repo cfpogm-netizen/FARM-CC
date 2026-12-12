@@ -32,7 +32,7 @@ def _tr(text: str, language: str = "fr") -> str:
     if not language or language == "fr":
         return text
     try:
-        from localization import translated
+        from backend.core.localization import translated
         return translated(text, language)
     except Exception:                      # export utilisé hors application Qt
         return text
@@ -81,7 +81,7 @@ def _format_value(value, language: str = "fr"):
         return "; ".join(f"{k} : {v}" for k, v in sorted(value.items()))
     if isinstance(value, float):
         try:
-            from localization import format_decimal
+            from backend.core.localization import format_decimal
             return format_decimal(value, language)
         except Exception:                  # export hors application Qt
             return f"{value:,.2f}".replace(",", " ")

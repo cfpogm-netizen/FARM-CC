@@ -13,7 +13,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from db import DB
+from backend.core.db import DB
 from asstant.farm_actions.diagnosis import (
     _detect_species,
     _kb_query,

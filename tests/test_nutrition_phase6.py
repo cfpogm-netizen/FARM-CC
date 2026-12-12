@@ -126,7 +126,7 @@ def test_db_seeds_growth_reference_and_feed_analysis_date():
     import pathlib
     import tempfile
 
-    from db import DB
+    from backend.core.db import DB
 
     with tempfile.TemporaryDirectory() as folder:
         db = DB(pathlib.Path(folder) / "test.db")
@@ -143,7 +143,7 @@ def test_db_save_ration_persists_items_and_ignores_unknown_feeds():
     import pathlib
     import tempfile
 
-    from db import DB
+    from backend.core.db import DB
 
     with tempfile.TemporaryDirectory() as folder:
         db = DB(pathlib.Path(folder) / "test.db")
@@ -173,7 +173,7 @@ def test_db_import_feeds_csv_upserts_by_name():
     import pathlib
     import tempfile
 
-    from db import DB
+    from backend.core.db import DB
 
     with tempfile.TemporaryDirectory() as folder:
         db = DB(pathlib.Path(folder) / "test.db")

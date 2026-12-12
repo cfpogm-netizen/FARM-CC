@@ -600,7 +600,7 @@ def parse_effectif_csv(path) -> dict:
 def template_headers(language: str = "fr") -> list[str]:
     """En-têtes du modèle CSV, traduits avec le mécanisme i18n existant."""
     try:
-        from localization import translated
+        from backend.core.localization import translated
         return [translated(column, language) for column in TEMPLATE_COLUMNS]
     except Exception:                      # CLI/test sans Qt : repli français
         return list(TEMPLATE_COLUMNS)
@@ -627,7 +627,7 @@ def expected_calving_suggestions(animals, today=None) -> list[dict]:
                 dates.append(value)
         if not dates:
             continue
-        from config import GESTATION_DAYS
+        from backend.core.config import GESTATION_DAYS
         calving = max(dates) + timedelta(days=GESTATION_DAYS)
         if calving >= today:
             counts[calving] = counts.get(calving, 0) + 1

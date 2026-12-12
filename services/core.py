@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-from config import (
+from backend.core.config import (
     DEFAULT_BW,
     DRYING_OFF_DAYS_BEFORE_CALVING,
     GESTATION_DAYS,

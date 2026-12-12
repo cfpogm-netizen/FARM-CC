@@ -3,7 +3,7 @@ import pathlib
 import tempfile
 from datetime import date
 
-from db import DB
+from backend.core.db import DB
 from services.reports import compare, herd_report, previous_period, report_period_bounds
 
 

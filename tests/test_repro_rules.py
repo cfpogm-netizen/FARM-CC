@@ -1,7 +1,7 @@
 """Tests des règles métier et alertes de reproduction (phase 5)."""
 from datetime import date, timedelta
 
-from config import GESTATION_DAYS, MAX_AI_ATTEMPTS
+from backend.core.config import GESTATION_DAYS, MAX_AI_ATTEMPTS
 from services.repro import (
     repro_alerts,
     validate_repro_event,

@@ -18,7 +18,7 @@ def test_schema_adds_group_link_and_feed_category_and_seeds_phase_rules():
     import pathlib
     import tempfile
 
-    from db import DB
+    from backend.core.db import DB
 
     folder = tempfile.mkdtemp()
     db = DB(pathlib.Path(folder) / "herd.db")

@@ -13,8 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import logic as L
-from db import DB
+from backend.core import logic as L
+from backend.core.db import DB
 from services import reports as reports_service
 
 

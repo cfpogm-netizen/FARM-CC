@@ -18,10 +18,10 @@ SERVER_DIR = Path(__file__).resolve().parent.parent
 if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
-from db import DB
+from backend.core.db import DB
 from services import farm_expansion as fe
 from services.farm_expansion import migrations as fe_migrations
-from webui.api import FarmApi
+from backend.api import FarmApi
 
 
 class TestSheepProgram(unittest.TestCase):

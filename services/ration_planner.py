@@ -16,7 +16,7 @@ from __future__ import annotations
 import copy
 from datetime import date, timedelta
 
-from logic import feed_max_kg_dm, is_vl14_feed
+from backend.core.logic import feed_max_kg_dm, is_vl14_feed
 from services.core import parse_date
 from services.effectif import lactation_phase
 from services.nutrition import FEED_CATEGORIES, intake_capacity

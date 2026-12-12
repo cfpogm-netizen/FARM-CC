@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "build": "esbuild src/milk-trends/MilkTrendsChart.tsx --bundle --format=iife --target=chrome83 --minify --outfile=webui/static/vendor/milk-trends.js && esbuild src/qr-scanner/EarTagQr.tsx --bundle --format=iife --target=chrome83 --minify --outfile=webui/static/vendor/qr-tools.js && esbuild src/pdf-export/PdfExport.ts --bundle --format=iife --target=chrome83 --minify --outfile=webui/static/vendor/pdf-export.js && tsc --noEmit",
-    "start": "node server.ts",
+    "dev": "tsx backend/servers/server.ts",
+    "build": "esbuild src/milk-trends/MilkTrendsChart.tsx --bundle --format=iife --target=chrome83 --minify --outfile=frontend/assets/vendor/milk-trends.js && esbuild src/qr-scanner/EarTagQr.tsx --bundle --format=iife --target=chrome83 --minify --outfile=frontend/assets/vendor/qr-tools.js && esbuild src/pdf-export/PdfExport.ts --bundle --format=iife --target=chrome83 --minify --outfile=frontend/assets/vendor/pdf-export.js && tsc --noEmit",
+    "start": "node backend/servers/server.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

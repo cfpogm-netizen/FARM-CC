@@ -19,8 +19,8 @@ import sys
 import tempfile
 from datetime import date, timedelta
 
-from config import GESTATION_DAYS
-from db import DB
+from backend.core.config import GESTATION_DAYS
+from backend.core.db import DB
 import services.effectif as E
 
 _QT_APP = None
@@ -414,7 +414,7 @@ def test_excel_import_accepts_monthly_counts_and_births():
 
 
 def test_template_headers_are_translated_and_importable():
-    from localization import AR, NAV, translated
+    from backend.core.localization import AR, NAV, translated
 
     assert E.template_headers("fr") == list(E.TEMPLATE_COLUMNS)
     arabic = E.template_headers("ar")
@@ -435,7 +435,7 @@ def test_template_headers_are_translated_and_importable():
     category_ar = translated("C1 — Veaux (0–3 mois)", "ar")
     assert "0" in category_ar and "3" in category_ar
     assert not any("٠" <= ch <= "٩" for ch in category_ar)
-    from localization import format_decimal
+    from backend.core.localization import format_decimal
     assert format_decimal(1234.5, "fr") == "1 234,50"
     assert format_decimal(1234.5, "ar") == "1 234.50"
     assert format_decimal(12, "fr") == "12,00"

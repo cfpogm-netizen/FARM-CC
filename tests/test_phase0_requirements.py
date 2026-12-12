@@ -5,8 +5,8 @@ import pathlib
 import tempfile
 from datetime import date, timedelta
 
-from db import DB
-from webui.api import FarmApi
+from backend.core.db import DB
+from backend.api import FarmApi
 
 TODAY = date(2026, 11, 25)
 

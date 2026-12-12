@@ -1,7 +1,7 @@
 """Offline Farm Assistant package (`asstant`).
 
 Houses the Jev decision engine (`farm_bot.py` + `binary_bundle.py` +
-`jev_refit.py`), modular action handlers (`farm_actions.py`), the compiled
+`jev_refit.py`), modular action handlers (`farm_actions/`), the compiled
 encrypted knowledge payload (`bundle_crypto.py`, `dataset_loader.py`), the
 single release bundle (`assistant.bin`), and the architecture guide
 (`readme.md`).  The modular `dataset/` tree and the legacy plain-text

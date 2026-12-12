@@ -4,7 +4,7 @@ import pathlib
 import tempfile
 from datetime import date, timedelta
 
-from db import DB
+from backend.core.db import DB
 from services.nutrition import intake_capacity, requirements
 
 

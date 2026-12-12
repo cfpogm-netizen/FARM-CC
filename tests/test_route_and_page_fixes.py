@@ -32,8 +32,8 @@ const dbPath = process.env.AF_TEST_DB;
 
 const pyWorker = spawn('python3', ['-c', `
 import json, sys
-from db import DB
-from webui.api import FarmApi
+from backend.core.db import DB
+from backend.api import FarmApi
 api = FarmApi(DB(${JSON.stringify(dbPath)}), frontend="test")
 for line in sys.stdin:
     line = line.strip()
@@ -107,11 +107,11 @@ const sandbox = {
 sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 
-const indexHtml = fs.readFileSync(path.join(root, 'webui/static/index.html'), 'utf8');
-const skip = new Set(['qrc:///qtwebchannel/qwebchannel.js', 'vendor/sweetalert2.all.js', 'vendor/milk-trends.js', 'vendor/pdf-export.js', 'vendor/qr-tools.js']);
+const indexHtml = fs.readFileSync(path.join(root, 'frontend/index.html'), 'utf8');
+const skip = new Set(['qrc:///qtwebchannel/qwebchannel.js', 'assets/vendor/sweetalert2.all.js', 'assets/vendor/milk-trends.js', 'assets/vendor/pdf-export.js', 'assets/vendor/qr-tools.js']);
 for (const rel of [...indexHtml.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1])) {
   if (!skip.has(rel)) {
-    vm.runInNewContext(fs.readFileSync(path.resolve(root, 'webui/static', rel), 'utf8'), sandbox, { filename: rel });
+    vm.runInNewContext(fs.readFileSync(path.resolve(root, 'frontend', rel), 'utf8'), sandbox, { filename: rel });
   }
 }
 
@@ -168,6 +168,14 @@ for (const rel of [...indexHtml.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m
       const d = await sandbox.GT.pages.settings.load('developer');
       const htmlStr = sandbox.GT.pages.settings.view(d, 'developer').s;
       assert.ok(htmlStr.includes('data-go="#/developer"'), `[${lang}] settings/developer missing Studio link`);
+    }
+
+    // 6. Agricultural plan route must resolve to the dedicated page
+    {
+      assert.strictEqual(sandbox.GT.pages['agricultural-plan'], sandbox.GT.pages.agricultural_plan);
+      const htmlStr = sandbox.GT.pages.agricultural_plan.view([]).s;
+      assert.ok(htmlStr.includes('data-plan-form'), `[${lang}] agricultural plan missing form`);
+      assert.ok(htmlStr.includes('data-plan-map'), `[${lang}] agricultural plan missing map`);
     }
   }
 

@@ -72,14 +72,15 @@ parcs, pesées, événements de reproduction, coûts, rapports), catégories C1�
 sous-états, alertes persistées, croissance et généalogie, KPI de reproduction, nutrition
 INRA avec optimisation LP, coûts de production et rapports comparés (PDF/Excel, arabe RTL).
 Trois nouvelles pages : « Parcs & catégories », « Fiche animal » et « Alertes » ; la page
-« Effectif » (comptage manuel) porte le total à 21 pages. Voir MANUEL.md (usage) et
-CHANGELOG.md (détails des phases, tests et charge).
+« Effectif » (comptage manuel) porte le total à 21 pages. Voir docs/MANUEL.md (usage).
 Répétition de migration : scripts/migration_rehearsal.py.
 
-Fichiers : app.py (démarrage + écran de chargement/erreur) → webui/ (fenêtre native, QtWebEngine,
-HTML/CSS/JS) → logic.py / db.py / importer.py / services/ (métier, base, import Excel).
+Fichiers : app.py (démarrage + écran de chargement/erreur) → backend/ (hôte Qt + API Python)
+↔ frontend/ (HTML/CSS/JS, rangé par domaine : pilotage, animals, crops, farm,
+extensions, system) → backend/core/ (métier, base,
+import Excel). Voir `docs/MODULE_MAP.md`.
 L'ancienne interface PyQt5 est conservée, inutilisée, dans `legacy_classic/`.
 
 Création d'un .exe (Windows) :
     pip install pyinstaller
-    pyinstaller --noconfirm --clean app.spec
+    pyinstaller --noconfirm --clean packaging/app.spec

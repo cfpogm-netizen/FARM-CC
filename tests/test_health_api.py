@@ -16,8 +16,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from db import DB
-from webui.api import _EXPOSED, FarmApi, _health_engine
+from backend.core.db import DB
+from backend.api import _EXPOSED, FarmApi, _health_engine
 
 TODAY = "2026-11-29"
 
@@ -78,7 +78,7 @@ class HealthDiseasesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             db, api, _ = _api(td)
             try:
-                import webui.api as m
+                import backend.api as m
                 saved = m._health_engine
                 m._health_engine = lambda: None
                 try:

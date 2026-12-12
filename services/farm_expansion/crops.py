@@ -168,8 +168,8 @@ def save_crop_care(db, data: dict) -> dict:
     return dict(db.con.execute("SELECT * FROM crop_care_logs WHERE id=?", (new_id,)).fetchone())
 
 
-from preload.backend import compute_yield_harvest
-from preload.default_values import CROP_DEFAULTS
+from backend.code_preload import compute_yield_harvest
+from backend.code_preload.default_values import CROP_DEFAULTS
 
 
 def calculate_harvest_yield(data: dict) -> dict:

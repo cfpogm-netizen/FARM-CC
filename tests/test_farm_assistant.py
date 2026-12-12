@@ -7,9 +7,9 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-from db import DB
+from backend.core.db import DB
 from asstant import FarmAssistant, farm_actions as actions, normalize_for_nlu, validate_knowledge
-from webui.api import FarmApi
+from backend.api import FarmApi
 
 
 TODAY = date(2026, 6, 1)

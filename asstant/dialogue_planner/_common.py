@@ -13,7 +13,7 @@ _ROOT_DIR = str(Path(__file__).resolve().parent.parent.parent)
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
-import logic as L
+from backend.core import logic as L
 
 _AR_DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
 

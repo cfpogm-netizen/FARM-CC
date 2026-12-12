@@ -3,7 +3,7 @@ from datetime import date, timedelta
 import pathlib
 import tempfile
 
-from db import DB
+from backend.core.db import DB
 from services.genealogy import get_offspring, get_pedigree
 
 

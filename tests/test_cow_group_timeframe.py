@@ -7,9 +7,9 @@ import tempfile
 
 import pytest
 
-from db import DB
+from backend.core.db import DB
 from services.ration_planner import timeframe_for_state
-from webui import schema
+from backend import schema
 
 
 def _db(folder: str) -> DB:

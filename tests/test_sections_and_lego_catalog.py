@@ -1,5 +1,5 @@
-"""Verification tests for modular sections/, unified Animals menu, preload/ freeze,
-split webui/static/pages/, and backend Lego/template catalog & starters."""
+"""Verification tests for frontend/sections/, unified Animals menu, preload layout,
+and backend Lego/template catalog & starters."""
 from __future__ import annotations
 
 import os
@@ -13,11 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import db as db_mod  # noqa: E402
-from db import DB  # noqa: E402
+from backend.core import db as db_mod  # noqa: E402
+from backend.core.db import DB  # noqa: E402
 from services import farm_expansion as fe  # noqa: E402
-from webui import addons_loader  # noqa: E402
-from webui.api import FarmApi  # noqa: E402
+from backend.agents import addons_loader  # noqa: E402
+from backend.api import FarmApi  # noqa: E402
 
 
 class SectionsAndLegoCatalogTests(unittest.TestCase):
@@ -34,84 +34,73 @@ class SectionsAndLegoCatalogTests(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     # ------------------------------------------------------------------
-    # 1. sections/ modular layout & preload/ freeze
+    # 1. frontend/sections/ layout & preload split
     # ------------------------------------------------------------------
-    def test_sections_structure_and_frozen_preload(self):
+    def test_sections_structure_and_preload_layout(self):
         expected_files = [
-            "sections/__init__.py",
-            "sections/Animals/__init__.py",
-            "sections/Animals/_shared/backend/queries.py",
-            "sections/Animals/_shared/backend/calculations.py",
-            "sections/Animals/_shared/backend/routes.py",
-            "sections/Animals/_shared/frontend/bind.js",
-            "sections/Animals/_shared/frontend/overview_view.js",
-            "sections/Animals/_shared/frontend/settings_view.js",
-            "sections/Animals/_shared/frontend/tabs_view.js",
-            "sections/Animals/_shared/frontend/components/helpers.js",
-            "sections/Animals/_shared/frontend/components/modal_forms.js",
-            "sections/Animals/Cows/backend/queries.py",
-            "sections/Animals/Cows/backend/calculations.py",
-            "sections/Animals/Cows/backend/routes.py",
-            "sections/Animals/Cows/frontend/dashboard.js",
-            "sections/Animals/Cows/frontend/list.js",
-            "sections/Animals/Cows/frontend/health.js",
-            "sections/Animals/Cows/frontend/food.js",
-            "sections/Animals/Cows/frontend/incomes_consumption.js",
-            "sections/Animals/Cows/frontend/settings.js",
-            "sections/Animals/Cows/frontend/components/cows_header.js",
-            "sections/Animals/Sheep/backend/program.py",
-            "sections/Animals/Sheep/frontend/sheep_program.js",
-            "sections/Crops/backend/queries.py",
-            "sections/Crops/backend/calculations.py",
-            "sections/Crops/backend/routes.py",
-            "sections/Crops/frontend/crop.js",
-            "sections/Crops/frontend/forage.js",
-            "sections/Crops/frontend/components/crop_bar.js",
+            "frontend/sections/animals/_shared/bind.js",
+            "frontend/sections/animals/_shared/overview_view.js",
+            "frontend/sections/animals/_shared/settings_view.js",
+            "frontend/sections/animals/_shared/tabs_view.js",
+            "frontend/sections/animals/_shared/components/helpers.js",
+            "frontend/sections/animals/_shared/components/modal_forms.js",
+            "frontend/sections/animals/cows/dashboard.js",
+            "frontend/sections/animals/cows/list.js",
+            "frontend/sections/animals/cows/health.js",
+            "frontend/sections/animals/cows/food.js",
+            "frontend/sections/animals/cows/incomes_consumption.js",
+            "frontend/sections/animals/cows/settings.js",
+            "frontend/sections/animals/cows/components/cows_header.js",
+            "frontend/sections/animals/sheep/sheep_program.js",
+            "frontend/sections/crops/crop.js",
+            "frontend/sections/crops/forage.js",
+            "frontend/sections/crops/components/crop_bar.js",
         ]
         for rel in expected_files:
             self.assertTrue((ROOT / rel).is_file(), f"Missing modular section file: {rel}")
 
-        # Python section imports & zero Qt imports in sections/
-        import sections.Animals.Cows.backend.routes as cows_routes  # noqa: F401
-        import sections.Crops.backend.routes as crops_routes  # noqa: F401
-        for py_file in (ROOT / "sections").rglob("*.py"):
+        # Backend section mixins stay Qt-free (testable without the desktop shell).
+        import backend.sections.animals.animals  # noqa: F401
+        import backend.sections.crops.crops  # noqa: F401
+        for py_file in (ROOT / "backend" / "sections").rglob("*.py"):
             src = py_file.read_text(encoding="utf-8")
             self.assertNotIn("PyQt", src, f"Qt import forbidden in {py_file}")
 
-        # Frozen preload/ intact
+        # Split preload templates remain in their owning application areas.
         for rel in (
-            "preload/__init__.py",
-            "preload/default_values/__init__.py",
-            "preload/backend/__init__.py",
-            "preload/frontend/blocks.js",
+            "backend/code_preload/__init__.py",
+            "backend/code_preload/default_values/__init__.py",
+            "frontend/ui_preload/__init__.py",
+            "frontend/ui_preload/blocks.js",
         ):
-            self.assertTrue((ROOT / rel).is_file(), f"preload/ must remain frozen & intact: {rel}")
+            self.assertTrue((ROOT / rel).is_file(), f"Missing preload template: {rel}")
+        self.assertFalse((ROOT / "preload").exists(), "Legacy preload/ directory must be removed")
 
     # ------------------------------------------------------------------
     # 2. Split pages & index.html script load order
     # ------------------------------------------------------------------
     def test_split_pages_and_index_html_wiring(self):
-        index_html = (ROOT / "webui" / "static" / "index.html").read_text(encoding="utf-8")
+        index_html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
         for rel in (
-            "pages/settings.js",
-            "pages/settings_connectivity.js",
-            "pages/settings_ai_addons.js",
-            "pages/settings_dev.js",
-            "../../sections/Animals/Cows/frontend/dashboard.js",
-            "../../sections/Animals/_shared/frontend/bind.js",
-            "../../sections/Animals/Sheep/frontend/sheep_program.js",
-            "../../sections/Crops/frontend/crop.js",
-            "modules/species.js",
+            "sections/system/settings.js",
+            "sections/system/settings_connectivity.js",
+            "sections/system/settings_ai_addons.js",
+            "sections/system/settings_dev.js",
+            "sections/animals/cows/dashboard.js",
+            "sections/animals/_shared/bind.js",
+            "sections/animals/sheep/sheep_program.js",
+            "sections/crops/crop.js",
+            "sections/animals/species.js",
         ):
             self.assertIn(rel, index_html, f"index.html missing script: {rel}")
 
         self.assertLess(
-            index_html.index("pages/settings.js"),
-            index_html.index("pages/settings_connectivity.js"),
+            index_html.index("sections/system/settings.js"),
+            index_html.index("sections/system/settings_connectivity.js"),
         )
         self.assertLess(
-            index_html.index("../../sections/Animals/_shared/frontend/bind.js"),
-            index_html.index("modules/species.js"),
+            index_html.index("sections/animals/_shared/bind.js"),
+            index_html.index("sections/animals/species.js"),
         )
 
     # ------------------------------------------------------------------
@@ -179,7 +168,7 @@ sandbox.AppCommon = {
   scheduleReport: noop,
 };
 
-vm.runInNewContext(fs.readFileSync(path.join(root, 'webui/static/app/nav.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/app/nav.js'), 'utf8'), sandbox);
 
 const tree = sandbox.AppCommon.buildNavTree();
 const keys = JSON.parse(JSON.stringify(tree.map(g => g.key)));

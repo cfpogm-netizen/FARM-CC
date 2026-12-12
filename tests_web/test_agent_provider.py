@@ -11,10 +11,10 @@ from datetime import date, timedelta
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from db import DB                                # noqa: E402
+from backend.core.db import DB                                # noqa: E402
 from services import farm_expansion as fe        # noqa: E402
-from webui.api import FarmApi                    # noqa: E402
-from webui.mobile_server import (                # noqa: E402
+from backend.api import FarmApi                    # noqa: E402
+from backend.servers.mobile_server import (                # noqa: E402
     MobileBridgeManager,
     _AgentRateLimiter,
     make_mobile_handler,
@@ -139,8 +139,8 @@ def _http_json(
 
 
 def test_zero_qt_imports_in_agent_modules():
-    import webui.agent_catalog  # noqa: F401
-    import webui.agent_provider  # noqa: F401
+    import backend.agents.agent_catalog  # noqa: F401
+    import backend.agents.agent_provider  # noqa: F401
 
     qt_modules = [m for m in sys.modules if m.startswith(("PyQt", "PySide"))]
     # Note: test harness itself has no Qt; ensure importing agent modules did not trigger Qt.

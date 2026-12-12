@@ -2,10 +2,10 @@
 
 These guard the wiring between ``app/*.js`` (extrait de ``app.js`` —
 ``app/core.js`` crée ``globalThis.AppCommon`` et possède les helpers ``GT``
-partagés), ``pages/*.js`` (les pages, découpées par domaine — ``_shared.js``
-expose les helpers de portée module comme ``PageCommon``) and
-``modules/*.js`` (les pages multi-espèces — ``_shared.js`` expose leurs
-helpers comme ``FarmModuleCommon``).
+partagés), ``shared/page_common.js`` (helpers de portée module — ``PageCommon``),
+``shared/module_common.js`` (helpers multi-espèces — ``FarmModuleCommon``) and
+``shared/blocks.js`` (blocs Lego), puis les ``sections/**/*.js`` qui portent les
+pages et vues par domaine (pilotage, animals, crops, farm, extensions, system).
 A missing export such as ``GT.head`` / ``GT.section`` makes every animal
 section render the generic error view instead of its settings page.
 """
@@ -14,16 +14,25 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-STATIC = Path(__file__).resolve().parent.parent / "webui" / "static"
+STATIC = Path(__file__).resolve().parent.parent / "frontend"
 APP_FILES = tuple("app/" + p.name for p in sorted((STATIC / "app").glob("*.js")))
-PAGE_FILES = tuple("pages/" + p.name for p in sorted((STATIC / "pages").glob("*.js")))
-FARM_MODULE_FILES = tuple("modules/" + p.name for p in sorted((STATIC / "modules").glob("*.js")))
-SHARED_PAGE_HELPERS = "pages/_shared.js"
-SHARED_FARM_HELPERS = "modules/_shared.js"
+SECTION_FILES = tuple(
+    p.relative_to(STATIC).as_posix()
+    for p in sorted((STATIC / "sections").rglob("*.js"))
+)
+SHARED_PAGE_HELPERS = "shared/page_common.js"
+SHARED_FARM_HELPERS = "shared/module_common.js"
 
 
 def _read(name: str) -> str:
     return (STATIC / name).read_text(encoding="utf-8")
+
+
+def _is_page_file(name: str) -> bool:
+    return bool(re.search(r"\bP\.(\w+)\s*=", _read(name)))
+
+
+PAGE_FILES = tuple(name for name in SECTION_FILES if _is_page_file(name))
 
 
 def _object_keys(src: str, pattern: str) -> set[str]:
@@ -44,7 +53,7 @@ def _object_keys(src: str, pattern: str) -> set[str]:
 
 def _gt_definitions() -> set[str]:
     names: set[str] = set()
-    for name in list(APP_FILES) + list(PAGE_FILES) + list(FARM_MODULE_FILES):
+    for name in list(APP_FILES) + list(SECTION_FILES) + [SHARED_PAGE_HELPERS, SHARED_FARM_HELPERS]:
         src = _read(name)
         names |= set(re.findall(r"\bGT\.([A-Za-z_$][\w$]*)\s*=", src))
         names |= _object_keys(src, r"Object\.assign\(GT,\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\)")
@@ -62,18 +71,19 @@ def test_pages_reuse_shared_helpers():
     shared = _read(SHARED_PAGE_HELPERS)
     assert re.search(r"\bconst\s+head\s*=\s*GT\.head\b", shared)
     assert re.search(r"\bconst\s+section\s*=\s*GT\.section\b", shared)
-    # Les pages déstructurent leurs helpers depuis PageCommon (pages/_shared.js)
+    # Les pages déstructurent leurs helpers depuis PageCommon ou FarmModuleCommon.
     assert "globalThis.PageCommon" in shared
     for name in PAGE_FILES:
-        if name == "pages/_shared.js":
-            continue
-        assert re.search(r"=\s*PageCommon", _read(name)), f"{name} doit utiliser PageCommon"
+        src = _read(name)
+        assert ("PageCommon" in src) or ("FarmModuleCommon" in src), (
+            f"{name} doit utiliser PageCommon ou FarmModuleCommon"
+        )
 
 
 def test_every_page_still_registers_on_gt_pages():
     """Chaque page d'origine reste enregistrée sur GT.pages (routing #/name intact)."""
     registered = set()
-    for name in PAGE_FILES:
+    for name in SECTION_FILES:
         registered |= set(re.findall(r"\bP\.(\w+)\s*=", _read(name)))
     for key in ("dashboard", "herd", "animal", "repro", "milk", "health", "alerts",
                 "costs", "tasks", "finance", "growth", "audit", "settings", "ration",
@@ -85,10 +95,10 @@ def test_every_page_still_registers_on_gt_pages():
 def test_every_gt_helper_used_by_farm_modules_exists():
     defined = _gt_definitions()
     used: set[str] = set()
-    for name in FARM_MODULE_FILES:
+    for name in SECTION_FILES:
         used |= set(re.findall(r"\bGT\.([A-Za-z_$][\w$]*)", _read(name)))
     missing = sorted(used - defined)
-    assert not missing, f"modules/*.js use undefined GT helpers: {missing}"
+    assert not missing, f"sections/**/*.js use undefined GT helpers: {missing}"
 
 
 def test_animal_settings_has_the_five_required_sections():
@@ -110,7 +120,7 @@ def test_global_settings_does_not_hold_species_sections():
 
 def test_fodder_estimate_tab_is_wired():
     """Le 5e onglet Fourrages expose l'estimateur, ses 3 sous-onglets et l'i18n arabe."""
-    fodder = _read("pages/fodder.js")
+    fodder = _read("sections/animals/fodder.js")
     assert "'5. Estimation des besoins du troupeau'" in fodder
     assert "estRenderTab" in fodder
     assert "data-est-tab" in fodder
@@ -125,8 +135,8 @@ def test_fodder_estimate_tab_is_wired():
 def test_costs_page_exposes_animal_results_tabs():
     """Les résultats/analyse sont déplacés vers Coûts de production → Animaux,
     dans une barre d'onglets unique ferme / général / espèces / cultures / frais."""
-    fodder = _read("pages/fodder.js")
-    costs = _read("pages/finance_tasks.js")
+    fodder = _read("sections/animals/fodder.js")
+    costs = _read("sections/farm/finance_tasks.js")
     assert "'4. Résultats et analyse'" not in fodder
     assert "analysisView(d)" in fodder
     assert "data-cost-tab" in costs

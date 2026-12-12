@@ -5,3 +5,25 @@ __pycache__/
 .pytest_cache/
 _smoke*.db
 legacy_classic/
+
+# Runtime / user data — never versioned
+Data/
+backups/
+downloads/
+*.log
+run_app.log
+.env
+.env.local
+
+# Build artifacts
+build/
+dist/
+node_modules/
+.venv-*/
+*.spec.bak
+
+# OS / editor
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store

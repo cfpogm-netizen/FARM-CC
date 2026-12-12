@@ -21,8 +21,8 @@ from asstant.farm_actions.printable_report import generate_printable_report
 from asstant.farm_query_engine.health import _query_health
 from asstant.farm_query_engine.herd import _query_alerts, _query_herd
 from asstant.mobile_adapter import _parse_nav_target, adapt_assistant_response, build_mobile_full_report
-from db import DB
-from webui.api import FarmApi, _health_engine
+from backend.core.db import DB
+from backend.api import FarmApi, _health_engine
 
 TODAY = date.today()
 
@@ -320,7 +320,7 @@ class TestP1MultiSpeciesParity(unittest.TestCase):
 
     # ------------------------------------------------- PS Fix: warehouse.js suppliers guard
     def test_warehouse_suppliers_no_unguarded_add_item_onclick(self) -> None:
-        js = Path(__file__).resolve().parents[1] / "webui" / "static" / "modules" / "warehouse.js"
+        js = Path(__file__).resolve().parents[1] / "frontend" / "sections" / "farm" / "warehouse.js"
         txt = js.read_text(encoding="utf-8")
         self.assertIn("if (addItemBtn) addItemBtn.onclick", txt)
         self.assertIsNone(re.search(r"\$\(\s*'\[data-add-item\]'\s*,\s*root\s*\)\.onclick\s*=", txt))

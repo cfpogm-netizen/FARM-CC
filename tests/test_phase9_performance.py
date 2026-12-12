@@ -3,14 +3,14 @@
 Les fonctions principales doivent rester interactives. Les bornes sont volontairement
 larges (le jeu de données est léger pour SQLite) : elles détectent une dérive
 quadratique, pas une optimisation de micro-seconde. Les durées mesurées sont
-affichées avec pytest -s et consignées dans CHANGELOG.md.
+affichées avec pytest -s.
 """
 import tempfile
 import time
 from datetime import date, timedelta
 from pathlib import Path
 
-from db import DB
+from backend.core.db import DB
 from services.core import gmq_per_category
 from services.repro import repro_alerts
 from services.reports import herd_report

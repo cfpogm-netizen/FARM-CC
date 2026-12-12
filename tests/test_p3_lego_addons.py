@@ -14,12 +14,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from asstant import addon_sdk, ai_harness  # noqa: E402
-from db import DB  # noqa: E402
-from preload.default_values import animals as animals_defaults  # noqa: E402
-from preload.backend import normalize_list_config  # noqa: E402
+from backend.core.db import DB  # noqa: E402
+from backend.code_preload.default_values import animals as animals_defaults  # noqa: E402
+from backend.code_preload import normalize_list_config  # noqa: E402
 from services import farm_expansion as fe  # noqa: E402
-from webui import addons_loader  # noqa: E402
-from webui.api import FarmApi  # noqa: E402
+from backend.agents import addons_loader  # noqa: E402
+from backend.api import FarmApi  # noqa: E402
 
 
 class P3LegoAndAddonTests(unittest.TestCase):
@@ -111,11 +111,17 @@ sandbox.AppCommon = {
   observeTitlebar: noop,
   scheduleReport: noop,
 };
+sandbox.FarmModuleCommon = sandbox.AppCommon;
 
-const navCode = fs.readFileSync(path.join(root, 'webui/static/app/nav.js'), 'utf8');
+const navCode = fs.readFileSync(path.join(root, 'frontend/app/nav.js'), 'utf8');
 vm.runInNewContext(navCode, sandbox);
 
 assert.strictEqual(sandbox.AppCommon.COW_SUB_ITEMS, undefined, 'COW_SUB_ITEMS should be removed');
+
+const blocksCode = fs.readFileSync(path.join(root, 'frontend/shared/blocks.js'), 'utf8');
+vm.runInNewContext(blocksCode, sandbox);
+assert.strictEqual(sandbox.FarmLegoBlocks.renderCowsSectionBar('list'), '',
+  'Cows quick navigation panel should not be rendered');
 
 const tree = sandbox.AppCommon.buildNavTree();
 const sysGrp = tree.find(g => g.key === 'Système');
@@ -147,8 +153,8 @@ assert.strictEqual(checkRoute('tools', []), 'tools');
         )
         self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
 
-        settings_js = (ROOT / "webui" / "static" / "pages" / "settings.js").read_text(encoding="utf-8")
-        shared_js = (ROOT / "webui" / "static" / "pages" / "_shared.js").read_text(encoding="utf-8")
+        settings_js = (ROOT / "frontend" / "sections" / "system" / "settings.js").read_text(encoding="utf-8")
+        shared_js = (ROOT / "frontend" / "shared" / "page_common.js").read_text(encoding="utf-8")
         self.assertNotIn("_phaseRulesView", settings_js)
         self.assertNotIn("_shapesGuideView", settings_js)
         self.assertNotIn("default_shape", settings_js)
@@ -183,7 +189,7 @@ const vm = require('vm');
 const assert = require('assert');
 const sandbox = { globalThis: null };
 sandbox.globalThis = sandbox;
-vm.runInNewContext(fs.readFileSync(path.join(process.env.AF_ROOT, 'preload/backend/helpers.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(process.env.AF_ROOT, 'backend/code_preload/helpers.js'), 'utf8'), sandbox);
 const { normalizeListConfig } = sandbox.PreloadBackend;
 const res = normalizeListConfig({ display_mode: 'groups', poultry_organization: true }, { display_mode: 'table', organization_enabled: false });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(res)), { display_mode: 'groups', organization_enabled: true });
@@ -376,8 +382,8 @@ sandbox.AppCommon = {
   tableSortState: new Map(),
 };
 
-vm.runInNewContext(fs.readFileSync(path.join(root, 'webui/static/app/addons.js'), 'utf8'), sandbox);
-vm.runInNewContext(fs.readFileSync(path.join(root, 'webui/static/app/router.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/app/addons.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/app/router.js'), 'utf8'), sandbox);
 
 const GT = sandbox.AppCommon.GT;
 

@@ -24,6 +24,6 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["server.ts", "src/**/*"],
+  "include": ["backend/servers/server.ts", "src/**/*"],
   "exclude": ["dist", "node_modules"]
 }

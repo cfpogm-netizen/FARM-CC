@@ -1,15 +1,41 @@
 """Animals farm — application de bureau WebView (PyQt6 + QtWebEngine + SQLite).
 
 Une seule interface : le frontend HTML/CSS/JS hébergé dans QtWebEngine
-(``webui/``). Si le moteur WebView est absent ou refuse de démarrer,
+(``backend/``). Si le moteur WebView est absent ou refuse de démarrer,
 l'application affiche un message d'erreur avec un bouton « Quitter
 l'application » : il n'y a plus d'interface de secours.
 """
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 from pathlib import Path
+
+
+MIN_SUPPORTED_PYTHON = (3, 11)
+MAX_SUPPORTED_PYTHON = (3, 14)
+
+
+def _is_supported_python(path: Path) -> bool:
+    """Retourne vrai uniquement pour une version compatible avec les roues Qt."""
+    try:
+        if path.resolve() == Path(sys.executable).resolve():
+            version = sys.version_info[:2]
+        else:
+            result = subprocess.run(
+                [str(path), "-c", "import sys; print('.'.join(map(str, sys.version_info[:2])))"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if result.returncode != 0:
+                return False
+            version = tuple(int(part) for part in result.stdout.strip().split("."))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    return MIN_SUPPORTED_PYTHON <= version <= MAX_SUPPORTED_PYTHON
 
 
 def _ensure_project_interpreter() -> None:
@@ -39,8 +65,17 @@ def _ensure_project_interpreter() -> None:
         root / ".venv" / "bin" / "python",
         root / "venv" / "bin" / "python",
     )
-    target = next((path for path in candidates if path.exists()), None)
+    target = next((path for path in candidates if path.exists() and _is_supported_python(path)), None)
     if target is None:
+        if sys.version_info[:2] > MAX_SUPPORTED_PYTHON:
+            if sys.stderr is not None:
+                print(
+                    "Python 3.15 n'est pas compatible avec les roues Qt6 de cette application. "
+                    "Créez le venv avec Python 3.12 : py -3.12 -m venv .venv",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            sys.exit(1)
         return
     try:
         if Path(sys.executable).resolve() == target.resolve():
@@ -190,10 +225,10 @@ class LoadingScreen(QWidget):
 
 
 def main():
-    if "--webui-probe" in sys.argv:                  # sonde WebView exécutée par le lanceur (sous-processus)
-        from webui.probe import run as _probe
+    if "--backend-probe" in sys.argv:                  # sonde WebView exécutée par le lanceur (sous-processus)
+        from backend.desktop.probe import run as _probe
         sys.exit(_probe())
-    from webui import launcher
+    from backend.desktop import launcher
     launcher.setup_logging()
 
     web_ok, why = launcher.preflight()               # avant QApplication (exigence QtWebEngine)
@@ -222,7 +257,7 @@ def main():
         web_ok, why = launcher.verify_runtime(qt_app.processEvents)   # sonde en sous-processus
         launcher.log.info("Vérification WebView : %s (%s)", web_ok, why)
     if web_ok:
-        from db import DB
+        from backend.core.db import DB
         qt_app.setQuitOnLastWindowClosed(False)
         launcher.start_web(qt_app, splash, db_factory=DB, on_error=fail)
     else:

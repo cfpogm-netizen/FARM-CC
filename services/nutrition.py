@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import pow
 
-from logic import (
+from backend.core.logic import (
     DEFAULT_SETTINGS,
     evaluate_manual_ration as _legacy_evaluate_manual_ration,
     feed_max_kg_dm as _feed_max_kg_dm,

@@ -1,130 +1,163 @@
-# MODULE_MAP — Carte des fichiers après découpage (2026-12-01)
+# MODULE_MAP — Carte des fichiers (mise à jour 2026-12-10)
 
-Découpage des gros fichiers haute-fréquence en modules nommés par
-responsabilité, **comportement inchangé** : mêmes contrats (imports,
-`GT.*`, hashes `#/name/...`, endpoints/signatures API, local-first).
-Chaque nouveau fichier porte une en-tête de section (bannière/docstring)
-indiquant son origine et son périmètre.
+Le projet est découpé en deux moitiés symétriques :
 
-Validation : `node --check` sur tout le JS, snapshot `GT.*` (82 clés /
-27 pages, identique avant/après), `tests_web` (6/6 contrat), tests de
-migration farm_expansion (10/10), tests santé (baseline restaurée),
-suite pytest complète = baseline exacte **27 failed / 336 passed /
-117 subtests** (les 27 échecs pré-existants, inchangés).
+- `frontend/` — toute l'interface (HTML/CSS/JS), sans code Python ;
+- `backend/` — tout le code Python de l'application (API, hôte Qt, serveurs, agents) ;
+- le cœur métier est dans `backend/core/` : `logic.py`, `db.py`, `importer.py`, `config.py` ;
+- les modèles UI sont dans `frontend/ui_preload/` et les modèles de code dans `backend/code_preload/`.
 
-Scripts reproductibles : `tmp_split/` (`split_app.py`, `split_api.py`,
-`split_farm_expansion.py`, `split_health_analysis.py`, `shadow_scan.py`,
-`gt_snapshot.cjs`).
+Les domaines sont les mêmes des deux côtés : **pilotage, animals, crops, farm,
+extensions, system** (les groupes de navigation définis dans `frontend/app/nav.js`).
 
 ---
 
-## 1. Frontend — `webui/static/`
+## 1. Frontend — `frontend/`
 
-### `app/` (ex `app.js`, 14 fichiers, 3 639 lignes)
+```
+frontend/
+├─ index.html                 # entrée : ordre de chargement explicite
+├─ app.css  i18n.js  bridge.js  charts.js  probe.html
+├─ app/                       # shell (ex app.js) : core, icons, dialogs, forms,
+│                             # printing, tables, router, addons, nav, badges,
+│                             # events, assistant, ai_chat, heartbeat, theme, startup
+├─ shared/                    # helpers partagés par les sections
+│   ├─ page_common.js         # ex pages/_shared.js   → globalThis.PageCommon
+│   ├─ module_common.js       # ex modules/_shared.js → globalThis.FarmModuleCommon
+│   └─ blocks.js              # blocs Lego (dépend de module_common)
+├─ assets/
+│   ├─ fonts/                 # woff2 (app.css)
+│   ├─ vendor/                # sweetalert2, milk-trends, qr-tools, pdf-export
+│   └─ images/                # icon.png, developer.jpg
+└─ sections/
+    ├─ pilotage/              # dashboard
+    ├─ animals/               # species, herd, animal, milk, fodder, fodder_ration
+    │   ├─ _shared/           # vues multi-espèces (bind, overview, settings, tabs)
+    │   ├─ cows/              # métadonnées + composants vaches
+    │   └─ sheep/             # métadonnées + program.js (programme 3 agnelages/2 ans)
+    ├─ crops/                 # crop.js/forage.js (métadonnées), crop_page.js,
+    │                         # forage_page.js, components/crop_bar.js
+    ├─ farm/                  # warehouse, personnel, soil, alerts, finance_tasks, data
+    ├─ extensions/            # office (Bureau IA), addons
+    └─ system/                # settings*, developer, reports_misc (rapports/about/tools)
+```
 
-Chargés en premier dans `index.html` (ordre de déclaration d'origine),
-namespace partagé via `globalThis` ; les `const` des sections
-amont sont destructurés au chargement, les références en avant et les
-`let` mutables passent par `AC` (AppCommon), avec un seul accesseur
-live : `hbTimer` (défini dans `heartbeat.js`).
+### Contrat de chargement
 
-| fichier | lignes | responsabilité |
-|---|---|---|
-| `core.js` | 70 | Racine du contrat `GT.*` : `GT.head`/`GT.section`, état partagé, helpers communs |
-| `icons.js` | 90 | Helpers d'icônes |
-| `dialogs.js` | 228 | Modales / dialogs (confirm, alert, drawers) |
-| `forms.js` | 215 | Helpers de formulaires (validation, champs) |
-| `printing.js` | 501 | Impression / export PDF des fiches |
-| `tables.js` | 327 | Tables / grilles, tri, édition inline |
-| `router.js` | 147 | Router de hash `#/name/...` (contrat des routes inchangé) |
-| `nav.js` | 253 | Navigation, registre des pages, recherche (`bindSearch`), titlebar (`observeTitlebar`) |
-| `badges.js` | 116 | Badges dont `refreshAssistantAdviceBadge` |
-| `events.js` | 136 | Câblage d'événements globaux |
-| `assistant.js` | 1 252 | Tiroir chat assistant / conseils santé (`renderAssistantDrawer`) |
-| `heartbeat.js` | 199 | Heartbeat API + `hbTimer` (seul `let` mutable → accesseur live) |
-| `theme.js` | 42 | Thème clair/sombre |
-| `startup.js` | 63 | Bootstrap `DOMContentLoaded` |
+`index.html` charge, dans cet ordre :
 
-### `pages/` (ex `pages.js`, 13 fichiers, 5 645 lignes)
+1. `assets/vendor/*` puis `bridge.js`, `i18n.js`, `charts.js` ;
+2. `../backend/code_preload/helpers.js` et `ui_preload/blocks.js` (gelés) ;
+3. `app/*.js` — `app/core.js` crée `globalThis.AppCommon` (AC) ;
+4. `shared/page_common.js` → `shared/module_common.js` → `shared/blocks.js` ;
+5. les sections, regroupées par domaine.
 
-`_shared.js` (1 209, helpers de pages `PCC`), puis un fichier par
-page : `dashboard`, `herd`, `animal`, `alerts`, `milk`,
-`finance_tasks`, `settings` (1 428), `fodder_ration`, `fodder`,
-`reports_misc`, `data`, `developer`.
+Les fichiers JS ne sont **pas** des modules ES (incompatibles `file://`) :
+ils partagent `globalThis` et l'ordre de chargement est porteur de sens.
 
-### `modules/` (ex `farm_modules.js`, 5 fichiers, 2 426 lignes)
+### `app/` (ex `app.js`, 14 fichiers)
 
-`_shared.js` (143, namespace `FMC`), puis par domaine :
-`species` (939), `warehouse` (447), `crop` (298), `personnel` (90).
-Gardes `if (!FMC) return;` conservées (équivalent du module d'origine).
-
-### `index.html`
-
-Ordre de chargement : `app/*.js` (14, dans l'ordre ci-dessus) →
-`pages/_shared.js` + 12 pages → `modules/_shared.js` + 4 modules.
-Les fichiers sources `app.js`, `pages.js`, `farm_modules.js` sont
-supprimés.
-
----
-
-## 2. Backend Python
-
-### `webui/api/` (ex `webui/api.py`, 16 fichiers, 5 050 lignes)
-
-`_core.py` (475) : `FarmApiCore`, classes mixins de base,
-191 noms `_EXPOSED`, contrat de patch du serveur (`_api_pkg`).
-Modules par domaine, chacun dérivant du mixin de base avec sections
-verbatim : `animals` (258), `assistant` (284), `dashboard` (69),
-`developer` (519), `expansion` (359), `fiches` (691), `fodder` (188),
-`health` (184), `mobile` (268), `operations` (521), `planning` (278),
-`ration` (481), `reports` (200), `settings` (232).
-`__init__.py` (43) assemble les mixins → l'API exposée est identique.
-
-### `services/farm_expansion/` (ex `farm_expansion.py`, 8 fichiers, 2 973 lignes)
-
-| fichier | lignes | contenu |
-|---|---|---|
-| `_base.py` | 510 | head d'origine : imports, catalogues de presets (`PRESET_ANIMAL_TYPES`, `PRESET_CROP_TYPES`, `EXPANSION_SCHEMA`, …), helpers communs (`_is_forbidden_pork`, `_slugify`, `_f`, `_pos`) |
-| `migrations.py` | 357 | `apply_expansion_migration`, `clean_warehouse_placeholders`, `migrate_animal_feeds_to_warehouse`, `validate_and_restore_sqlite` + constants de migration |
-| `catalogs.py` | 145 | CRUD types animaux / cultures (`list_/save_/toggle_/delete_animal_type`, idem crop) |
-| `warehouse.py` | 414 | Core entrepôt : `adjust_warehouse_item`, `warehouse_overview`, `save_warehouse_item`, fourrage (`export_fodder_plot_harvest`, `warehouse_forage_overview`), fournisseurs (`record_supplier_delivery`) |
-| `species.py` | 807 | Habitats, liens alimentaires, réglages & production (`habitats_for_species`, `species_overview`, `default_species_settings`, `save_species_*`) |
-| `crops.py` | 321 | Culture & récoltes (`crop_overview`, `save_crop_cultivation`, `calculate_harvest_yield`, `export_harvest_to_storage`, `record_crop_harvest`) |
-| `dashboard.py` | 281 | `farm_dashboard`, `financial_summary` |
-| `personnel.py` | 55 | `personnel_overview`, `save_personnel` |
-
-Imports inter-modules calculés (`.warehouse.adjust_warehouse_item`
-dans `species`/`crops`, `.catalogs` dans `dashboard`, etc.).
-`__init__.py` (83) ré-exporte les 70 noms de l'ancien module →
-`from services import farm_expansion as fe` et les imports paresseux
-de `db.py` restent validés sans changement (preuve : `dir()`
-79/79 noms identiques).
-
-### `asstant/farm_actions/_farm_context.py` (nouveau, 468 lignes)
-
-Extrait de `health_analysis.py` (1 093 → 635 lignes) :
-`_SPECIES_NAMES`, `_loc`, `_safe_rows`, `_safe_one`, `_calc_age_str`,
-`_lookup_farm_context` (406 lignes, lecture seule du contexte
-d'élevage). `health_analysis.py` garde les tables de données
-symptomatiques et le moteur de classement ; imports de
-`._farm_context` et `._common` (pas de cycle).
-
-### Non découpés (audité, volontairement)
-
-- `asstant/farm_actions/` — déjà modulaire (mixin `farm_bot` +
-  modules par action) ; seule extraction utile : `_farm_context`.
-- `asstant/farm_bot.py`, `health_system/` — fichiers déjà petits
-  (json/md + < 300 lignes) ; sous-fragmenter n'apporterait rien.
-
----
-
-## 3. Résultats des tests
-
-| vérification | résultat |
+| fichier | responsabilité |
 |---|---|
-| `node --check` (app/ + pages/ + modules/, 32 fichiers) | tous OK |
-| Snapshot `GT.*` (gt_snapshot.cjs) | 82 clés / 27 pages, **identique** avant/après |
-| `tests_web/test_frontend_contract.py` | 6/6 |
-| `tests/test_feed_warehouse_migration.py` | 10/10 |
-| `tests/test_health_analysis_assistant.py` | baseline restaurée (1 échec pré-existant `vache-104`, 4 passés, 30 subtests) |
-| Suite complète `.venv/Scripts/python -m pytest -q` | **27 failed, 336 passed, 117 subtests** = baseline pré-découpage exacte (échecs pré-existants, dont `test_generic_records_crud`) |
+| `core.js` | Racine du contrat `GT.*` : `GT.head`/`GT.section`, état partagé, helpers communs |
+| `icons.js` | Helpers d'icônes |
+| `dialogs.js` | Modales / dialogs (confirm, alert, drawers) |
+| `forms.js` | Helpers de formulaires (validation, champs) |
+| `printing.js` | Impression / export PDF des fiches |
+| `tables.js` | Tables / grilles, tri, édition inline |
+| `router.js` | Router de hash `#/name/...` |
+| `nav.js` | Navigation (groupes Pilotage/Animaux/Cultures/Gestion/Extensions/Système), recherche, titlebar |
+| `badges.js` | Badges dont `refreshAssistantAdviceBadge` |
+| `events.js` | Câblage d'événements globaux |
+| `assistant.js` | Tiroir chat assistant / conseils santé |
+| `ai_chat.js` | Chat IA multi-fournisseurs |
+| `heartbeat.js` | Heartbeat API |
+| `theme.js` | Thème clair/sombre |
+| `startup.js` | Bootstrap `DOMContentLoaded` |
+
+### `sections/`
+
+Les fichiers de page appellent `globalThis.PageCommon` (pages classiques) ou
+`globalThis.FarmModuleCommon` (pages multi-espèces) et enregistrent leur vue sur
+`GT.pages` (`P.<nom> = { load, view, bind }`). Les fichiers de métadonnées
+d'espèce (`animals/cows/*.js`, `animals/sheep/sheep_program.js`,
+`crops/crop.js`, `crops/forage.js`) alimentent `globalThis.FarmSections`.
+
+---
+
+## 2. Backend — `backend/`
+
+```
+backend/
+├─ __init__.py
+├─ schema.py                  # schéma partagé (exposé aussi via preload)
+├─ api/                       # frontière RPC
+│   ├─ _core.py               # FarmApiCore, @expose, helpers, _EXPOSED
+│   └─ __init__.py            # assemblage FarmApi (mixins ci-dessous)
+├─ sections/                  # mixins rangés par domaine
+│   ├─ pilotage/              # dashboard, farm_dashboard
+│   ├─ animals/               # animals, fiches, health, planning, ration, fodder, species
+│   ├─ crops/                 # crops (types, parcelles, soins, récoltes)
+│   ├─ farm/                  # operations, reports, warehouse, finance, personnel, soil
+│   ├─ extensions/            # addons, ai_provider, assistant
+│   └─ system/                # settings, developer, mobile, lego (+ backup)
+├─ desktop/                   # hôte Qt : host, window, launcher, probe, printing
+├─ servers/                   # dev_server, preview_server, mobile_server,
+│                             # hotspot, portable, qr_svg
+└─ agents/                    # agent_catalog, agent_dataset, agent_provider, addons_loader
+```
+
+### API
+
+`backend/api/__init__.py` assemble `FarmApi` à partir des mixins de
+`backend/sections/` ; `_core.py` porte le dispatch, la liste blanche
+`_EXPOSED` et les helpers de niveau module. Aucun import Qt dans `api/` ni
+dans `sections/` (testable sans interface).
+
+L'ancien `ExpansionMixin` (fourre-tout) a été réparti par domaine :
+`SpeciesMixin`, `CropsMixin`, `WarehouseMixin`, `FinanceMixin`,
+`PersonnelMixin`, `SoilMixin`, `LegoMixin`, `FarmDashboardMixin`. Le jeu de
+méthodes exposées est identique (272).
+
+### Desktop / serveurs
+
+- `desktop/host.py` : `WebHost` (QWebEngineView + QWebChannel), racine
+  statique = `frontend/` ;
+- `desktop/launcher.py` / `probe.py` : démarrage, sonde WebView en
+  sous-processus, écran d'erreur ;
+- `desktop/window.py` : fenêtre sans cadre (barre de titre native Windows) ;
+- `servers/dev_server.py` : HTTP local (`python -m backend.servers.dev_server`) ;
+- `servers/preview_server.py` : desktop + mobile dans le même processus ;
+- `servers/mobile_server.py` : pont mobile/QR (+ `hotspot`, `qr_svg`, `portable`).
+
+### Agents
+
+`agents/agent_catalog.py`, `agent_dataset.py`, `agent_provider.py` :
+collecte de données et connecteurs IA ; `agents/addons_loader.py` : découverte
+et chargement des addons Lego (`Addons/` à la racine).
+
+---
+
+## 3. Reste à la racine
+
+| chemin | rôle |
+|---|---|
+| `app.py` | point d'entrée desktop (preflight, sonde, splash, `WebHost`) |
+| `backend/core/db.py`, `backend/core/logic.py`, `backend/core/importer.py`, `backend/core/config.py` | base SQLite, règles métier, imports |
+| `services/` | moteurs (fodder, ration, effectif, repro, rapports, farm_expansion…) |
+| `frontend/ui_preload/` | gabarits UI vides et catalogue de blocs |
+| `backend/code_preload/` | helpers, règles neutres et valeurs par défaut |
+| `Addons/` | addons runtime (chemin référencé par `asstant/ai_harness.py`) |
+| `asstant/` | assistant hors ligne et pont IA |
+| `tests/`, `tests_web/`, `docs/` | tests et documentation |
+
+---
+
+## 4. Validation
+
+- `python -m pytest -q` : baseline inchangée après chaque phase de
+  réorganisation (échecs pré-existants environnementaux : scipy/Python 3.15,
+  fixtures assistant, `GT.go`) ;
+- `node --check` sur tous les JS de `frontend/` ;
+- lancement réel `python app.py` après chaque phase (journal
+  `~/.animals_farm/logs/frontend.log`, message `Frontend web prêt`).

@@ -25,7 +25,7 @@ def calc_feed_cost(
 
     # ------------------------------------------------------------------
     # TODO (Custom DB Hook): Replace this section if integrating external
-    # feed inventory or ration models outside ``db.py``.
+    # feed inventory or ration models outside ``backend/core/db.py``.
     # ------------------------------------------------------------------
     if db is None:
         cow_count = int(entities.get("cow_count") or 30)

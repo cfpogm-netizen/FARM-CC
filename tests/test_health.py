@@ -6,8 +6,8 @@ import tempfile
 from datetime import date
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from db import DB, SCHEMA
-import logic as L
+from backend.core.db import DB, SCHEMA
+from backend.core import logic as L
 
 
 TODAY = date(2026, 11, 12)

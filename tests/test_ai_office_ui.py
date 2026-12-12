@@ -14,8 +14,8 @@ if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
 from asstant import ai_harness, ai_providers  # noqa: E402
-from db import DB  # noqa: E402
-from webui.api import FarmApi  # noqa: E402
+from backend.core.db import DB  # noqa: E402
+from backend.api import FarmApi  # noqa: E402
 
 
 class TestAiOfficeTechnicianUI(unittest.TestCase):
@@ -139,8 +139,8 @@ const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 
-const i18nCode = fs.readFileSync(path.join(process.cwd(), 'webui/static/i18n.js'), 'utf8');
-const officeCode = fs.readFileSync(path.join(process.cwd(), 'webui/static/pages/office.js'), 'utf8');
+const i18nCode = fs.readFileSync(path.join(process.cwd(), 'frontend/i18n.js'), 'utf8');
+const officeCode = fs.readFileSync(path.join(process.cwd(), 'frontend/sections/extensions/office.js'), 'utf8');
 
 function runLang(lang) {
   const ctx = {

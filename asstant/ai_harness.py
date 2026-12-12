@@ -1748,7 +1748,7 @@ def _resolve_templates_root(addons_root: Path | None = None) -> Path:
 
 def list_addon_templates(addons_root: Path | None = None) -> dict[str, Any]:
     """List empty starter templates (widgets, themes, dynamic function panels)."""
-    from webui.addons_loader import discover_templates
+    from backend.agents.addons_loader import discover_templates
     data = discover_templates(addons_root=addons_root)
     return {
         **data,
@@ -2059,7 +2059,7 @@ def scaffold_addon(
 
 
 def _is_addon_currently_enabled(addon_dir: Path) -> bool:
-    from webui.addons_loader import parse_addon_config
+    from backend.agents.addons_loader import parse_addon_config
     cfg_path = addon_dir / "config.cfg"
     if not cfg_path.is_file():
         return False
@@ -2131,7 +2131,7 @@ def read_addon_file(addon_id: str, rel_path: str, addons_root: Path | None = Non
 
 def verify_addon(addon_id: str, addons_root: Path | None = None) -> dict[str, Any]:
     """Validate manifest, Python syntax/AST, JSON assets, and JS syntax (if Node available)."""
-    from webui.addons_loader import load_addon_manifest
+    from backend.agents.addons_loader import load_addon_manifest
 
     aroot = addons_root or ADDONS_ROOT
     aid = validate_addon_id(addon_id)
@@ -2249,8 +2249,8 @@ const meta = JSON.parse(process.argv[3] || '{}');
 const sampleData = JSON.parse(process.argv[4] || '{}');
 const repoRoot = process.argv[5] || process.cwd();
 const code = fs.readFileSync(jsPath, 'utf8');
-const preloadBackendPath = path.join(repoRoot, 'preload', 'backend', 'helpers.js');
-const preloadUiPath = path.join(repoRoot, 'preload', 'frontend', 'blocks.js');
+const preloadBackendPath = path.join(repoRoot, 'backend', 'code_preload', 'helpers.js');
+const preloadUiPath = path.join(repoRoot, 'frontend', 'ui_preload', 'blocks.js');
 const preloadBackendCode = fs.existsSync(preloadBackendPath) ? fs.readFileSync(preloadBackendPath, 'utf8') : '';
 const preloadUiCode = fs.existsSync(preloadUiPath) ? fs.readFileSync(preloadUiPath, 'utf8') : '';
 
@@ -2607,7 +2607,7 @@ def test_addon(
     Executes backend handler against an isolated temporary SQLite DB (never mutating real addon data
     or core farm tables) and runs frontend JS inside Node.js for both FR and AR locales.
     """
-    from webui.addons_loader import load_addon_manifest
+    from backend.agents.addons_loader import load_addon_manifest
     from asstant.addon_sdk import AddonSDK
 
     aroot = addons_root or ADDONS_ROOT
@@ -3515,7 +3515,7 @@ def resolve_approval_request(db, approval_id: str, decision: str,
         ver = test_addon(addon_id, addons_root=aroot, core_db=db, office_root=oroot)
         if not ver.get("ok"):
             raise ValueError("Validation et tests échoués avant activation : " + "; ".join(ver.get("errors") or []))
-        from webui.addons_loader import set_addon_enabled
+        from backend.agents.addons_loader import set_addon_enabled
         exec_result = set_addon_enabled(addon_id, True, addons_root=aroot)
         record_agent_code_edit(
             action="addon_request_enable",
@@ -4130,7 +4130,7 @@ def make_harness_executor(
             elif name == "hardware_probe":
                 res = probe_hardware(addons_root=aroot)
             elif name == "addon_list":
-                from webui.addons_loader import discover_addons
+                from backend.agents.addons_loader import discover_addons
                 res = {"addons": discover_addons(addons_root=aroot)}
             elif name == "addon_list_templates":
                 res = list_addon_templates(addons_root=aroot)

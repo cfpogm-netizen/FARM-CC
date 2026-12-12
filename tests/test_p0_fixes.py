@@ -12,13 +12,13 @@ SERVER_DIR = Path(__file__).resolve().parent.parent
 if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
-import db as db_mod
-from db import DB
+from backend.core import db as db_mod
+from backend.core.db import DB
 from asstant.custom_training import collect_farm_variables
 from asstant.farm_query_engine.finance import _query_finance
 from asstant.mobile_adapter import build_mobile_full_report
 from services import farm_expansion as fe
-from webui.api import FarmApi
+from backend.api import FarmApi
 
 
 class TestP0Fixes(unittest.TestCase):

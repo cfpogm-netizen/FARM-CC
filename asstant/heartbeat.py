@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
-import logic as L
+from backend.core import logic as L
 
 from . import farm_actions
 from .farm_bot import get_default_assistant
@@ -840,7 +840,7 @@ class HeartbeatMonitor:
         self._stop_event.clear()
 
         def _loop() -> None:
-            from db import DB as _DBCls
+            from backend.core.db import DB as _DBCls
             worker_db = None
             try:
                 if self._stop_event.is_set() or not Path(db_path).exists():

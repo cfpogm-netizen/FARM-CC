@@ -8,9 +8,9 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-from db import DB
+from backend.core.db import DB
 from services import fodder_engine as fe
-from webui.api import FarmApi
+from backend.api import FarmApi
 
 
 class FodderEngineTests(unittest.TestCase):

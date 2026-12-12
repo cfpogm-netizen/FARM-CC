@@ -25,8 +25,8 @@ SERVER_DIR = Path(__file__).resolve().parent.parent
 if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
-from db import DB
-from webui.api import FarmApi
+from backend.core.db import DB
+from backend.api import FarmApi
 
 # Clés de paramètres rendues par le sous-onglet planification du troupeau
 SETTINGS_KEYS = (

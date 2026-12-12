@@ -6,8 +6,8 @@ import tempfile
 from datetime import date
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-import logic as L
-from db import DB, SCHEMA
+from backend.core import logic as L
+from backend.core.db import DB, SCHEMA
 
 
 def _legacy_database(path):

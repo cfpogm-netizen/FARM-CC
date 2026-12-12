@@ -1,0 +1,327 @@
+"""SpeciesMixin — Espèces, habitats, groupes et réglages par espèce.
+
+Extrait de l'ancien ``ExpansionMixin`` (``backend/sections/farm/expansion.py``),
+regroupé par domaine ; helpers importés depuis ``backend.api._core``.
+"""
+from __future__ import annotations
+
+from ...api._core import L, base64, expose, fe
+
+
+class SpeciesMixin:
+    """Espèces, habitats, groupes et réglages par espèce."""
+
+    @expose
+    def catalog_state(self) -> dict:
+        return {
+            "animal_types": fe.list_animal_types(self.db),
+            "crop_types": fe.list_crop_types(self.db),
+            "icon_catalog": fe.ICON_CATALOG,
+            "habitat_types": list(fe.HABITAT_TYPES),
+            "habitat_shapes": list(fe.HABITAT_SHAPES),
+            "production_catalog": fe.PRODUCTION_TYPES_CATALOG,
+            "production_calculation_methods": fe.PRODUCTION_CALCULATION_METHODS,
+            "module_catalog": fe.ANIMAL_MODULE_CATALOG,
+            "species_templates": fe.list_species_templates(),
+        }
+
+    @expose
+    def save_animal_type(self, data: dict) -> dict:
+        return fe.save_animal_type(self.db, dict(data or {}))
+
+    @expose
+    def toggle_animal_type(self, code: str, enabled: bool) -> dict:
+        return fe.toggle_animal_type(self.db, code, bool(enabled))
+
+    @expose
+    def delete_animal_type(self, code: str) -> bool:
+        return fe.delete_animal_type(self.db, code)
+
+    @expose
+    def species_overview(self, code: str) -> dict:
+        return fe.species_overview(self.db, code)
+
+    @expose
+    def save_species_animal(self, data: dict) -> int:
+        return fe.save_species_animal(self.db, dict(data or {}))
+
+    @expose
+    def delete_species_animal(self, row_id: int) -> bool:
+        return fe.delete_species_animal(self.db, int(row_id))
+
+    @expose
+    def set_species_headcount(self, code: str, target_count=None, delta=None) -> dict:
+        return fe.set_species_headcount(self.db, code, target_count=target_count, delta=delta)
+
+    @expose
+    def set_species_animal_status(self, row_id: int, status: str) -> dict:
+        return fe.set_species_animal_status(self.db, int(row_id), status)
+
+    @expose
+    def save_habitat(self, data: dict) -> dict:
+        return fe.save_habitat(self.db, dict(data or {}))
+
+    @expose
+    def delete_habitat(self, pen_id: int) -> bool:
+        return fe.delete_habitat(self.db, int(pen_id))
+
+    @expose
+    def save_species_nutrition(self, data: dict) -> dict:
+        return fe.save_species_nutrition(self.db, dict(data or {}))
+
+    @expose
+    def delete_species_nutrition(self, row_id: int) -> bool:
+        return fe.delete_species_nutrition(self.db, int(row_id))
+
+    @expose
+    def save_species_health(self, data: dict) -> int:
+        return fe.save_species_health(self.db, dict(data or {}))
+
+    @expose
+    def delete_species_health(self, row_id: int) -> bool:
+        return fe.delete_species_health(self.db, int(row_id))
+
+    @expose
+    def save_species_production(self, data: dict) -> int:
+        return fe.save_species_production(self.db, dict(data or {}))
+
+    @expose
+    def delete_species_production(self, row_id: int) -> bool:
+        return fe.delete_species_production(self.db, int(row_id))
+
+    @expose
+    def export_species_production_to_warehouse(self, row_id: int, location: str = "",
+                                               min_stock_threshold: float = 0.0) -> dict:
+        return fe.export_species_production_to_warehouse(
+            self.db, int(row_id), str(location or ""), float(min_stock_threshold or 0.0)
+        )
+
+    # --------------------------------------------- custom menu sections (logs)
+
+    @expose
+    def list_species_custom_logs(self, code: str, section_key: str = "") -> list[dict]:
+        return fe.list_species_custom_logs(self.db, code, section_key or "")
+
+    @expose
+    def save_species_custom_log(self, data: dict) -> dict:
+        return fe.save_species_custom_log(self.db, dict(data or {}))
+
+    @expose
+    def delete_species_custom_log(self, row_id: int) -> bool:
+        return fe.delete_species_custom_log(self.db, int(row_id))
+
+    # ------------------------------------------------------- per-species tasks
+
+    @expose
+    def save_species_task(self, data: dict) -> int:
+        d = dict(data or {})
+        code = str(d.get("animal_type") or d.get("animal_type_code") or "").strip()
+        if not code or not self.db.con.execute("SELECT 1 FROM animal_types WHERE code=?", (code,)).fetchone():
+            raise ValueError("Espèce invalide.")
+        title = str(d.get("title") or "").strip()
+        parsed = L.parse_date(d.get("due_date"))
+        if not title or parsed is None:
+            raise ValueError("Tâche et échéance sont obligatoires.")
+        try:
+            animal_id = int(d.get("animal_id") or 0)
+        except (TypeError, ValueError):
+            raise ValueError("Sujet / lot invalide.") from None
+        details = d.get("details") or None
+        row_id = d.get("id")
+        if row_id not in (None, "", 0, "0"):
+            rid = int(row_id)
+            task = self.db.con.execute("SELECT animal_type FROM care_tasks WHERE id=?", (rid,)).fetchone()
+            if not task:
+                raise ValueError("Tâche introuvable.")
+            self.db.update("care_tasks", rid, {
+                "animal_type": code, "animal_id": animal_id, "title": title,
+                "due_date": parsed.isoformat(), "details": details,
+            })
+            return rid
+        return self.db.add_care_task(code, animal_id, title, parsed.isoformat(), details)
+
+    @expose
+    def toggle_species_task(self, task_id: int, done: bool) -> bool:
+        tid = int(task_id)
+        if not self.db.con.execute("SELECT 1 FROM care_tasks WHERE id=?", (tid,)).fetchone():
+            raise ValueError("Tâche introuvable.")
+        self.db.update("care_tasks", tid, {"completed": 1 if done else 0})
+        return True
+
+    @expose
+    def delete_species_task(self, task_id: int) -> bool:
+        tid = int(task_id)
+        if not self.db.con.execute("SELECT 1 FROM care_tasks WHERE id=?", (tid,)).fetchone():
+            raise ValueError("Tâche introuvable.")
+        self.db.delete("care_tasks", tid)
+        return True
+
+    # ------------------------------- Lego templates, groups, genealogy, growth
+
+    @expose
+    def list_species_templates(self) -> list[dict]:
+        return fe.list_species_templates()
+
+    @expose
+    def apply_species_template(self, code: str, template_key: str = "", mode: str = "replace",
+                               source_code: str = "") -> dict:
+        return fe.apply_species_template(
+            self.db,
+            code,
+            template_key=str(template_key or "").strip() or None,
+            mode=str(mode or "replace"),
+            source_code=str(source_code or "").strip() or None,
+        )
+
+    @expose
+    def list_animal_groups(self, code: str) -> list[dict]:
+        return fe.list_animal_groups(self.db, code)
+
+    @expose
+    def save_animal_group(self, code: str, data: dict) -> dict:
+        return fe.save_animal_group(self.db, code, dict(data or {}))
+
+    @expose
+    def delete_animal_group(self, code: str, group_id: int) -> bool:
+        return fe.delete_animal_group(self.db, code, int(group_id))
+
+    @expose
+    def evaluate_animal_groups(self, code: str, apply_assignments: bool = False) -> dict:
+        return fe.evaluate_animal_groups(self.db, code, apply_assignments=bool(apply_assignments), today=self.today)
+
+    @expose
+    def species_genealogy(self, code: str, animal_id: int | str | None = None) -> dict:
+        return fe.species_genealogy(self.db, code, animal_id)
+
+    @expose
+    def species_growth_summary(self, code: str) -> dict:
+        return fe.species_growth_summary(self.db, code)
+
+    @expose
+    def save_species_weight(self, code: str, data: dict) -> dict:
+        return fe.save_species_weight(self.db, code, dict(data or {}))
+
+    @expose
+    def delete_species_weight(self, code: str, weight_id: int) -> dict:
+        return fe.delete_species_weight(self.db, code, int(weight_id))
+
+    @expose
+    def sync_stage_health_tasks(self, code: str) -> dict:
+        return fe.sync_stage_health_tasks(self.db, code, today=self.today)
+
+    @expose
+    def production_types_catalog(self) -> list[dict]:
+        return list(fe.PRODUCTION_TYPES_CATALOG)
+
+    # ================================================= Programme ovin (agneaux, 3 agnelages en 2 ans)
+
+    @expose
+    def sheep_program(self, code: str, card_tag: str = "") -> dict:
+        lang = str(self._cfg().get("language", "fr") or "fr")
+        return fe.sheep_program_summary(self.db, code, self.today,
+                                        str(card_tag or "").strip(), lang)
+
+    @expose
+    def save_sheep_program(self, code: str, data: dict) -> dict:
+        res = fe.save_sheep_program(self.db, code, dict(data or {}))
+        return res
+
+    @expose
+    def toggle_sheep_task(self, code: str, task_key: str, done: bool) -> dict:
+        return fe.toggle_sheep_task(self.db, code, str(task_key or ""), bool(done))
+
+    @expose
+    def get_species_settings(self, code: str) -> dict:
+        res = fe.get_species_settings(self.db, code)
+        if str(code or "").strip() == "cows":
+            cfg = self._cfg()
+            res["cow_setting_groups"] = [
+                {
+                    "title": title,
+                    "fields": [
+                        {"key": key, "label": self.SETTING_LABELS[key], "value": cfg.get(key)}
+                        for key in keys if key != "notif_interval"
+                    ],
+                }
+                for title, keys in self.SETTING_GROUPS
+            ]
+            res["cow_switches"] = [
+                {"key": "dry_mandatory_vl14", "label": self.SETTING_SWITCHES["dry_mandatory_vl14"],
+                 "value": bool(int(cfg.get("dry_mandatory_vl14", 1) or 0))}
+            ]
+            res["cow_phase_rules"] = self.ration_rules()
+        return res
+
+    @expose
+    def save_species_settings(self, code: str, data: dict) -> dict:
+        payload = dict(data or {})
+        if str(code or "").strip() == "cows":
+            cow_vals = payload.get("cow_values")
+            cow_sw = payload.get("cow_switches")
+            if (isinstance(cow_vals, dict) and cow_vals) or (isinstance(cow_sw, dict) and cow_sw):
+                self.save_settings({"values": cow_vals or {}, "switches": cow_sw or {}})
+            cow_pr = payload.get("cow_phase_rules")
+            if isinstance(cow_pr, dict) and cow_pr:
+                self.save_ration_rules(cow_pr)
+        fe.save_species_settings(self.db, code, payload)
+        return self.get_species_settings(code)
+
+    @expose
+    def reset_species_settings(self, code: str) -> dict:
+        if str(code or "").strip() == "cows":
+            for key in self.SETTING_LABELS:
+                if key != "notif_interval":
+                    self.db.set_setting(key, L.DEFAULT_SETTINGS[key])
+            self.db.set_setting("dry_mandatory_vl14", L.DEFAULT_SETTINGS["dry_mandatory_vl14"])
+            self.reset_ration_rules()
+        fe.reset_species_settings(self.db, code)
+        return self.get_species_settings(code)
+
+    @expose
+    def save_soil_analysis(self, data: dict) -> dict:
+        return fe.save_soil_analysis(self.db, dict(data or {}))
+
+    @expose
+    def delete_soil_analysis(self, row_id: int) -> bool:
+        return fe.delete_soil_analysis(self.db, int(row_id))
+
+    @expose
+    def ingest_soil_readings(self, payload) -> dict:
+        return fe.ingest_soil_readings(self.db, payload)
+
+    @expose
+    def compare_soil_readings(self, before_id=None, after_id=None, zone_code: str = "",
+                              intervention_ref: str = "", before_date: str = "",
+                              after_date: str = "", lang: str | None = None) -> dict:
+        eff_lang = str(lang or self._cfg().get("language", "fr") or "fr")
+        b_id = int(before_id) if before_id not in (None, "", 0, "0") else None
+        a_id = int(after_id) if after_id not in (None, "", 0, "0") else None
+        return fe.compare_soil_readings(
+            self.db,
+            before_id=b_id,
+            after_id=a_id,
+            zone_code=zone_code or "",
+            intervention_ref=intervention_ref or "",
+            before_date=before_date or "",
+            after_date=after_date or "",
+            lang=eff_lang,
+        )
+
+    @expose
+    def generate_soil_lab_report(self, zone_code: str = "", before_id=None, after_id=None,
+                                 lang: str | None = None, save_to_office: bool = True) -> dict:
+        eff_lang = str(lang or self._cfg().get("language", "fr") or "fr")
+        b_id = int(before_id) if before_id not in (None, "", 0, "0") else None
+        a_id = int(after_id) if after_id not in (None, "", 0, "0") else None
+        return fe.generate_soil_lab_report(
+            self.db,
+            zone_code=zone_code or "",
+            before_id=b_id,
+            after_id=a_id,
+            lang=eff_lang,
+            save_to_office=bool(save_to_office),
+        )
+
+    @expose
+    def register_soil_sensor(self, data: dict) -> dict:
+        return fe.register_soil_sensor(self.db, dict(data or {}))

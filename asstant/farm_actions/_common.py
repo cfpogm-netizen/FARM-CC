@@ -14,7 +14,7 @@ _ROOT_DIR = str(Path(__file__).resolve().parent.parent.parent)
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
-import logic as L
+from backend.core import logic as L
 
 _STANDALONE_SETTINGS: dict[str, Any] = {
     "temp_alert_threshold": 39.2,

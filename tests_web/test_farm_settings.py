@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from db import DB
-from webui.api import FarmApi
+from backend.core.db import DB
+from backend.api import FarmApi
 
 
 @pytest.fixture()

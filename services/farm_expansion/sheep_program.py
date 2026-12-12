@@ -21,7 +21,7 @@ import math
 from datetime import date, timedelta
 from typing import Iterable
 
-from preload.backend import (
+from backend.code_preload import (
     collect_ancestor_refs,
     compute_cycle_kpis,
     detect_shared_ancestor_refs,
@@ -33,7 +33,7 @@ from preload.backend import (
     rank_entities_by_index,
     summarize_progeny_groups,
 )
-from preload.default_values import (
+from backend.code_preload.default_values import (
     SHEEP_CYCLE_TASKS,
     SHEEP_CYCLE_TASKS_AR,
     SHEEP_LAMB_MILESTONES,

@@ -6,8 +6,8 @@ import tempfile
 from datetime import date
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from db import DB
-import logic as L
+from backend.core.db import DB
+from backend.core import logic as L
 
 
 def test_finance_growth_tasks_and_backup():

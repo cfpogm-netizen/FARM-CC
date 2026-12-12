@@ -11,10 +11,10 @@ from datetime import date, timedelta
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from db import DB                                # noqa: E402
-from webui.api import FarmApi                    # noqa: E402
-from webui.mobile_server import MobileBridgeManager  # noqa: E402
-from webui import hotspot, qr_svg                # noqa: E402
+from backend.core.db import DB                                # noqa: E402
+from backend.api import FarmApi                    # noqa: E402
+from backend.servers.mobile_server import MobileBridgeManager  # noqa: E402
+from backend.servers import hotspot, qr_svg                # noqa: E402
 
 
 @pytest.fixture()

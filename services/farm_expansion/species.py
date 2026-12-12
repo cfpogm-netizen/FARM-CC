@@ -6,7 +6,7 @@ import json
 import re
 from datetime import date, timedelta
 
-from preload.default_values import (
+from backend.code_preload.default_values import (
     AGGREGATE_HEADCOUNT_ROW,
     BASE_MENU_ITEMS,
     BASE_MENU_KEYS,
@@ -27,7 +27,7 @@ from preload.default_values import (
     is_female_sex,
     is_male_sex,
 )
-from preload.backend import (
+from backend.code_preload import (
     apply_template_patch,
     build_neutral_settings,
     build_pedigree_tree,
@@ -594,13 +594,17 @@ def unlink_species_feed(db, code: str, link_or_wh_id: int) -> dict:
 # ------------------------------------------------------------ per-animal settings & 8 production types
 _DEFAULT_PRODUCTION_BY_SPECIES = DEFAULT_PRODUCTION_BY_SPECIES
 _DEFAULT_BIOLOGY_BY_SPECIES = DEFAULT_BIOLOGY_BY_SPECIES
+_HIDDEN_BASE_MENU_KEYS_BY_SPECIES = {
+    "cows": {"tasks"},
+}
 
 
 def _default_menu_config(code: str, animal_type: dict | None = None) -> dict:
-    """Menu par défaut : 6 entrées de base (avec Bassins pour les milieux aquatiques)."""
+    """Menu par défaut : entrées de base adaptées à l'espèce."""
     c = str(code or "cows").strip()
     profile = get_animal_default_profile(c, animal_type)
-    items = [dict(item) for item in BASE_MENU_ITEMS]
+    hidden_keys = _HIDDEN_BASE_MENU_KEYS_BY_SPECIES.get(c, set())
+    items = [dict(item) for item in BASE_MENU_ITEMS if item.get("key") not in hidden_keys]
     menu_overrides = profile.get("menu_overrides") or {}
     for item in items:
         ov = menu_overrides.get(item.get("key"))
@@ -638,7 +642,7 @@ def _default_characteristics(code: str) -> dict:
 
 
 def _normalize_list_config(raw_cfg, default_cfg: dict | None = None) -> dict:
-    """Delegate list display config normalization to preload.backend.normalize_list_config."""
+    """Delegate list display config normalization to backend.code_preload.normalize_list_config."""
     return normalize_list_config(
         raw_cfg,
         default_cfg,
@@ -925,6 +929,8 @@ def resolve_species_menu(db, species_row, settings_doc: dict | None = None) -> l
     for base in sorted(menu_cfg.get("base_items") or [],
                        key=lambda x: (x.get("order", 50), str(x.get("key")))):
         key = str(base.get("key") or "").strip()
+        if key in _HIDDEN_BASE_MENU_KEYS_BY_SPECIES.get(code, set()):
+            continue
         if key == "settings":
             settings_base = base
             continue
@@ -2004,7 +2010,7 @@ def save_species_production(db, data: dict) -> dict:
             elif abs(round(_pos(rev_amount_arg, "Revenu", 0.0), 2) - old_rev) <= 0.01:
                 rev_pinned_arg = True
 
-    # Règle de calcul + poids/unité : déléguée à preload.backend.calculate_production_metrics.
+    # Règle de calcul + poids/unité : déléguée à backend.code_preload.calculate_production_metrics.
     calc = calculate_production_metrics(
         data.get("quantity"),
         method=data.get("calculation_method"),

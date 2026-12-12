@@ -1,4 +1,4 @@
-"""Tests du connecteur IA multi-fournisseurs (asstant.ai_providers + webui.api.ai_provider).
+"""Tests du connecteur IA multi-fournisseurs (asstant.ai_providers + backend.sections.extensions.ai_provider).
 
 Réponses de fournisseurs 100 % simulées (monkeypatch du transport HTTP) :
 aucune clé API réelle ni réseau requis en CI.
@@ -15,8 +15,8 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import asstant.ai_providers as ai            # noqa: E402
-from db import DB                            # noqa: E402
-from webui.api import FarmApi                # noqa: E402
+from backend.core.db import DB                            # noqa: E402
+from backend.api import FarmApi                # noqa: E402
 
 RAW_KEY = "sk-test-1234567890abcdefgh"
 
@@ -425,7 +425,7 @@ def test_chat_retries_transient_503(api, monkeypatch):
 
 
 def test_zero_qt_imports_in_ai_provider_modules(monkeypatch):
-    for mod in ("asstant.ai_providers", "webui.api.ai_provider"):
+    for mod in ("asstant.ai_providers", "backend.sections.extensions.ai_provider"):
         if mod in sys.modules:
             del sys.modules[mod]
         before = {m for m in sys.modules if m.startswith(("PyQt", "PySide"))}

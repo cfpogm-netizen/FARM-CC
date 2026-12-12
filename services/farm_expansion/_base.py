@@ -18,8 +18,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from preload.backend import is_forbidden_token, slugify, to_float, to_pos_float
-from preload.default_values import (
+from backend.code_preload import is_forbidden_token, slugify, to_float, to_pos_float
+from backend.code_preload.default_values import (
     ANIMAL_MODULE_CATALOG,
     ANIMAL_MODULE_DEFAULT,
     ANIMAL_MODULE_KEYS,

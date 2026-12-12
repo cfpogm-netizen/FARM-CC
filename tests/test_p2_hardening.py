@@ -13,9 +13,9 @@ SERVER_DIR = Path(__file__).resolve().parent.parent
 if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
-from db import DB  # noqa: E402
+from backend.core.db import DB  # noqa: E402
 from services import farm_expansion as fe  # noqa: E402
-from webui.api import FarmApi  # noqa: E402
+from backend.api import FarmApi  # noqa: E402
 
 
 class TestP2Hardening(unittest.TestCase):
@@ -205,7 +205,7 @@ class TestP2Hardening(unittest.TestCase):
 
         # Verify JS computeProductionCalculation parity via Node
         js_script = (
-            "require('./preload/backend/helpers.js');"
+            "require('./backend/code_preload/helpers.js');"
             "const H = globalThis.PreloadBackend;"
             "const r1 = H.computeProductionCalculation({quantity: 15, unit_weight: null, unit_price: 10, calculation_method: 'manual', disposition: 'sold', revenue_amount: 216, revenue_pinned: false});"
             "const r2 = H.computeProductionCalculation({quantity: 15, unit_weight: 1.8, unit_price: 10, calculation_method: 'unit_weight', disposition: 'sold', revenue_amount: 199.5, revenue_pinned: true});"

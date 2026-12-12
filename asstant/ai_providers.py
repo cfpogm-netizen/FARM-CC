@@ -8,8 +8,8 @@ Porte côté serveur le connecteur d'agents IA de l'application mobile
   (jamais de clé en clair dans les réponses : seul un masque est renvoyé) ;
 * vérification de connexion par fournisseur (endpoint de modèles) ;
 * boucle d'appel d'outils (tool-calling natif par fournisseur) sur des
-  **outils de données de ferme en lecture seule** (``webui.agent_catalog`` /
-  ``webui.agent_provider`` — le collecteur de données existant) ;
+  **outils de données de ferme en lecture seule** (``backend.agents.agent_catalog`` /
+  ``backend.agents.agent_provider`` — le collecteur de données existant) ;
 * constructeur de contexte (récapitulatif compact de la ferme pour le prompt).
 
 Aucun import Qt : testable hors interface graphique.
@@ -781,12 +781,12 @@ def farm_tool_definitions() -> list[dict[str, Any]]:
 def make_farm_tool_executor(db, api: Any | None) -> Callable[[str, dict], Any]:
     """Exécuteur local (lecture seule) des outils de données de ferme.
 
-    Passe par le collecteur existant (``webui.agent_provider`` /
-    ``webui.agent_catalog``) avec ``client=None`` : permissions complètes
+    Passe par le collecteur existant (``backend.agents.agent_provider`` /
+    ``backend.agents.agent_catalog``) avec ``client=None`` : permissions complètes
     locales, SELECT uniquement — aucune écriture.
     """
     def executor(name: str, args: dict) -> Any:
-        from webui import agent_catalog, agent_provider  # import différé : pas de cycle
+        from backend.agents import agent_catalog, agent_provider  # import différé : pas de cycle
         a = args if isinstance(args, dict) else {}
         if name == "get_farm_catalog":
             catalog, _desc = agent_catalog.build_catalog(db, api, None)
@@ -818,7 +818,7 @@ def make_farm_tool_executor(db, api: Any | None) -> Callable[[str, dict], Any]:
 
 def build_farm_context(db, api: Any | None, max_bytes: int = 12 * 1024) -> dict[str, Any]:
     """Contexte compact de la ferme pour le prompt système (lecteur existant)."""
-    from webui import agent_provider
+    from backend.agents import agent_provider
     snap = agent_provider.build_snapshot(db, api, None, {
         "per_dataset_limit": 5,
         "max_total_bytes": int(max_bytes),
@@ -880,6 +880,7 @@ ESPACE DE TRAVAIL AGENT (AI OFFICE & ADDONS LEGO) :
 - Pour détecter le matériel sol (Wi-Fi, LoRa, Câble/USB/Modbus), télécharger/installer des pilotes avec reprise dans downloads/ -> Addons/, piloter les capteurs ou personnaliser la page Analyses du sol (cartes KPI, courbes, tableaux, calculateurs) : utilise soil_detect_material, download_driver_package, install_driver_package, soil_control_sensor et soil_manage_page_element.
 - Tu peux inspecter les ports série/USB/HID et paquets Python matériels en lecture seule via hardware_probe.
 - Le cœur de l'application (tables et fichiers principaux) est PROTÉGÉ : pour créer ou corriger une fonctionnalité, calculatrice, widget, panneau ou pilote d'équipement, utilise addon_list_templates, addon_scaffold, addon_read_file, addon_write_file, addon_verify et addon_test dans Addons/<addon_id>/, puis addon_request_enable.
+- MODÈLES PRELOAD SPLITÉS (lecture seule) : les gabarits d'interface vides sont dans `frontend/ui_preload/` (`blocks.js` + catalogue Python) ; les helpers de code, valeurs par défaut et règles neutres sont dans `backend/code_preload/` (`helpers.js`, modules Python et `default_values/`). Utilise ces chemins exacts pour inspecter les modèles avant de créer une nouvelle fonctionnalité, page ou addon.
 - MODÈLES DE DÉPART VIDES (`Addons/_templates/`, consultables via `addon_list_templates`) :
   * **Widget animé (`template='animated_widget'`, `category='widget'`, `slot='nav,dashboard'`)** : carte animée fluide (style focus carte TV/mobile avec `headerHtml`, `bodyHtml`, `footerHtml`, `animated: true`, `focusable: true` et `prefers-reduced-motion`). Utilise `GT.addons.renderWidget(...)` pour le tableau de bord.
   * **Panneau fonctionnel dynamique dans une page existante (`template='function_panel'`, `category='panel'`, `slot='page:<route>'`)** : lorsque tu ajoutes une fonction dans une page EXISTANTE (`page:herd`, `page:milk`, `page:fodder`, `page:forage`, `page:finance`, `page:alerts`, `page:reports`, `page:settings`, ou `species`), utilise `renderPanel(slotName, ctx)` avec `GT.preload.functionPanel(...)` / `GT.addons.renderFunctionPanel(...)`. L'application monte ce panneau dans un conteneur fluide `.gt-fn-slots` / `.gt-fn-panel` qui s'adapte sans chevaucher ni déformer les éléments de la page.
@@ -909,6 +910,7 @@ _HARNESS_ADDON_AR = """
 - لاكتشاف عتاد التربة (Wi-Fi و LoRa والكابل/Modbus) وتنزيل/تثبيت التعريفات مع استئناف التحميل في downloads/ و Addons/، أو التحكم في الحساسات وإضافة/تعديل عناصر صفحة التربة (بطاقات، منحنيات، جداول، حاسبات): استخدم soil_detect_material و download_driver_package و install_driver_package و soil_control_sensor و soil_manage_page_element.
 - يمكنك فحص المنافذ التسلسلية وUSB ومكتبات العتاد للقراءة فقط عبر hardware_probe.
 - نواة التطبيق الأصلية محمية : لإنشاء أو إصلاح ميزة أو حاسبة أو أداة أو لوحة أو تعريف جهاز، استخدم addon_list_templates و addon_scaffold و addon_read_file و addon_write_file و addon_verify و addon_test داخل Addons/<addon_id>/ ثم اطلب التفعيل عبر addon_request_enable.
+- قوالب PRELOAD المقسمة (للقراءة فقط): توجد قوالب واجهة المستخدم الفارغة في `frontend/ui_preload/` (`blocks.js` والكتالوج Python)، بينما توجد دوال الكود والقيم الافتراضية والقواعد المحايدة في `backend/code_preload/` (`helpers.js` ووحدات Python ومجلد `default_values/`). استخدم هذه المسارات الدقيقة لفحص القوالب قبل إنشاء ميزة أو صفحة أو إضافة جديدة.
 - القوالب الفارغة الجاهزة (`Addons/_templates/` عبر `addon_list_templates`) :
   * **أداة متحركة (`template='animated_widget'`, `category='widget'`, `slot='nav,dashboard'`)** : بطاقة متحركة سلسة مع فتحات فارغة `headerHtml` و `bodyHtml` و `footerHtml` وتأثير التركيز مع دعم `prefers-reduced-motion` عبر `GT.addons.renderWidget(...)`.
   * **لوحة وظائف ديناميكية داخل صفحة حالية (`template='function_panel'`, `category='panel'`, `slot='page:<route>'`)** : عند إضافة وظيفة داخل صفحة موجودة (`page:herd`, `page:milk`, `page:fodder`, `page:forage`, `page:finance`, `page:alerts`, `page:reports`, `page:settings`) استخدم `renderPanel(slotName, ctx)` مع `GT.preload.functionPanel(...)` لكي تتكيّف اللوحة تلقائياً داخل `.gt-fn-slots` دون تداخل أو تشويه لعناصر الصفحة.

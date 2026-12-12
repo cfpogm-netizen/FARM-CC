@@ -3,7 +3,7 @@
 Document de la phase 0 du `todo.md` : ce qui existe déjà, ce qui est nouveau, et
 comment les données existantes sont migrées. Aucune donnée n'est supprimée.
 
-## 1. Tables existantes (schéma `db.py`)
+## 1. Tables existantes (schéma `backend/core/db.py`)
 
 | Domaine | Table(s) | Colonnes utiles |
 |---|---|---|
@@ -18,7 +18,7 @@ comment les données existantes sont migrées. Aucune donnée n'est supprimée.
 | Parcs | `pens`, `pen_movements` | capacité, occupation, déplacements |
 | Production / coûts | `milk_records`, `milk`, `costs`, `transactions` | dates, quantités, montants |
 | Rapports | `reports` | `type`, `period_start`, `period_end`, `payload_json` |
-| Traductions | `localization.py` (`AR`, `translated`, `apply_language`) | dictionnaire français → arabe, RTL, reformatage des widgets |
+| Traductions | `backend/core/localization.py` (`AR`, `translated`, `apply_language`) | dictionnaire français → arabe, RTL, reformatage des widgets |
 
 ## 2. Mapping « concept nécessaire → existant / NOUVEAU »
 
@@ -110,5 +110,5 @@ La migration est idempotente et sans perte :
    de l'utilisateur** (bouton), jamais automatique au démarrage.
 
 Pour ajouter une nouvelle langue : ajouter un dictionnaire de traduction dans
-`localization.py`, exposer la langue dans le combo des Paramètres, puis passer
+`backend/core/localization.py`, exposer la langue dans le combo des Paramètres, puis passer
 son code à `App.set_language`. Aucune page n'a besoin d'être modifiée.

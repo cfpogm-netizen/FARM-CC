@@ -93,9 +93,9 @@ assistant files the health system will replace.
 - `server/asstant/farm_actions/` + `server/asstant/farm_actions/_registry.py` —
   `ACTION_REGISTRY` (add `disease_diagnosis`, `confirm_diagnosis`).
 - `server/asstant/heartbeat.py` — proactive alert engine (rule source: heartbeat_rules.json).
-- `server/db.py` — farm DB: `events` (treatment, `withdrawal_until`, `somatic_cell_count`),
+- `backend/core/db.py` — farm DB: `events` (treatment, `withdrawal_until`, `somatic_cell_count`),
   `alerts`, `health_campaigns` — read sources for the engine; `alerts` is the notifiable sink.
 - `server/webui/api.py` / `server/app.py` — where the new `/api/health/*` routes land.
 - `server/scripts/build_jev_router.py` — rebuild the encrypted assistant bundle after
   dataset changes (see `server/asstant/dataset/README.md`).
-- `server/asstant/dataset/README.md` — dataset tree rules (languages: fr/ar active, en dormant).
+- `asstant/dataset/README.md` — dataset tree rules (languages: fr/ar active, en dormant).

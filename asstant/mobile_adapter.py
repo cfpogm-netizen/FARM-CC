@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from statistics import mean
 from typing import Any
 
-import logic as L
+from backend.core import logic as L
 
 _NAV_TO_REPORT: dict[str, str] = {
     "#/milk": "milk",

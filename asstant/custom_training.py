@@ -13,7 +13,7 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-import logic as L
+from backend.core import logic as L
 
 SUPPORTED_ENTRY_TYPES = ("fact", "condition", "calculation")
 SUPPORTED_LANGS = ("ar", "fr", "en")

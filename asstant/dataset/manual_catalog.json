@@ -1,7 +1,7 @@
 {
   "_info": {
     "purpose": "Dedicated offline app-manual catalog for the Farm Assistant ('how does X work?' / guide cards).",
-    "source": "Derived from MANUEL.md and README.md. Watched via file mtime and indexed automatically by asstant/farm_bot.py."
+    "source": "Derived from docs/MANUEL.md and README.md. Watched via file mtime and indexed automatically by asstant/farm_bot.py."
   },
   "version": "1.0",
   "topics": [

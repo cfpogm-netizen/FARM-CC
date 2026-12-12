@@ -14,7 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from db import DB  # noqa: E402
+from backend.core.db import DB  # noqa: E402
 from services import farm_expansion as fe  # noqa: E402
 from services.farm_expansion.species import BASE_MENU_ITEMS  # noqa: E402
 

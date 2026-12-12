@@ -20,7 +20,7 @@ Diagnostic Engine** (Python 3.10+) for the farm app, supporting `cow`, `sheep`, 
    and add a **diagnosis intent** so the assistant can answer "my cow has X symptoms → what is it?"
 5. **Farm-app connection** — expose the engine through the existing server stack
    (`server/app.py`, `server/webui/api.py`), feed it real data (`events`, `alerts`,
-   `health_campaigns` in `server/db.py`) and write back `case_history`.
+   `health_campaigns` in `backend/core/db.py`) and write back `case_history`.
 
 Hard constraints (from `plan.txt`): 100% offline, <50 MB RAM, zero cloud APIs, type-hinted,
 docstrings, `disease.disclaimer = True` on every result.
@@ -179,7 +179,7 @@ What the health system changes:
     insert `events` row (treatment) + optional `alerts` row for `critical_notifiable`
     urgency (zoonoses: FMD, Brucellosis, Rift Valley Fever, Anthrax, …).
 - **DB**: `case_history` lives inside `vet_knowledge.db` (engine-owned); farm-side
-  treatment events keep flowing through `events` in `server/db.py` — the engine only
+  treatment events keep flowing through `events` in `backend/core/db.py` — the engine only
   **reads** farm data (animal species, recent symptoms) and writes KB-local tables.
 - **Alerts**: `critical_notifiable` predictions raise a farm `alerts` row
   (type `notifiable_disease`, severity `critical`) so the existing alerts UI picks it up.

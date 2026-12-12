@@ -11,9 +11,9 @@ if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
 from asstant import ai_harness, farm_bot
-from db import DB
+from backend.core.db import DB
 from services import farm_expansion as fe
-from webui.api import FarmApi
+from backend.api import FarmApi
 
 
 class TestSoilAnalyses(unittest.TestCase):
@@ -250,7 +250,7 @@ class TestSoilAnalyses(unittest.TestCase):
         import threading
         import urllib.request
         from http.server import ThreadingHTTPServer
-        from webui import preview_server
+        from backend.servers import preview_server
 
         handler_cls = preview_server._make_threaded_handler(self.api, threading.RLock())
         srv = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)

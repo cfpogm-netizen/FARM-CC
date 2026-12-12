@@ -697,7 +697,7 @@ def lego_catalog_state(db, page_route: str = "") -> dict[str, Any]:
     for tpl in templates:
         counts[tpl["block_type"]] = counts.get(tpl["block_type"], 0) + 1
     try:
-        from webui import addons_loader
+        from backend.agents import addons_loader
         addon_templates = addons_loader.discover_templates()
     except Exception:  # noqa: BLE001
         addon_templates = {"widgets": [], "themes": [], "panels": []}

@@ -3,7 +3,7 @@ import math
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from datetime import date
-import logic as L
+from backend.core import logic as L
 
 CFG = dict(L.DEFAULT_SETTINGS)
 

@@ -2,7 +2,7 @@
 import os, sys, time, tempfile
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from webui import launcher
+from backend.desktop import launcher
 launcher.setup_logging()
 ok, why = launcher.preflight()
 print("preflight:", ok, why)
@@ -11,8 +11,8 @@ if not ok:
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 app = QApplication(sys.argv)
-from db import DB
-from webui.host import WebHost
+from backend.core.db import DB
+from backend.desktop.host import WebHost
 
 tmp = tempfile.TemporaryDirectory(prefix="af_qt_")
 db = DB(os.path.join(tmp.name, "smoke.db"))

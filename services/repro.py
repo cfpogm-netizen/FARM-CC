@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from config import (
+from backend.core.config import (
     HEAT_RETURN_WINDOW,
     MAX_AI_ATTEMPTS,
     PREGNANCY_CHECK_DAYS,

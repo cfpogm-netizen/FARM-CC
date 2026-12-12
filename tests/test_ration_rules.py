@@ -13,11 +13,11 @@ import tempfile
 
 import pytest
 
-from db import DB
-from logic import DEFAULT_SETTINGS, optimize_ration
+from backend.core.db import DB
+from backend.core.logic import DEFAULT_SETTINGS, optimize_ration
 from services import nutrition
 from services.ration_planner import DEFAULT_PHASE_RULES, phase_for_group, phase_rules_for
-from webui.api import FarmApi
+from backend.api import FarmApi
 
 
 def _api(folder: str):

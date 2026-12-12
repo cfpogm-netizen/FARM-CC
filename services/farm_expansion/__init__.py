@@ -10,7 +10,7 @@ Strict guarantees:
 Le package est découpé par domaine (migrations, catalogs, warehouse, species, crops,
 dashboard, personnel) ; ce module ré-exporte l'intégralité de l'ancien module de telle
 sorte que ``from services import farm_expansion as fe`` et les imports explicites de
-``db.py`` restent validés sans changement.
+``backend/core/db.py`` restent validés sans changement.
 """
 from __future__ import annotations
 

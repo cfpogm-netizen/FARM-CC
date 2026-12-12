@@ -5,7 +5,7 @@ import pathlib
 import tempfile
 from datetime import date, timedelta
 
-from db import DB
+from backend.core.db import DB
 from services.core import get_category, gmq_per_category
 from services.repro import ai_is_fertile, expected_calving_date
 

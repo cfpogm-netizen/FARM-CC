@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from db import DB
+from backend.core.db import DB
 
 _APP_DB = Path(__file__).resolve().parent.parent / "Data" / "troupeau.db"
 PROD = _APP_DB if _APP_DB.exists() else Path.home() / ".gestion_troupeau" / "troupeau.db"

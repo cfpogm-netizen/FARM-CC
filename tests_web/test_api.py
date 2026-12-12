@@ -7,8 +7,8 @@ from datetime import date, timedelta
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from db import DB            # noqa: E402
-from webui.api import FarmApi  # noqa: E402
+from backend.core.db import DB            # noqa: E402
+from backend.api import FarmApi  # noqa: E402
 
 
 @pytest.fixture()
@@ -43,7 +43,7 @@ def test_json_envelope_roundtrip(api):
 
 
 def test_reads_match_existing_logic(api):
-    import logic as L
+    from backend.core import logic as L
     d = ok(api.call("dashboard"))
     stats = L.herd_stats(api.db.rows("cows"), api.db.rows("calves"), api.db.rows("heifers"), date.today(), api.db.settings())
     assert d["counts"]["cows"] == 2 and d["counts"]["calves"] == 1
